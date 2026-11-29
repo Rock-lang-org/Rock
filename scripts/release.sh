@@ -2,6 +2,7 @@
 # Build one matched compiler/std distribution for this host's target;
 # uploading is explicitly opt-in.
 set -euo pipefail
+trap 'printf "%s: line %s failed: %s\n" "release" "$LINENO" "$BASH_COMMAND" >&2' ERR
 export LC_ALL=C
 unset TAR_OPTIONS
 

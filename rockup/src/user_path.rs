@@ -147,7 +147,8 @@ fn broadcast_change() {
 fn same_entry(left: &[u16], right: &[u16]) -> bool {
     let normalize = |entry: &[u16]| {
         String::from_utf16_lossy(entry)
-            .trim_end_matches(['\\', '/'])
+            .replace('/', "\\")
+            .trim_end_matches('\\')
             .to_lowercase()
     };
     normalize(left) == normalize(right)
@@ -157,7 +158,19 @@ fn same_entry(left: &[u16], right: &[u16]) -> bool {
 /// whether the value changed.
 pub(crate) fn ensure_on_user_path(dir: &Path) -> Result<bool, String> {
     let key = open_environment()?;
-    let entry: Vec<u16> = dir.as_os_str().encode_wide().collect();
+    // Store the native spelling, even for a ROCKUP_HOME given with `/`.
+    let slash = u16::from(b'/');
+    let entry: Vec<u16> = dir
+        .as_os_str()
+        .encode_wide()
+        .map(|unit| {
+            if unit == slash {
+                u16::from(b'\\')
+            } else {
+                unit
+            }
+        })
+        .collect();
     let (current, kind) = read_string(&key, "Path")?.unwrap_or((Vec::new(), REG_EXPAND_SZ));
     if current
         .split(|unit| *unit == u16::from(b';'))

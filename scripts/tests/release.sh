@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the actual published bytes offline, replacing only the HTTP transport.
 set -euo pipefail
+trap 'printf "%s: line %s failed: %s\n" "release test" "$LINENO" "$BASH_COMMAND" >&2' ERR
 if [[ ${0##*/} == curl ]]; then
     output= url=
     while [[ $# -gt 0 ]]; do
@@ -59,12 +60,15 @@ else
     curl --proto '=https' -fsSL https://github.com/Rock-lang-org/Rock/releases/latest/download/install.sh | sh
 fi
 # The bootstrap's temporary manager must be gone before invoking any shim.
-[[ -z $(ls -A "$stage/downloads") ]]
+leftover=$(ls -A "$stage/downloads")
+[[ -z $leftover ]] || { echo "Bootstrap left temporary files: $leftover" >&2; exit 1; }
 manager=$ROCKUP_HOME/bin/rockup$exe
 if [[ -n $exe && -z ${ROCKUP_NO_MODIFY_PATH-} ]]; then
     # New terminals find the proxies through the user PATH.
-    powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path', 'User')" |
-        tr -d '\r' | tr ';' '\n' | grep -Fxi "$(cygpath -w "$ROCKUP_HOME/bin")"
+    user_path=$(powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path', 'User')" | tr -d '\r')
+    expected=$(cygpath -w "$ROCKUP_HOME/bin")
+    tr ';' '\n' <<< "$user_path" | tr '/' '\\' | grep -Fxi "$expected" >/dev/null ||
+        { echo "User PATH lacks $expected: $user_path" >&2; exit 1; }
 fi
 [[ -d "$ROCKUP_HOME/toolchains/stable" ]]
 [[ $(cat "$ROCKUP_HOME/default-toolchain") == stable ]]
