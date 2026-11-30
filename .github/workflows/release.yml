@@ -42,7 +42,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
@@ -89,8 +89,23 @@ jobs:
 
       # Puts MSVC's link.exe and the CRT/SDK libraries on PATH and LIB for
       # rockc's linker invocation.
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: MSVC environment
         if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # vcvars64.bat from the newest Visual Studio with the x64 C++ tools.
+          # Only variables it changes are exported, as ilammy/msvc-dev-cmd did
+          # (whose latest release still runs on the deprecated Node 20).
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio with the x64 C++ tools was not found' }
+          $before = @{}
+          Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -ne $Matches[2]) {
+              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
 
       # Git Bash puts coreutils' link.exe (hard links) ahead of MSVC's linker,
       # which breaks both Cargo and rockc's link step.
@@ -130,7 +145,7 @@ jobs:
           bash scripts/release.sh "$RELEASE_TAG"
           bash scripts/tests/release.sh "dist/$RELEASE_TAG"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-assets-${{ matrix.triple }}
           path: dist/${{ inputs.tag || github.ref_name }}/*
@@ -163,18 +178,33 @@ jobs:
       - name: Install end-user prerequisites only (Linux)
         if: runner.os == 'Linux'
         run: apt-get update && apt-get install -y --no-install-recommends build-essential curl ca-certificates
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-assets-*
           merge-multiple: true
           path: dist/${{ inputs.tag || github.ref_name }}
       # Puts MSVC's link.exe and the CRT/SDK libraries on PATH and LIB for
       # rockc's linker invocation.
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: MSVC environment
         if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # vcvars64.bat from the newest Visual Studio with the x64 C++ tools.
+          # Only variables it changes are exported, as ilammy/msvc-dev-cmd did
+          # (whose latest release still runs on the deprecated Node 20).
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio with the x64 C++ tools was not found' }
+          $before = @{}
+          Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -ne $Matches[2]) {
+              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
 
       # Git Bash puts coreutils' link.exe (hard links) ahead of MSVC's linker,
       # which breaks both Cargo and rockc's link step.
@@ -198,10 +228,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-assets-*
           merge-multiple: true
