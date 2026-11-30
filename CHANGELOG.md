@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.8.0
+
+[Release notes](docs/release-notes/v0.8.0.md) ·
+[Compare v0.7.4…v0.8.0](https://github.com/Rock-lang-org/Rock/compare/v0.7.4...v0.8.0)
+
+- Added macOS (Apple silicon and Intel) and Windows x64 releases, each built,
+  tested, and install-tested natively, and a PowerShell bootstrap.
+- Ported std to per-OS backends: POSIX on Linux and macOS; the Microsoft C
+  runtime, Winsock, and Win32 on Windows.
+- Added module-level `cfg` blocks, `--target` for `rock build`, `rockc` and
+  `rock-lsp`, and `extern "symbol" name` foreign link names.
+- rockup installs `rock`, `rockc`, and `rock-lsp` as links to itself,
+  verifies and unpacks archives in-process, shows a download progress bar,
+  and sets the user `PATH` on Windows.
+- Conflicting signatures for one foreign symbol are now an error.
+- Fixed per-object `ld` warnings on macOS, `\r\n` output on Windows, CRLF
+  sources, `SIGPIPE` on closed macOS sockets, and an append race on macOS.
+- Added the Learn Rock in Y minutes guide.
+
 ## v0.7.4
 
 [Release notes](docs/release-notes/v0.7.4.md) ·

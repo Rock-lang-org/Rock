@@ -1,6 +1,15 @@
 # Release Maintainer Guide
 
-This guide defines the Linux release contract for `Rock-lang-org/Rock`. Releases use tags named `vVERSION`. Only `x86_64-unknown-linux-gnu` is supported, built on Ubuntu 24.04 (glibc 2.39 baseline) with statically linked LLVM 18. End users do not need to install LLVM, but still need a C linker, curl, and CA certificates (`build-essential curl ca-certificates` on Ubuntu 24.04), plus GNU tar, gzip, and `sha256sum`. These are not fully static executables: system-library dependencies remain, and archives do not bundle the operating-system runtime.
+This guide defines the release contract for `Rock-lang-org/Rock`. Releases use tags named `vVERSION`. Each release is built natively for four targets, all with statically linked LLVM 18:
+
+| Target | Build runner | End users need |
+| --- | --- | --- |
+| `x86_64-unknown-linux-gnu` | Ubuntu 24.04 (glibc 2.39 baseline) | `build-essential curl ca-certificates` |
+| `aarch64-apple-darwin` | `macos-latest` | Xcode Command Line Tools |
+| `x86_64-apple-darwin` | `macos-15-intel` | Xcode Command Line Tools |
+| `x86_64-pc-windows-msvc` | `windows-2022` | Visual Studio Build Tools (MSVC `link.exe`, which also installs the Visual C++ runtime) |
+
+End users do not need LLVM, Rust, a system `tar` or `sha256sum`: rockup verifies and unpacks archives itself. These are not fully static executables: they depend on the operating system's C library (glibc, libSystem, or the Microsoft C and Visual C++ runtimes), and `scripts/release.sh` rejects any other runtime library.
 
 The rockup asset format starts with `v0.5.0`. Earlier releases provide historical standalone assets and are not supported by the bootstrap. This guide uses `v0.7.1` as its example; choose a new, unused tag when preparing subsequent releases.
 
@@ -20,17 +29,23 @@ In the new organization, check GitHub Pages settings (GitHub Actions deployment 
 
 ## Asset Contract
 
-For `VERSION=0.7.1` and `TARGET=x86_64-unknown-linux-gnu`, attach:
+For `VERSION=0.7.1`, attach for each `TARGET` above:
 
 | Asset | Contents or purpose |
 | --- | --- |
-| `rock-v0.7.1-x86_64-unknown-linux-gnu.tar.gz` | Complete toolchain, extracted directly into its toolchain root |
-| `rockup-x86_64-unknown-linux-gnu` | Standalone executable, not an archive |
-| `std-v0.7.1-x86_64-unknown-linux-gnu.tar.gz` | Matching standard-library component archive |
+| `rock-v0.7.1-TARGET.tar.gz` | Complete toolchain, extracted directly into its toolchain root (`.tar.gz` on every OS) |
+| `rockup-TARGET` (`rockup-TARGET.exe` on Windows) | Standalone executable, not an archive |
+| `std-v0.7.1-TARGET.tar.gz` | Matching standard-library component archive |
 | Each binary/archive name followed by `.sha256` | SHA-256 sidecar for that exact asset |
-| `install.sh` | POSIX bootstrap from `scripts/install.sh` |
 
-The complete toolchain contains `bin/rock`, `bin/rockc`, `bin/rock-lsp`, the matching standard-library artifacts and component metadata under `lib/rocklib/TARGET/`, standard-library sources under `src/std/`, and LLVM license notices under `share/licenses/llvm/`. Keep the compiler, object files, serialized artifacts, and metadata from the same build. Do not add an enclosing version directory inside the archive.
+plus once per release:
+
+| Asset | Contents or purpose |
+| --- | --- |
+| `install.sh` | POSIX bootstrap for Linux and macOS, from `scripts/install.sh` |
+| `install.ps1` | PowerShell bootstrap for Windows, from `scripts/install.ps1` |
+
+The complete toolchain contains `bin/rock`, `bin/rockc`, `bin/rock-lsp` (with `.exe` on Windows), the matching standard-library artifacts and component metadata under `lib/rocklib/TARGET/`, standard-library sources under `src/std/`, and LLVM license notices under `share/licenses/llvm/`. Keep the compiler, object files, serialized artifacts, and metadata from the same build. Do not add an enclosing version directory inside the archive.
 
 Generate sidecars from the asset directory using `sha256sum ASSET > ASSET.sha256`. Each sidecar must contain exactly one checksum line naming the asset's basename, not a local path. The bootstrap accepts the standard text or binary sha256sum separator; unrelated filenames, extra lines, and mismatched hashes are rejected. These are integrity checks, not signed provenance.
 
@@ -40,7 +55,7 @@ The public bootstrap URL is:
 https://github.com/Rock-lang-org/Rock/releases/latest/download/install.sh
 ```
 
-Stable standalone-manager downloads use `releases/latest/download/rockup-TARGET` and its `.sha256` sidecar. Pinned downloads use `releases/download/vVERSION/rockup-TARGET` and its sidecar. The bootstrap verifies the standalone manager and runs `rockup self install`, which copies the manager and command shims and adds shell setup. It then invokes the persisted manager by absolute path with `install stable` to resolve the latest non-prerelease tag and download the matching `rock-vVERSION-TARGET.tar.gz`. An optional `vVERSION` script argument pins both the manager and toolchain, using `install vVERSION` instead. No shell activation is needed between installation steps. Keep all required assets together before publishing.
+`install.ps1` is served the same way. Stable standalone-manager downloads use `releases/latest/download/rockup-TARGET` and its `.sha256` sidecar. Pinned downloads use `releases/download/vVERSION/rockup-TARGET` and its sidecar. The bootstrap verifies the standalone manager and runs `rockup self install`, which copies the manager, links `rock`, `rockc` and `rock-lsp` to it (rockup dispatches on its invoked name), and adds shell setup (the user `PATH` on Windows). It then invokes the persisted manager by absolute path with `install stable` to resolve the latest non-prerelease tag and download the matching `rock-vVERSION-TARGET.tar.gz`. An optional `vVERSION` script argument pins both the manager and toolchain, using `install vVERSION` instead. No shell activation is needed between installation steps. Keep all required assets together before publishing.
 
 ## Local Packaging
 
@@ -50,16 +65,16 @@ The maintainer entry point is:
 bash scripts/release.sh v0.7.1
 ```
 
-Its contract is to build, package, and smoke-test locally, writing output to `dist/v0.7.1`. This default mode must not create tags, upload assets, or publish releases. Use Ubuntu 24.04 x86_64 with Rust/Cargo, LLVM 18 development files and static archives, a C toolchain, GNU tar, gzip, curl, CA certificates, and sha256sum. A build on a newer distribution can accidentally raise the glibc baseline; use the baseline environment for distributable artifacts.
+Its contract is to build, package, and smoke-test the host's target locally, writing output to `dist/v0.7.1`. This default mode must not create tags, upload assets, or publish releases. It runs under bash on Linux, macOS, and Git Bash on Windows (with the MSVC environment loaded), and needs Rust/Cargo, LLVM 18 development files and static archives, the platform linker, `perl`, and `sha256sum` or `shasum`. A Linux build on a newer distribution can accidentally raise the glibc baseline; use the baseline environment for distributable artifacts. The release workflow shows the exact LLVM setup for each runner, including the macOS static zstd and the Windows `libxml2s.lib`.
 
-Install the source-build dependencies and select LLVM 18 before packaging:
+On Linux, install the source-build dependencies and select LLVM 18 before packaging:
 
 ```sh
 sudo apt install llvm-18-dev libpolly-18-dev libzstd-dev libxml2-dev zlib1g-dev libffi-dev libedit-dev libncurses-dev build-essential
 export LLVM_SYS_180_PREFIX=/usr/lib/llvm-18
 ```
 
-Static LLVM archives are mandatory; there is no dynamic-linking fallback. The new packaging contract requires rejecting shared LLVM dependencies via `ldd` and including LLVM license notices under `share/licenses/llvm/`.
+Static LLVM archives are mandatory; there is no dynamic-linking fallback. Packaging rejects runtime libraries outside the operating system (`ldd` on Linux, `otool -L` on macOS, `dumpbin /dependents` on Windows) and includes LLVM license notices under `share/licenses/llvm/`.
 
 Before tagging, synchronize the package versions in `rock/Cargo.toml`, `rockc/Cargo.toml`, `rockup/Cargo.toml`, `rock-lsp/Cargo.toml`, `lib/Cargo.toml`, and `rock-shared/Cargo.toml`, and refresh `Cargo.lock`; the script rejects mismatched package versions. Write the release changelog, migration notes, installation requirements, and comparison link in `docs/release-notes/v0.7.1.md` (using the actual tag for subsequent releases). Packaging rejects a missing or empty notes file, and both draft-creation paths use that file verbatim as the GitHub release body. Existing output directories are never overwritten. The separate std archive extracts directly to a target component directory and includes its manifests, artifact, and object file.
 
@@ -73,7 +88,7 @@ sh scripts/tests/install.sh
 bash scripts/tests/release.sh dist/v0.7.1
 ```
 
-The final check uses the real packaged binaries and archives with an offline HTTP fixture to exercise bootstrap cleanup, stable updates, pinned installation, self-update, shims, and compilation. The new CI contract requires running package smoke tests before draft creation in a clean Ubuntu 24.04 container with the runtime packages listed above and no LLVM installation. A successful build on an LLVM-equipped runner alone does not validate the runtime contract.
+The final check uses the real packaged binaries and archives with an offline HTTP fixture to exercise bootstrap cleanup, stable updates, pinned installation, self-update, shims, and compilation. On Windows it bootstraps through `install.ps1`, with a compiled stand-in for `curl.exe`. The release workflow runs these package smoke tests before draft creation on a fresh runner for every target, without LLVM; Linux uses a clean Ubuntu 24.04 container with the runtime packages listed above. A successful build on an LLVM-equipped runner alone does not validate the runtime contract.
 
 ## Draft Creation
 
@@ -85,7 +100,7 @@ bash scripts/release.sh v0.7.1 --publish
 
 Despite the option name, this creates a **draft only**, using authenticated `gh`. It requires the existing tag to point at local `HEAD` and to exist on GitHub; it must not create or move a tag. Arrange the reviewed commit and remote tag separately through the project's normal maintainer process. Do not use this option merely to test packaging.
 
-The tag workflow for `v*` runs on Ubuntu 24.04, tests and packages the toolchain, and creates a draft release. It must not automatically make a public release. Coordinate the workflow and local `--publish` path rather than trying to create the same draft twice. Verify the implemented script/workflow and their logs before relying on this contract; documentation alone is not evidence of a successful packaging run.
+The tag workflow for `v*` builds, tests and packages each target natively, install-tests every target on a fresh runner, and then creates one draft release with all assets. It must not automatically make a public release. Coordinate the workflow and local `--publish` path rather than trying to create the same draft twice. Verify the implemented script/workflow and their logs before relying on this contract; documentation alone is not evidence of a successful packaging run.
 
 ## Review and Publish
 
@@ -96,13 +111,14 @@ The tag workflow for `v*` runs on Ubuntu 24.04, tests and packages the toolchain
 5. Manually publish the reviewed draft in GitHub. Mark actual prereleases as prereleases; stable must mean the latest non-prerelease release.
 6. For the first new-format stable release, ensure GitHub marks it as Latest rather than leaving a historical release selected, then test the anonymous `latest/download/install.sh` flow and a pinned install in disposable homes.
 
-No local packaging command or tag workflow should silently publish publicly. Do not claim Windows, macOS, nightly, automatic cross-target support, or Rustup feature parity. If the public smoke test fails, communicate the problem and correct the release deliberately rather than telling users to skip checksum checks.
+No local packaging command or tag workflow should silently publish publicly. Do not claim musl, ARM Linux or Windows, nightly, automatic cross-target support, or Rustup feature parity. If the public smoke test fails, communicate the problem and correct the release deliberately rather than telling users to skip checksum checks.
 
-## v0.7.4 Preparation
+## v0.8.0 Preparation
 
-The next release is v0.7.4. See the [release notes](release-notes/v0.7.4.md)
-and [changelog](../CHANGELOG.md). All six Cargo packages must use 0.7.4 with
-a matching lockfile. Leave published release notes unchanged.
+The next release is v0.8.0, the first with macOS and Windows assets. See the
+[release notes](release-notes/v0.8.0.md) and [changelog](../CHANGELOG.md). All
+six Cargo packages must use 0.8.0 with a matching lockfile. Leave published
+release notes unchanged.
 
 Before merging `develop` into `master`:
 
@@ -113,12 +129,15 @@ Before merging `develop` into `master`:
 - Build the standalone CLI binaries and package the matching development
   standard library before running the workspace tests, as in
   [the release workflow](../.github/workflows/release.yml).
-  Run documentation and installer checks. Formatting work remains deferred.
+  Run documentation and installer checks.
 - Confirm packaging smoke projects use `[[bin]]`, not `[lib]`, for executables.
 - Review the release notes and commit the version, lockfile, and release changes.
 
-After the reviewed merge, create the v0.7.4 tag on the intended `master` commit
+After the reviewed merge, create the v0.8.0 tag on the intended `master` commit
 through the maintainer's normal process. Tagging triggers the release workflow:
-Ubuntu 24.04 packaging, clean-runtime smoke tests, then draft creation. Review
-the draft before publishing. Local Arch Linux builds can validate functionality
-but must not be treated as glibc 2.39-compatible release assets.
+native packaging for all four targets, fresh-runner install tests, then draft
+creation. This is the workflow's first run with the macOS and Windows jobs on a
+tag; review every job's logs and confirm the draft has all four targets' assets,
+`install.sh`, and `install.ps1` before publishing. Local Arch Linux builds can
+validate functionality but must not be treated as glibc 2.39-compatible release
+assets.
