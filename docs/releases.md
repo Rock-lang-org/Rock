@@ -88,7 +88,7 @@ sh scripts/tests/install.sh
 bash scripts/tests/release.sh dist/v0.7.1
 ```
 
-The final check uses the real packaged binaries and archives with an offline HTTP fixture to exercise bootstrap cleanup, stable updates, pinned installation, self-update, shims, and compilation. On Windows it bootstraps through `install.ps1`, with a compiled stand-in for `curl.exe`. The release workflow runs these package smoke tests before draft creation on a fresh runner for every target, without LLVM; Linux uses a clean Ubuntu 24.04 container with the runtime packages listed above. A successful build on an LLVM-equipped runner alone does not validate the runtime contract.
+The final check uses the real packaged binaries and archives with offline HTTP fixtures to exercise bootstrap cleanup, stable updates, pinned installation, self-update, shims, and compilation: a stand-in `curl` for the bootstrap scripts, and a loopback release server (`rockup/tests/fixtures/release_server.rs`) that rockup reaches through `ROCKUP_RELEASE_SERVER`, which accepts only loopback `http://` origins. On Windows it bootstraps through `install.ps1`, with a compiled stand-in for `curl.exe`. The release workflow runs these package smoke tests before draft creation on a fresh runner for every target, without LLVM; Linux uses a clean Ubuntu 24.04 container with the runtime packages listed above. A successful build on an LLVM-equipped runner alone does not validate the runtime contract.
 
 ## Draft Creation
 

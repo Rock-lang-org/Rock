@@ -1,13 +1,12 @@
 use std::{
-    fs,
-    io::{self, Read, Write},
+    fs, io,
     path::{Path, PathBuf},
-    process::{Command, Output, Stdio},
 };
 
 use serde::Deserialize;
 
 use crate::{
+    download::{Endpoints, Patience},
     fsutil::make_executable,
     home::{installed_toolchain_names, validate_name, RockupHome},
     layout::ToolchainLayout,
@@ -15,8 +14,6 @@ use crate::{
     toolchain::validate_toolchain_layout,
 };
 
-const RELEASES: &str = "https://github.com/Rock-lang-org/Rock/releases";
-const RELEASES_API: &str = "https://api.github.com/repos/Rock-lang-org/Rock/releases";
 /// Hosts with published release assets.
 const RELEASE_TARGETS: &[&str] = &[
     "x86_64-unknown-linux-gnu",
@@ -45,24 +42,17 @@ struct GithubAsset {
 
 pub(crate) fn available_releases() -> Result<Vec<AvailableRelease>, String> {
     let target = release_target()?;
+    let endpoints = Endpoints::resolve()?;
     collect_available_releases(&target, |page| {
-        checked_output(curl().args([
-            "--header",
-            "Accept: application/vnd.github+json",
-            "--header",
-            "X-GitHub-Api-Version: 2022-11-28",
-            "--user-agent",
-            concat!("rockup/", env!("CARGO_PKG_VERSION")),
-            // Listing should fail promptly offline rather than use download timeouts.
-            "--retry",
-            "0",
-            "--connect-timeout",
-            "5",
-            "--max-time",
-            "15",
-            &format!("{}?per_page=100&page={}", RELEASES_API, page),
-        ]))
-        .map(|output| output.stdout)
+        crate::download::fetch(
+            &endpoints,
+            &format!("{}?per_page=100&page={}", endpoints.api, page),
+            &[
+                ("Accept", "application/vnd.github+json"),
+                ("X-GitHub-Api-Version", "2022-11-28"),
+            ],
+            Patience::Quick,
+        )
     })
 }
 
@@ -142,59 +132,8 @@ pub(crate) fn release_name(name: &str) -> Result<String, String> {
     Ok(tag)
 }
 
-fn checked_output(command: &mut Command) -> Result<Output, String> {
-    let output = command
-        .output()
-        .map_err(|e| format!("Failed to run {:?}: {}", command.get_program(), e))?;
-    if !output.status.success() {
-        return Err(format!(
-            "{:?} failed ({}): {}",
-            command.get_program(),
-            output.status,
-            String::from_utf8_lossy(&output.stderr)
-        ));
-    }
-    Ok(output)
-}
-
-/// `curl` as found on PATH. Windows would otherwise look in the executable's
-/// own directory and System32 first, ignoring a curl the user put on PATH.
-fn curl_program() -> PathBuf {
-    let name = crate::constants::exe_name("curl");
-    std::env::var_os("PATH")
-        .and_then(|paths| {
-            std::env::split_paths(&paths)
-                .map(|dir| dir.join(&name))
-                .find(|candidate| candidate.is_file())
-        })
-        .unwrap_or_else(|| PathBuf::from("curl"))
-}
-
-fn curl() -> Command {
-    let mut command = Command::new(curl_program());
-    // Ignore user curl configuration, and forbid HTTP even across redirects.
-    command.args([
-        "--disable",
-        "--fail",
-        "--location",
-        "--silent",
-        "--show-error",
-        "--retry",
-        "3",
-        "--connect-timeout",
-        "30",
-        "--max-time",
-        "1800",
-        "--proto",
-        "=https",
-        "--proto-redir",
-        "=https",
-    ]);
-    command
-}
-
-fn latest_tag_from_url(url: &str) -> Result<String, String> {
-    let prefix = format!("{}/tag/", RELEASES);
+fn latest_tag_from_url(releases: &str, url: &str) -> Result<String, String> {
+    let prefix = format!("{}/tag/", releases);
     let tag = url
         .trim()
         .strip_prefix(&prefix)
@@ -211,14 +150,10 @@ fn resolve_tag(name: &str) -> Result<String, String> {
     if name != "stable" {
         return Ok(name);
     }
-    let output = checked_output(curl().args([
-        "--output",
-        if cfg!(windows) { "NUL" } else { "/dev/null" },
-        "--write-out",
-        "%{url_effective}",
-        &format!("{}/latest", RELEASES),
-    ]))?;
-    latest_tag_from_url(std::str::from_utf8(&output.stdout).map_err(|e| e.to_string())?)
+    let endpoints = Endpoints::resolve()?;
+    let target =
+        crate::download::redirect_target(&endpoints, &format!("{}/latest", endpoints.releases))?;
+    latest_tag_from_url(&endpoints.releases, &target)
 }
 
 /// Downloads `asset` of release `tag`, described as `what` (such as
@@ -229,12 +164,21 @@ fn download_verified(
     asset: &str,
     directory: &Path,
 ) -> Result<PathBuf, String> {
+    let endpoints = Endpoints::resolve()?;
     let path = directory.join(asset);
-    let checksum = directory.join(format!("{}.sha256", asset));
-    let url = format!("{}/download/{}/{}", RELEASES, tag, asset);
+    let url = format!("{}/download/{}/{}", endpoints.releases, tag, asset);
     crate::progress::status("◆", "fetch", what, format_args!("· {}", asset));
     let started = std::time::Instant::now();
-    download_asset(&url, &path)?;
+    if crate::progress::interactive() {
+        let mut meter = crate::progress::Meter::new();
+        let result = crate::download::download(&endpoints, &url, &path, |received, total| {
+            meter.update(received, total)
+        });
+        meter.finish();
+        result?;
+    } else {
+        crate::download::download(&endpoints, &url, &path, |_, _| {})?;
+    }
     let size = fs::metadata(&path)
         .map(|metadata| metadata.len())
         .unwrap_or(0);
@@ -248,86 +192,15 @@ fn download_verified(
             crate::progress::seconds(started.elapsed())
         ),
     );
-    checked_output(
-        curl()
-            .arg("--output")
-            .arg(&checksum)
-            .arg(format!("{}.sha256", url)),
+    let checksum = crate::download::fetch(
+        &endpoints,
+        &format!("{}.sha256", url),
+        &[],
+        Patience::Download,
     )?;
     verify_checksum(&path, &checksum, asset)?;
     crate::progress::status("✓", "verify", asset, format_args!("· SHA-256"));
     Ok(path)
-}
-
-fn download_asset(url: &str, path: &Path) -> Result<(), String> {
-    let mut command = curl();
-    command.arg("--output").arg(path).arg(url);
-    if !crate::progress::interactive() {
-        return checked_output(&mut command).map(|_| ());
-    }
-
-    // Reuse curl's transfer accounting, including its five-second current-speed
-    // average and retry handling, instead of measuring the staging file.
-    command
-        .args(["--no-silent", "--no-progress-bar"])
-        .env("LC_ALL", "C")
-        .stderr(Stdio::piped());
-    let mut child = command
-        .spawn()
-        .map_err(|e| format!("Failed to run curl: {}", e))?;
-    let color = crate::progress::color();
-    let result = (|| -> io::Result<()> {
-        let mut source = child
-            .stderr
-            .take()
-            .ok_or_else(|| io::Error::other("Missing curl progress stream"))?;
-        let mut terminal = io::stderr().lock();
-        let mut pending = Vec::new();
-        let mut buffer = [0; 4096];
-        let show = |line: &[u8], terminal: &mut io::StderrLock<'_>| -> io::Result<()> {
-            match crate::progress::meter_line(line, color) {
-                crate::progress::MeterLine::Skip => Ok(()),
-                crate::progress::MeterLine::Meter(meter) => {
-                    write!(terminal, "\r\x1b[2K{}", meter)?;
-                    terminal.flush()
-                }
-                // Preserve curl errors and retry notices alongside the meter.
-                crate::progress::MeterLine::Message(message) => {
-                    writeln!(terminal, "\r\x1b[2K{}", message)?;
-                    terminal.flush()
-                }
-            }
-        };
-        loop {
-            let count = source.read(&mut buffer)?;
-            for &byte in &buffer[..count] {
-                if matches!(byte, b'\r' | b'\n') {
-                    show(&pending, &mut terminal)?;
-                    pending.clear();
-                } else {
-                    pending.push(byte);
-                }
-            }
-            if count == 0 {
-                show(&pending, &mut terminal)?;
-                break;
-            }
-        }
-        // The finished status line replaces the meter.
-        write!(terminal, "\r\x1b[2K")?;
-        terminal.flush()
-    })();
-    if result.is_err() {
-        let _ = child.kill();
-    }
-    let status = child
-        .wait()
-        .map_err(|e| format!("Failed to wait for curl: {}", e))?;
-    result.map_err(|e| format!("Failed to display download progress: {}", e))?;
-    if !status.success() {
-        return Err(format!("curl failed ({}) downloading {}", status, url));
-    }
-    Ok(())
 }
 
 fn sha256_hex(path: &Path) -> Result<String, String> {
@@ -344,9 +217,9 @@ fn sha256_hex(path: &Path) -> Result<String, String> {
         .collect())
 }
 
-fn verify_checksum(path: &Path, checksum: &Path, asset: &str) -> Result<(), String> {
+fn verify_checksum(path: &Path, sidecar: &[u8], asset: &str) -> Result<(), String> {
     let contents =
-        fs::read_to_string(checksum).map_err(|e| format!("Failed to read checksum: {}", e))?;
+        std::str::from_utf8(sidecar).map_err(|e| format!("Invalid SHA-256 sidecar: {}", e))?;
     let line = contents.trim_end_matches('\n');
     let bytes = line.as_bytes();
     if bytes.len() != 66 + asset.len()
@@ -629,7 +502,12 @@ pub(crate) fn self_update() -> Result<(), String> {
             link_proxies(&home, &executable)?;
         }
     }
-    println!("Updated rockup to {} at {}", tag, executable.display());
+    crate::progress::status(
+        "✓",
+        "update",
+        "rockup",
+        format_args!("· {} for {} · {}", tag, target, executable.display()),
+    );
     Ok(())
 }
 

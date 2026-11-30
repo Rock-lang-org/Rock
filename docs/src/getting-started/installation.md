@@ -21,7 +21,7 @@ Install the linker for your platform yourself; the installer never invokes `sudo
 - **macOS:** `xcode-select --install` for the Command Line Tools. `curl` and `shasum` ship with macOS.
 - **Windows:** install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the "Desktop development with C++" workload, and run Rock from a "Developer PowerShell" or "x64 Native Tools" prompt so `link.exe` and its libraries are found. `curl.exe` ships with Windows 10 1803 and later.
 
-Rockup downloads with `curl` and verifies and unpacks archives itself, so it needs no system `tar` or `sha256sum`. The bootstrap scripts verify the manager with `sha256sum` or `shasum` (macOS and Linux) or PowerShell's `Get-FileHash` (Windows).
+The bootstrap scripts fetch the manager with `curl`. Rockup itself downloads over HTTPS and verifies and unpacks archives in-process, so it needs no system `curl`, `tar` or `sha256sum`. It trusts its bundled Mozilla root certificates and honors the `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables. The bootstrap scripts verify the manager with `sha256sum` or `shasum` (macOS and Linux) or PowerShell's `Get-FileHash` (Windows).
 
 ## Install a release
 

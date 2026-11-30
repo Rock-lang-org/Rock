@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Exercise the actual published bytes offline, replacing only the HTTP transport.
+# Exercise the actual published bytes offline, replacing only the HTTP transport:
+# a fake curl for the bootstrap scripts, a loopback release server for rockup.
 set -euo pipefail
 trap 'printf "%s: line %s failed: %s\n" "release test" "$LINENO" "$BASH_COMMAND" >&2' ERR
 if [[ ${0##*/} == curl ]]; then
@@ -39,10 +40,24 @@ esac
 exe=
 [[ $target == *-windows-* ]] && exe=.exe
 stage=$(mktemp -d)
-trap 'rm -rf -- "$stage"' EXIT
-mkdir -p "$stage/bin" "$stage/home" "$stage/downloads" "$stage/project"
+server_pid=
+trap '[[ -z $server_pid ]] || kill "$server_pid"; rm -rf -- "$stage"' EXIT
+mkdir -p "$stage/bin" "$stage/home" "$stage/downloads" "$stage/project" "$stage/server"
+rustc --edition 2021 -O -o "$stage/bin/release_server$exe" \
+    "$(dirname -- "$0")/../../rockup/tests/fixtures/release_server.rs"
+"$stage/bin/release_server$exe" "$stage/server" "$RELEASE_TEST_ASSETS" "$RELEASE_TEST_TAG" \
+    > "$stage/server/origin" &
+server_pid=$!
+for _ in {1..100}; do
+    [[ -s $stage/server/origin ]] && break
+    sleep 0.1
+done
+export ROCKUP_RELEASE_SERVER
+ROCKUP_RELEASE_SERVER=$(head -n 1 "$stage/server/origin" | tr -d '\r')
+[[ $ROCKUP_RELEASE_SERVER == http://127.0.0.1:* ]] ||
+    { echo "Release server did not start: $ROCKUP_RELEASE_SERVER" >&2; exit 1; }
 if [[ -n $exe ]]; then
-    # rockup.exe and install.ps1 run curl.exe, which cannot be a bash script.
+    # install.ps1 runs curl.exe, which cannot be a bash script.
     rustc --edition 2021 -O -o "$stage/bin/curl.exe" "$(dirname -- "$0")/fake_curl.rs"
 else
     cp -- "$0" "$stage/bin/curl"
