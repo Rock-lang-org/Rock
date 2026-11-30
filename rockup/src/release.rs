@@ -1,6 +1,6 @@
 use std::{
     fs,
-    io::{self, IsTerminal, Read, Write},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
 };
@@ -221,11 +221,33 @@ fn resolve_tag(name: &str) -> Result<String, String> {
     latest_tag_from_url(std::str::from_utf8(&output.stdout).map_err(|e| e.to_string())?)
 }
 
-fn download_verified(tag: &str, asset: &str, directory: &Path) -> Result<PathBuf, String> {
+/// Downloads `asset` of release `tag`, described as `what` (such as
+/// `Rock v0.8.0`), and verifies it against its SHA-256 sidecar.
+fn download_verified(
+    what: &str,
+    tag: &str,
+    asset: &str,
+    directory: &Path,
+) -> Result<PathBuf, String> {
     let path = directory.join(asset);
     let checksum = directory.join(format!("{}.sha256", asset));
     let url = format!("{}/download/{}/{}", RELEASES, tag, asset);
+    crate::progress::status("◆", "fetch", what, format_args!("· {}", asset));
+    let started = std::time::Instant::now();
     download_asset(&url, &path)?;
+    let size = fs::metadata(&path)
+        .map(|metadata| metadata.len())
+        .unwrap_or(0);
+    crate::progress::status(
+        "✓",
+        "fetched",
+        what,
+        format_args!(
+            "· {} in {}",
+            crate::progress::size(size),
+            crate::progress::seconds(started.elapsed())
+        ),
+    );
     checked_output(
         curl()
             .arg("--output")
@@ -233,13 +255,14 @@ fn download_verified(tag: &str, asset: &str, directory: &Path) -> Result<PathBuf
             .arg(format!("{}.sha256", url)),
     )?;
     verify_checksum(&path, &checksum, asset)?;
+    crate::progress::status("✓", "verify", asset, format_args!("· SHA-256"));
     Ok(path)
 }
 
 fn download_asset(url: &str, path: &Path) -> Result<(), String> {
     let mut command = curl();
     command.arg("--output").arg(path).arg(url);
-    if !io::stderr().is_terminal() {
+    if !crate::progress::interactive() {
         return checked_output(&mut command).map(|_| ());
     }
 
@@ -252,6 +275,7 @@ fn download_asset(url: &str, path: &Path) -> Result<(), String> {
     let mut child = command
         .spawn()
         .map_err(|e| format!("Failed to run curl: {}", e))?;
+    let color = crate::progress::color();
     let result = (|| -> io::Result<()> {
         let mut source = child
             .stderr
@@ -260,23 +284,38 @@ fn download_asset(url: &str, path: &Path) -> Result<(), String> {
         let mut terminal = io::stderr().lock();
         let mut pending = Vec::new();
         let mut buffer = [0; 4096];
+        let show = |line: &[u8], terminal: &mut io::StderrLock<'_>| -> io::Result<()> {
+            match crate::progress::meter_line(line, color) {
+                crate::progress::MeterLine::Skip => Ok(()),
+                crate::progress::MeterLine::Meter(meter) => {
+                    write!(terminal, "\r\x1b[2K{}", meter)?;
+                    terminal.flush()
+                }
+                // Preserve curl errors and retry notices alongside the meter.
+                crate::progress::MeterLine::Message(message) => {
+                    writeln!(terminal, "\r\x1b[2K{}", message)?;
+                    terminal.flush()
+                }
+            }
+        };
         loop {
             let count = source.read(&mut buffer)?;
             for &byte in &buffer[..count] {
                 if matches!(byte, b'\r' | b'\n') {
-                    show_download_progress(&pending, &mut terminal)?;
+                    show(&pending, &mut terminal)?;
                     pending.clear();
                 } else {
                     pending.push(byte);
                 }
             }
             if count == 0 {
-                show_download_progress(&pending, &mut terminal)?;
+                show(&pending, &mut terminal)?;
                 break;
             }
         }
-        writeln!(terminal)?;
-        Ok(())
+        // The finished status line replaces the meter.
+        write!(terminal, "\r\x1b[2K")?;
+        terminal.flush()
     })();
     if result.is_err() {
         let _ = child.kill();
@@ -289,43 +328,6 @@ fn download_asset(url: &str, path: &Path) -> Result<(), String> {
         return Err(format!("curl failed ({}) downloading {}", status, url));
     }
     Ok(())
-}
-
-fn show_download_progress(line: &[u8], terminal: &mut impl Write) -> io::Result<()> {
-    let text = String::from_utf8_lossy(line);
-    let fields: Vec<_> = text.split_whitespace().collect();
-    if fields.is_empty() || text.contains("% Total") || text.contains("Dload  Upload") {
-        return Ok(());
-    }
-    // curl's standard meter: total %, total, received %, received, sent %,
-    // sent, average download, average upload, three times, current speed.
-    // Some curl versions leave all three time columns blank before transfer,
-    // producing nine zero fields rather than the usual twelve fields.
-    if fields.len() == 9 && fields.iter().all(|field| *field == "0") {
-        return Ok(());
-    }
-    if fields.len() == 12 {
-        if let Ok(percent) = fields[2].parse::<usize>() {
-            if percent <= 100 {
-                let filled = percent / 5;
-                let bar = format!("{}{}", "=".repeat(filled), " ".repeat(20 - filled));
-                let progress = if fields[1] == "0" {
-                    format!("[{}] {} received", bar, fields[3])
-                } else {
-                    format!("[{}] {:3}% {}/{}", bar, percent, fields[3], fields[1])
-                };
-                write!(
-                    terminal,
-                    "\r\x1b[2K{} | avg {}/s | current {}/s",
-                    progress, fields[6], fields[11]
-                )?;
-                return terminal.flush();
-            }
-        }
-    }
-    // Preserve curl errors and retry notices alongside the live meter.
-    writeln!(terminal, "\r\x1b[2K{}", text)?;
-    terminal.flush()
 }
 
 fn sha256_hex(path: &Path) -> Result<String, String> {
@@ -552,9 +554,17 @@ pub(crate) fn install_release(
         ));
     }
     let tag = resolve_tag(&name)?;
-    let asset = format!("rock-{}-{}.tar.gz", tag, release_target()?);
-    let archive = download_verified(&tag, &asset, &stage.path)?;
+    let target = release_target()?;
+    let asset = format!("rock-{}-{}.tar.gz", tag, target);
+    let what = format!("Rock {}", tag);
+    let archive = download_verified(&what, &tag, &asset, &stage.path)?;
     install_archive(home, &name, &archive, &tag, &mut stage)?;
+    crate::progress::status(
+        "✓",
+        "install",
+        &name,
+        format_args!("· Rock {} for {} · {}", tag, target, destination.display()),
+    );
     Ok(destination)
 }
 
@@ -569,6 +579,7 @@ fn install_archive(
     let set_default =
         !home.default_toolchain_file().exists() && installed_toolchain_names(home)?.is_empty();
     let extracted = stage.path.join("toolchain");
+    crate::progress::status("◆", "unpack", name, format_args!("· {}", tag));
     extract_verified_archive(archive, &extracted)?;
     let layout = ToolchainLayout::new(extracted.clone());
     validate_toolchain_layout(&layout)?;
@@ -607,7 +618,7 @@ pub(crate) fn self_update() -> Result<(), String> {
     let tag = resolve_tag("stable")?;
     let target = release_target()?;
     let asset = format!("rockup-{}{}", target, std::env::consts::EXE_SUFFIX);
-    let downloaded = download_verified(&tag, &asset, &stage.path)?;
+    let downloaded = download_verified(&format!("rockup {}", tag), &tag, &asset, &stage.path)?;
     make_executable(&downloaded)?;
     replace_running_executable(&downloaded, &executable)?;
     // Proxies are hard links or copies of the manager: point them at the new

@@ -86,66 +86,72 @@ fn available_versions_handle_empty_invalid_and_failed_responses() {
 }
 
 #[test]
-fn download_meter_shows_percentage_and_both_speeds() {
-    let mut output = Vec::new();
-    show_download_progress(
-        b" 50 2048k 50 1024k 0 0 256k 0 0:00:08 0:00:04 0:00:04 300k",
-        &mut output,
-    )
-    .unwrap();
+fn download_meter_shows_bar_amounts_speed_and_time_left() {
+    use crate::progress::{meter_line, MeterLine};
     assert_eq!(
-        String::from_utf8(output).unwrap(),
-        "\r\x1b[2K[==========          ]  50% 1024k/2048k | avg 256k/s | current 300k/s"
+        meter_line(
+            b" 50 2048k 50 1024k 0 0 256k 0 0:00:08 0:00:04 0:00:04 300k",
+            false
+        ),
+        MeterLine::Meter(
+            "  ↓ ━━━━━━━━━━◆─────────  50% · 1024k/2048k · 300k/s · 0:00:04 left".into()
+        )
+    );
+    // Complete: no time left to report.
+    assert_eq!(
+        meter_line(
+            b"100 2048k 100 2048k 0 0 256k 0 0:00:08 0:00:08 0:00:00 300k",
+            false
+        ),
+        MeterLine::Meter("  ↓ ━━━━━━━━━━━━━━━━━━━━ 100% · 2048k/2048k · 300k/s".into())
     );
 }
 
 #[test]
-fn download_meter_suppresses_zero_rows_with_blank_times() {
-    let mut output = Vec::new();
-    for _ in 0..4 {
-        show_download_progress(
-            b"  0      0   0      0   0      0      0      0                              0",
-            &mut output,
-        )
-        .unwrap();
+fn download_meter_skips_headers_and_zero_rows_with_blank_times() {
+    use crate::progress::{meter_line, MeterLine};
+    for line in [
+        "% Total    % Received % Xferd  Average Speed   Time    Time     Time  Current",
+        "                                 Dload  Upload   Total   Spent    Left  Speed",
+        "",
+        "  0      0   0      0   0      0      0      0                              0",
+    ] {
+        assert_eq!(
+            meter_line(line.as_bytes(), false),
+            MeterLine::Skip,
+            "{line:?}"
+        );
     }
-    assert!(output.is_empty());
-    show_download_progress(
-        b"73 38.73M 73 28.52M 0 0 203.9k 0 0:03:14 0:02:23 0:00:51 215.0k",
-        &mut output,
-    )
-    .unwrap();
     assert_eq!(
-        String::from_utf8(output).unwrap(),
-        "\r\x1b[2K[==============      ]  73% 28.52M/38.73M | avg 203.9k/s | current 215.0k/s"
+        meter_line(
+            b"73 38.73M 73 28.52M 0 0 203.9k 0 0:03:14 0:02:23 0:00:51 215.0k",
+            false
+        ),
+        MeterLine::Meter(
+            "  ↓ ━━━━━━━━━━━━━━◆─────  73% · 28.52M/38.73M · 215.0k/s · 0:00:51 left".into()
+        )
     );
 }
 
 #[test]
 fn download_meter_handles_unknown_size_and_preserves_errors() {
-    let mut output = Vec::new();
-    for line in [
-        "% Total    % Received % Xferd  Average Speed   Time    Time     Time  Current",
-        "                                 Dload  Upload   Total   Spent    Left  Speed",
-        "",
-    ] {
-        show_download_progress(line.as_bytes(), &mut output).unwrap();
-    }
-    assert!(output.is_empty());
-    show_download_progress(
-        b"0 0 0 1024 0 0 512 0 --:--:-- 0:00:02 --:--:-- 512",
-        &mut output,
-    )
-    .unwrap();
-    let text = String::from_utf8(output).unwrap();
-    assert!(text.contains("1024 received"));
-    assert!(!text.contains('%'));
-    let mut output = Vec::new();
-    show_download_progress(b"curl: (22) HTTP error 404", &mut output).unwrap();
+    use crate::progress::{meter_line, MeterLine};
     assert_eq!(
-        String::from_utf8(output).unwrap(),
-        "\r\x1b[2Kcurl: (22) HTTP error 404\n"
+        meter_line(b"0 0 0 1024 0 0 512 0 --:--:-- 0:00:02 --:--:-- 512", false),
+        MeterLine::Meter("  ↓ ──────────────────── 1024 received · 512/s".into())
     );
+    assert_eq!(
+        meter_line(b"curl: (22) HTTP error 404", false),
+        MeterLine::Message("curl: (22) HTTP error 404".into())
+    );
+}
+
+#[test]
+fn sizes_use_curl_style_units() {
+    use crate::progress::size;
+    assert_eq!(size(512), "512B");
+    assert_eq!(size(2048), "2.0k");
+    assert_eq!(size(47_396_044), "45.2M");
 }
 
 #[test]
