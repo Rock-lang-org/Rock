@@ -32,7 +32,7 @@ The complete project is included at `docs/examples/http-server/`. From the Rock 
 
 ```console
 $ git clone https://github.com/rock-lang-org/rock_http.git ../rock_http
-$ git -C ../rock_http checkout --detach 19beaf0eeba22e01de16939ca1475bd540cf7b5c
+$ git -C ../rock_http checkout --detach 81d0a77d302b3e87d67b7df812eba8c8b0d2d5f5
 ```
 
 The checkouts have this layout:
