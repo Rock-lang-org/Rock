@@ -1,6 +1,7 @@
 use super::*;
 
 const TARGET: &str = "x86_64-unknown-linux-gnu";
+const RELEASES: &str = "https://github.com/Rock-lang-org/Rock/releases";
 
 fn github_release(tag: &str) -> serde_json::Value {
     let archive = format!("rock-{}-{}.tar.gz", tag, TARGET);
@@ -87,62 +88,30 @@ fn available_versions_handle_empty_invalid_and_failed_responses() {
 
 #[test]
 fn download_meter_shows_bar_amounts_speed_and_time_left() {
-    use crate::progress::{meter_line, MeterLine};
+    use crate::progress::meter_line;
+    const K: u64 = 1024;
     assert_eq!(
-        meter_line(
-            b" 50 2048k 50 1024k 0 0 256k 0 0:00:08 0:00:04 0:00:04 300k",
-            false
-        ),
-        MeterLine::Meter(
-            "  ↓ ━━━━━━━━━━◆─────────  50% · 1024k/2048k · 300k/s · 0:00:04 left".into()
-        )
+        meter_line(1024 * K, Some(2048 * K), Some(256.0 * K as f64), false),
+        "  ↓ ━━━━━━━━━━◆─────────  50% · 1.0M/2.0M · 256.0k/s · 0:00:04 left"
     );
     // Complete: no time left to report.
     assert_eq!(
-        meter_line(
-            b"100 2048k 100 2048k 0 0 256k 0 0:00:08 0:00:08 0:00:00 300k",
-            false
-        ),
-        MeterLine::Meter("  ↓ ━━━━━━━━━━━━━━━━━━━━ 100% · 2048k/2048k · 300k/s".into())
+        meter_line(2048 * K, Some(2048 * K), Some(256.0 * K as f64), false),
+        "  ↓ ━━━━━━━━━━━━━━━━━━━━ 100% · 2.0M/2.0M · 256.0k/s"
+    );
+    // No speed measured yet.
+    assert_eq!(
+        meter_line(0, Some(2048 * K), None, false),
+        "  ↓ ◆───────────────────   0% · 0B/2.0M"
     );
 }
 
 #[test]
-fn download_meter_skips_headers_and_zero_rows_with_blank_times() {
-    use crate::progress::{meter_line, MeterLine};
-    for line in [
-        "% Total    % Received % Xferd  Average Speed   Time    Time     Time  Current",
-        "                                 Dload  Upload   Total   Spent    Left  Speed",
-        "",
-        "  0      0   0      0   0      0      0      0                              0",
-    ] {
-        assert_eq!(
-            meter_line(line.as_bytes(), false),
-            MeterLine::Skip,
-            "{line:?}"
-        );
-    }
+fn download_meter_handles_unknown_size() {
+    use crate::progress::meter_line;
     assert_eq!(
-        meter_line(
-            b"73 38.73M 73 28.52M 0 0 203.9k 0 0:03:14 0:02:23 0:00:51 215.0k",
-            false
-        ),
-        MeterLine::Meter(
-            "  ↓ ━━━━━━━━━━━━━━◆─────  73% · 28.52M/38.73M · 215.0k/s · 0:00:51 left".into()
-        )
-    );
-}
-
-#[test]
-fn download_meter_handles_unknown_size_and_preserves_errors() {
-    use crate::progress::{meter_line, MeterLine};
-    assert_eq!(
-        meter_line(b"0 0 0 1024 0 0 512 0 --:--:-- 0:00:02 --:--:-- 512", false),
-        MeterLine::Meter("  ↓ ──────────────────── 1024 received · 512/s".into())
-    );
-    assert_eq!(
-        meter_line(b"curl: (22) HTTP error 404", false),
-        MeterLine::Message("curl: (22) HTTP error 404".into())
+        meter_line(2048, None, Some(512.0), false),
+        "  ↓ ──────────────────── 2.0k received · 512B/s"
     );
 }
 
@@ -178,7 +147,7 @@ fn release_names_and_latest_redirect() {
         assert!(release_name(name).is_err(), "{name}");
     }
     assert_eq!(
-        latest_tag_from_url(&format!("{RELEASES}/tag/v1.2.3")).unwrap(),
+        latest_tag_from_url(RELEASES, &format!("{RELEASES}/tag/v1.2.3")).unwrap(),
         "v1.2.3"
     );
     for url in [
@@ -187,7 +156,7 @@ fn release_names_and_latest_redirect() {
         "https://github.com/Rock-lang-org/Rock/releases/latest",
         "https://github.com/Rock-lang-org/Rock/releases/tag/1.2.3",
     ] {
-        assert!(latest_tag_from_url(url).is_err());
+        assert!(latest_tag_from_url(RELEASES, url).is_err());
     }
 }
 
@@ -321,11 +290,9 @@ fn checksums_are_computed_in_process() {
     fs::write(&asset, b"abc").unwrap();
     let expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     assert_eq!(sha256_hex(&asset).unwrap(), expected);
-    let sidecar = root.join("asset.sha256");
-    fs::write(&sidecar, format!("{expected}  asset\n")).unwrap();
-    verify_checksum(&asset, &sidecar, "asset").unwrap();
-    fs::write(&sidecar, format!("{}  asset\n", "0".repeat(64))).unwrap();
-    assert!(verify_checksum(&asset, &sidecar, "asset").is_err());
+    verify_checksum(&asset, format!("{expected}  asset\n").as_bytes(), "asset").unwrap();
+    let wrong = format!("{}  asset\n", "0".repeat(64));
+    assert!(verify_checksum(&asset, wrong.as_bytes(), "asset").is_err());
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -357,4 +324,22 @@ fn publication_rolls_back_and_staging_excludes_concurrent_operations() {
 // /private, and Windows' may use 8.3 short names.
 fn canonical_temp_dir() -> std::path::PathBuf {
     dunce::canonicalize(std::env::temp_dir()).unwrap()
+}
+
+#[test]
+fn release_server_override_accepts_only_loopback_http() {
+    use crate::download::is_loopback_origin;
+    for origin in ["http://127.0.0.1:8080", "http://[::1]:1"] {
+        assert!(is_loopback_origin(origin), "{origin}");
+    }
+    for origin in [
+        "https://127.0.0.1:8080",
+        "http://10.0.0.1:80",
+        "http://localhost:80",
+        "http://127.0.0.1:8080/path",
+        "http://127.0.0.1",
+        "http://evil.test@127.0.0.1:80",
+    ] {
+        assert!(!is_loopback_origin(origin), "{origin}");
+    }
 }

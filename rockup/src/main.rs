@@ -1,6 +1,7 @@
 mod cli;
 mod constants;
 mod dev;
+mod download;
 mod fsutil;
 mod home;
 mod layout;

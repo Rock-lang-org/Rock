@@ -15,6 +15,7 @@ tar = { version = "0.4", default-features = false }
 flate2 = "1.0"
 toml.workspace = true
 rock-shared = { path = "../rock-shared", features = ["manifest", "sysroot", "process"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }

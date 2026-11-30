@@ -9,8 +9,9 @@ use std::{
     collections::HashMap,
     env::consts::EXE_SUFFIX,
     fs,
+    io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::{Child, Command, Output, Stdio},
     sync::{
         atomic::{AtomicU64, Ordering},
         Mutex, OnceLock,
@@ -35,6 +36,8 @@ fn exe(name: &str) -> String {
 
 struct Fixture {
     root: PathBuf,
+    server: Child,
+    origin: String,
 }
 
 impl Fixture {
@@ -44,12 +47,37 @@ impl Fixture {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        fs::create_dir_all(root.join("tools")).unwrap();
         fs::create_dir_all(root.join("assets")).unwrap();
         fs::create_dir_all(root.join("user")).unwrap();
-        copy_executable(&fake_curl(), &root.join("tools").join(exe("curl")));
         fs::write(root.join("releases.json"), "[]").unwrap();
-        Self { root }
+        let mut server = Command::new(release_server())
+            .arg(&root)
+            .arg(root.join("assets"))
+            .arg("v1.2.3")
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut origin = String::new();
+        BufReader::new(server.stdout.take().unwrap())
+            .read_line(&mut origin)
+            .unwrap();
+        let origin = origin.trim_end().to_string();
+        assert!(origin.starts_with("http://127.0.0.1:"), "{origin:?}");
+        Self {
+            root,
+            server,
+            origin,
+        }
+    }
+
+    /// Makes every request fail, as when offline.
+    fn offline(&self, offline: bool) {
+        let marker = self.root.join("offline");
+        if offline {
+            fs::write(marker, "").unwrap();
+        } else {
+            fs::remove_file(marker).unwrap();
+        }
     }
 
     fn command(&self) -> Command {
@@ -58,17 +86,12 @@ impl Fixture {
 
     fn command_for(&self, executable: &Path) -> Command {
         let mut command = Command::new(executable);
-        let mut paths = vec![self.root.join("tools")];
-        paths.extend(std::env::split_paths(
-            &std::env::var_os("PATH").unwrap_or_default(),
-        ));
         command
-            .env("PATH", std::env::join_paths(paths).unwrap())
+            .env("ROCKUP_RELEASE_SERVER", &self.origin)
             .env("HOME", self.root.join("user"))
             .env("ROCKUP_HOME", self.root.join("home"))
             .env_remove("ROCKUP_TOOLCHAIN")
             .env("SHELL", "/bin/sh")
-            .env("FIXTURE", &self.root)
             .current_dir(&self.root);
         // Never change the test machine's user PATH in the registry.
         if cfg!(windows) {
@@ -152,6 +175,8 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
+        let _ = self.server.kill();
+        let _ = self.server.wait();
         let _ = fs::remove_dir_all(&self.root);
     }
 }
@@ -220,8 +245,8 @@ fn compiled(name: &str, source: &str) -> PathBuf {
     binary
 }
 
-fn fake_curl() -> PathBuf {
-    compiled("fake_curl", include_str!("fixtures/fake_curl.rs"))
+fn release_server() -> PathBuf {
+    compiled("release_server", include_str!("fixtures/release_server.rs"))
 }
 
 /// Installs at `path` a program that prints `text` and exits successfully,
@@ -312,7 +337,7 @@ fn self_install_persists_only_manager_then_install_fetches_toolchain() {
     assert!(!fixture.root.join("home/default-toolchain").exists());
     let requests = fs::read_to_string(fixture.root.join("requests")).unwrap();
     assert_eq!(requests.lines().count(), 1);
-    assert!(requests.contains("https://api.github.com/"));
+    assert!(requests.contains(" /repos/Rock-lang-org/Rock/releases?"));
     let source = fixture.source("old");
     fixture.pack(&source, &[]);
     success(
@@ -425,12 +450,8 @@ fn list_shows_available_versions_and_survives_network_failure() {
     assert!(listed.stderr.is_empty());
     success(listed);
 
-    let offline = fixture
-        .command()
-        .env("FAIL_DOWNLOAD", "yes")
-        .arg("list")
-        .output()
-        .unwrap();
+    fixture.offline(true);
+    let offline = fixture.run(&["list"]);
     let stdout = String::from_utf8_lossy(&offline.stdout);
     assert!(stdout.contains("* v1.2.3\n"));
     assert!(stdout.contains("Available versions:\n  (unavailable)"));
@@ -445,12 +466,9 @@ fn failed_updates_preserve_installed_toolchain() {
     fixture.pack(&source, &[]);
     success(fixture.run(&["default", "stable"]));
 
-    let result = fixture
-        .command()
-        .env("FAIL_DOWNLOAD", "yes")
-        .arg("update")
-        .output()
-        .unwrap();
+    fixture.offline(true);
+    let result = fixture.run(&["update"]);
+    fixture.offline(false);
     assert!(!result.status.success());
     fixture.assert_old();
 
@@ -614,13 +632,22 @@ fn self_update_is_atomic_and_keeps_shim_destination() {
     assert_eq!(fs::read(&executable).unwrap(), original);
     fake_tool(&asset, "updated-rockup");
     fixture.sign(&asset);
-    success(
-        fixture
-            .command_for(&executable)
-            .args(["self", "update"])
-            .output()
-            .unwrap(),
-    );
+    let updated = fixture
+        .command_for(&executable)
+        .args(["self", "update"])
+        .output()
+        .unwrap();
+    // Same fetch, verify and finish steps as a toolchain install.
+    let stderr = String::from_utf8_lossy(&updated.stderr);
+    for step in [
+        "◆ fetch   rockup v1.2.3 · rockup-",
+        "✓ fetched rockup v1.2.3 · ",
+        "✓ verify  rockup-",
+        "✓ update  rockup · v1.2.3 for ",
+    ] {
+        assert!(stderr.contains(step), "{step:?} missing from:\n{stderr}");
+    }
+    success(updated);
     let output = Command::new(&executable).output().unwrap();
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim(),
