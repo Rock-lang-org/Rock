@@ -45,7 +45,10 @@ pub(super) fn format_config(config: Config) -> Result<(), Diagnostics> {
     };
 
     let program = load_program_for_source_command(&rockc_config)?;
-    let mut formatter = AstFormatter { result: Ok(()) };
+    let mut formatter = AstFormatter {
+        config: &rockc_config,
+        result: Ok(()),
+    };
     program.visit(&mut formatter);
     formatter.result
 }
@@ -71,11 +74,12 @@ pub(super) fn expand_config(config: Config) -> Result<(), Diagnostics> {
     Ok(())
 }
 
-struct AstFormatter {
+struct AstFormatter<'a> {
+    config: &'a rock_lib::Config,
     result: Result<(), Diagnostics>,
 }
 
-impl<'a> Visitor<'a> for AstFormatter {
+impl<'a> Visitor<'a> for AstFormatter<'_> {
     fn visit_module(&mut self, module: &'a Module) {
         if self.result.is_err() {
             return;
@@ -94,20 +98,13 @@ impl<'a> Visitor<'a> for AstFormatter {
                 }
             };
 
-            // The parsed module holds only the active cfg branch; rewriting it
-            // would delete every other target's code.
-            if rock_lib::parser::source_has_cfg_block(&source) {
-                self.result = Err(diagnostics_from_message(format!(
-                    "Refusing to format {}: it contains cfg blocks, which the formatter \
-                     does not preserve yet",
-                    path.display()
-                )));
-                return;
+            match rock_lib::fmt::format_source(path, &source, self.config) {
+                Ok(text) => text,
+                Err(error) => {
+                    self.result = Err(error.into());
+                    return;
+                }
             }
-
-            rock_lib::fmt::format(rock_lib::fmt::FormatInput::module_with_source(
-                module, &source,
-            ))
         } else {
             rock_lib::fmt::format(rock_lib::fmt::FormatInput::module(module))
         };

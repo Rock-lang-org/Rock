@@ -41,13 +41,56 @@ impl CfgPredicate {
     }
 }
 
-/// One module item: either an ordinary top-level item or the active items of
-/// a cfg block (possibly none).
-pub fn module_item(stream: Input) -> IResult<Vec<TopLevel>> {
+pub(crate) struct SourceItem {
+    pub span: Span,
+    pub kind: SourceItemKind,
+}
+
+pub(crate) enum SourceItemKind {
+    Decl(TopLevel),
+    Cfg(CfgPredicate, Vec<SourceItem>),
+}
+
+impl SourceItem {
+    pub(super) fn select(
+        self,
+        config: &crate::Config,
+        items: &mut Vec<TopLevel>,
+    ) -> Result<(), ParseError> {
+        match self.kind {
+            SourceItemKind::Decl(item) => items.push(item),
+            SourceItemKind::Cfg(predicate, body) => {
+                let target = config
+                    .target()
+                    .map_err(|message| hard(message, self.span))?;
+                if predicate.eval(&target) {
+                    for child in body {
+                        child.select(config, items)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn source_item(stream: Input) -> IResult<SourceItem> {
     // Not via `or`: that would track the ordinary item's error a second time
     // and change which diagnostic wins.
     match cfg_block(stream) {
-        Err(ParseError::Fail) => top_level(stream).map(|(rest, item)| (rest, vec![item])),
+        Err(ParseError::Fail) => {
+            let (rest, item) = top_level(stream)?;
+            let (start, _) = empty_lines(stream)?;
+            let (start, _) = indent(start)?;
+            let span = start.seek()?.span;
+            Ok((
+                rest,
+                SourceItem {
+                    span,
+                    kind: SourceItemKind::Decl(item),
+                },
+            ))
+        }
         other => other,
     }
 }
@@ -97,7 +140,7 @@ fn expect<'a>(stream: Input<'a>, expected: TokenType, what: &str) -> IResult<'a,
     }
 }
 
-fn cfg_block(stream: Input) -> IResult<Vec<TopLevel>> {
+fn cfg_block(stream: Input) -> IResult<SourceItem> {
     // Anything that is not a cfg head belongs to the ordinary item parser;
     // `Fail` keeps its diagnostics from being outranked by this attempt.
     let Ok((stream, _)) = empty_lines(stream) else {
@@ -115,7 +158,7 @@ fn cfg_block(stream: Input) -> IResult<Vec<TopLevel>> {
     let (stream, _) = expect(stream, TokenType::CloseParen, "')'")?;
     let (stream, _) = expect(stream, TokenType::Eol, "end of line after cfg(...)")?;
 
-    let (stream, groups) = match indented(many(module_item)).process(stream) {
+    let (stream, groups) = match indented(many(source_item)).process(stream) {
         Ok(result) => result,
         Err(err @ ParseError::HardError(..)) => return Err(err),
         Err(_) => (stream, Vec::new()),
@@ -128,16 +171,13 @@ fn cfg_block(stream: Input) -> IResult<Vec<TopLevel>> {
     }
     let (stream, _) = empty_lines(stream)?;
 
-    let target = stream
-        .config
-        .target()
-        .map_err(|message| hard(message, head.span))?;
-    let items = if predicate.eval(&target) {
-        groups.into_iter().flatten().collect()
-    } else {
-        Vec::new()
-    };
-    Ok((stream, items))
+    Ok((
+        stream,
+        SourceItem {
+            span: head.span,
+            kind: SourceItemKind::Cfg(predicate, groups),
+        },
+    ))
 }
 
 fn predicate(stream: Input) -> IResult<CfgPredicate> {

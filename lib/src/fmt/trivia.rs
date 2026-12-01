@@ -133,6 +133,15 @@ impl<'a> FormatTrivia<'a> {
         Self::from_source_top_level_lines(source, start_lines)
     }
 
+    pub(super) fn from_item_offsets(source: &'a str, offsets: &[usize]) -> Self {
+        let starts = Self::line_starts(source);
+        let lines = offsets
+            .iter()
+            .map(|offset| Some(starts.partition_point(|start| start <= offset) - 1))
+            .collect();
+        Self::from_source_top_level_lines(source, lines)
+    }
+
     pub(crate) fn write_leading(&self, index: usize, output: &mut String) {
         if let Some(lines) = self.leading.get(index) {
             Self::write_trivia_lines(output, lines);
