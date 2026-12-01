@@ -1,4 +1,50 @@
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// A `cargo` command for building workspace binaries from a process Cargo
+/// itself launched (a test binary, a `cargo run`).
+///
+/// Cargo hands its child the variables it sets for the crate being run
+/// (`CARGO_MANIFEST_DIR`, `CARGO_PKG_NAME`, `OUT_DIR`, ...). Build scripts such
+/// as ring's watch those through `rerun-if-env-changed`, and Cargo compares
+/// them against its own environment, so a nested build that inherits them
+/// reruns those scripts and invalidates the outer build's artifacts: every
+/// `cargo build` after it recompiles them again. Clearing them keeps the
+/// nested build in step with the outer one. Cargo's own configuration
+/// variables (`CARGO_HOME`, `CARGO_TARGET_DIR`, `CARGO_PROFILE_*`, ...) stay.
+pub fn nested_cargo_command() -> Command {
+    // Reuse the toolchain that launched us rather than whatever `cargo` PATH
+    // resolves to, which could rebuild the whole workspace with another rustc.
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let mut command = Command::new(cargo);
+    for (key, _) in std::env::vars_os() {
+        if is_cargo_crate_env(&key) {
+            command.env_remove(key);
+        }
+    }
+    command
+}
+
+fn is_cargo_crate_env(key: &OsStr) -> bool {
+    let Some(key) = key.to_str() else {
+        return false;
+    };
+    matches!(
+        key,
+        "CARGO"
+            | "OUT_DIR"
+            | "CARGO_MANIFEST_DIR"
+            | "CARGO_MANIFEST_PATH"
+            | "CARGO_MANIFEST_LINKS"
+            | "CARGO_CRATE_NAME"
+            | "CARGO_BIN_NAME"
+            | "CARGO_PRIMARY_PACKAGE"
+            | "CARGO_TARGET_TMPDIR"
+            | "CARGO_RUSTC_CURRENT_DIR"
+    ) || key.starts_with("CARGO_PKG_")
+        || key.starts_with("CARGO_BIN_EXE_")
+}
 
 pub fn dev_target_binary_from_current_exe(binary_name: &str) -> Result<PathBuf, String> {
     let current_exe = std::env::current_exe()

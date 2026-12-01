@@ -76,7 +76,7 @@ fn test_package_dev_std_writes_sysroot_layout() {
 fn ensure_rockc_binary() -> PathBuf {
     let rockc = rock_shared::process::dev_target_binary_from_current_exe("rockc").unwrap();
     if !rockc.exists() {
-        let status = Command::new("cargo")
+        let status = rock_shared::process::nested_cargo_command()
             .args(["build", "-p", "rockc"])
             .current_dir(workspace_root())
             .status()

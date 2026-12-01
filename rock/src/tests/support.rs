@@ -57,7 +57,7 @@ pub(crate) fn ensure_dev_binary_built(package: &str) -> Result<(), String> {
         .parent()
         .ok_or("Failed to resolve workspace root for dev binary build")?;
     let binary = rock_shared::process::dev_target_binary_from_current_exe(package)?;
-    let mut command = ProcessCommand::new("cargo");
+    let mut command = rock_shared::process::nested_cargo_command();
     command
         .current_dir(workspace_root)
         .args(["build", "-p", package]);
