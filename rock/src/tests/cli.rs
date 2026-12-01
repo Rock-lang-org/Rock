@@ -64,8 +64,8 @@ fn test_run_command_parses_trailing_args() {
 }
 
 #[test]
-fn test_build_profiles_parse_for_build_and_run() {
-    for command in ["build", "run"] {
+fn test_build_profiles_parse_for_build_check_and_run() {
+    for command in ["build", "check", "run"] {
         for (flags, expected) in [
             (vec![], BuildProfile::Debug),
             (vec!["--debug"], BuildProfile::Debug),
@@ -75,7 +75,8 @@ fn test_build_profiles_parse_for_build_and_run() {
             args.extend(flags);
             let config = <Config as clap::Parser>::try_parse_from(args).unwrap();
             let profile = match config.command {
-                Command::Build { profile, .. } | Command::Run { profile, .. } => profile,
+                Command::Build(args) | Command::Check(args) => args.profile,
+                Command::Run { profile, .. } => profile,
                 other => panic!("Expected build profile, got {other:?}"),
             };
             assert_eq!(profile.selected(), expected);

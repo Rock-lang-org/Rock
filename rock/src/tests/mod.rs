@@ -1,5 +1,6 @@
 mod artifact;
 mod build;
+mod check;
 mod clean;
 mod cli;
 mod new;

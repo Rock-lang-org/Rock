@@ -42,10 +42,13 @@ The project command writes products below `build/`. A manifest can declare one `
 
 ```console
 $ rock format     # Format the configured entry source
+$ rock check      # Check every target without linking an executable
 $ rock build      # Build the current project
 $ rock run -- first second # Build and run it with two arguments
 $ rock expand     # Print macro-expanded source
 ```
+
+`rock check` runs the compiler's type, ownership, and LLVM checks. It builds or reuses dependency artifacts, including the package library when its binaries depend on it. It accepts the same profile and lint flags as `rock build`. To check Windows code from Linux, use `rock check --target x86_64-pc-windows-msvc` with the Windows standard library installed; no cross linker is needed.
 
 There is currently no `rock test` command. Compiler contributors use Cargo's Rust test suite; application tests are ordinary Rock programs or external harnesses.
 
