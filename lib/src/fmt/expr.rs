@@ -2,7 +2,7 @@ use std::fmt::{self, Write};
 
 use crate::ast::*;
 
-use super::decl::display_block;
+use super::decl::{display_block, is_single_line_block};
 use super::{FormatContext, FormatNode};
 
 impl FormatNode for Statement {
@@ -103,6 +103,10 @@ impl FormatNode for UnaryExpr {
             UnaryExpr::PrimaryExpr(expr) => expr.fmt_with(context, f),
             UnaryExpr::UnaryExpr(op, expr) => {
                 op.fmt_with(context, f)?;
+                // `&mut x`: a word operator needs a space before its operand.
+                if op.value.ends_with(|c: char| c.is_alphanumeric()) {
+                    write!(f, " ")?;
+                }
                 expr.fmt_with(context, f)
             }
         }
@@ -149,7 +153,10 @@ impl FormatNode for Operand {
             Operand::Literal(lit) => lit.fmt_with(context, f),
             Operand::Ident(ident) => ident.fmt_with(context, f),
             Operand::CallHole(_) => write!(f, "_"),
-            Operand::SelfIdent(ident) => ident.fmt_with(context, f),
+            Operand::SelfIdent(ident) => {
+                write!(f, "@")?;
+                ident.fmt_with(context, f)
+            }
             Operand::Instance(inst) => inst.fmt_with(context, f),
             Operand::NativeOperator(op) => op.fmt_with(context, f),
             Operand::LambdaDecl(decl) => decl.fmt_with(context, f),
@@ -164,7 +171,11 @@ impl FormatNode for Operand {
             }
             Operand::Unsafe(block, _) => {
                 write!(f, "unsafe")?;
-                display_block(context, block, true, f)
+                let inline = is_single_line_block(context, block);
+                if inline {
+                    write!(f, " ")?;
+                }
+                display_block(context, block, !inline, f)
             }
             Operand::MacroInvoc(invocation) => invocation.fmt_with(context, f),
         }
@@ -219,7 +230,10 @@ impl FormatNode for MatchArm {
             write!(f, " if ")?;
             condition.fmt_with(context, f)?;
         }
-        write!(f, " => ")?;
+        write!(f, " =>")?;
+        if is_single_line_block(context, &self.body) {
+            write!(f, " ")?;
+        }
         display_block(context, &self.body, false, f)
     }
 }
@@ -300,6 +314,9 @@ impl FormatNode for Literal {
         match &self.kind {
             LiteralKind::Bool(b) => write!(f, "{}", b),
             LiteralKind::Number(num) => write!(f, "{}", num),
+            // Rock floats need a fraction (`144.0`); `Display` never uses an
+            // exponent, which the lexer would not accept.
+            LiteralKind::Float(num) if num.fract() == 0.0 => write!(f, "{}.0", num),
             LiteralKind::Float(num) => write!(f, "{}", num),
             LiteralKind::Array(s) => s.fmt_with(context, f),
             LiteralKind::ArrayRepeat { value, len } => {
@@ -323,7 +340,10 @@ impl FormatNode for Instance {
             writeln!(f)?;
         }
 
-        for (i, (field, value)) in self.fields.iter().enumerate() {
+        // Fields are stored in a hash map; print them in written order.
+        let mut fields: Vec<_> = self.fields.iter().collect();
+        fields.sort_by(|(a, _), (b, _)| (a.span.start, &a.name).cmp(&(b.span.start, &b.name)));
+        for (i, (field, value)) in fields.into_iter().enumerate() {
             context.write_indent(f)?;
             field.fmt_with(context, f)?;
             write!(f, ": ")?;
@@ -353,39 +373,51 @@ impl FormatNode for Condition {
 
 impl FormatNode for If {
     fn fmt_with<W: Write>(&self, context: &mut FormatContext, f: &mut W) -> fmt::Result {
-        write!(f, "if ")?;
-        self.condition.fmt_with(context, f)?;
-        writeln!(f)?;
-        context.write_indent(f)?;
-        write!(f, "then")?;
-
-        if self.then.statements.len() <= 1 {
-            write!(f, " ")?;
-        }
-
-        display_block(context, &self.then, false, f)?;
-
-        if let Some(else_) = &self.else_ {
-            writeln!(f)?;
-            context.write_indent(f)?;
-            write!(f, "else")?;
-            else_.fmt_with(context, f)
-        } else {
-            Ok(())
-        }
+        fmt_if(self, false, context, f)
     }
 }
 
-impl FormatNode for Else {
-    fn fmt_with<W: Write>(&self, context: &mut FormatContext, f: &mut W) -> fmt::Result {
-        match self {
-            Else::If(if_) => if_.fmt_with(context, f),
-            Else::Block(block) => {
-                if block.statements.len() <= 1 {
-                    write!(f, " ")?;
-                }
-                display_block(context, block, false, f)
+fn fmt_if<W: Write>(
+    if_: &If,
+    force_blocks: bool,
+    context: &mut FormatContext,
+    f: &mut W,
+) -> fmt::Result {
+    // Either every branch is `then x` / `else y` on its own line, or every
+    // branch is an indented block. Once a branch is a block, later `else if`
+    // branches stay blocks: the parser would hand an inline `else if c then x`
+    // to an else-less `if` ending the previous block.
+    let inline = !force_blocks
+        && is_single_line_block(context, &if_.then)
+        && match &if_.else_ {
+            Some(Else::Block(block)) => is_single_line_block(context, block),
+            _ => true,
+        };
+    write!(f, "if ")?;
+    if_.condition.fmt_with(context, f)?;
+    if inline {
+        writeln!(f)?;
+        context.write_indent(f)?;
+        write!(f, "then ")?;
+    }
+    display_block(context, &if_.then, !inline, f)?;
+
+    let Some(else_) = &if_.else_ else {
+        return Ok(());
+    };
+    writeln!(f)?;
+    context.write_indent(f)?;
+    write!(f, "else")?;
+    match else_ {
+        Else::If(nested) => {
+            write!(f, " ")?;
+            fmt_if(nested, !inline, context, f)
+        }
+        Else::Block(block) => {
+            if inline {
+                write!(f, " ")?;
             }
+            display_block(context, block, !inline, f)
         }
     }
 }

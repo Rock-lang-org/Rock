@@ -236,7 +236,12 @@ impl FormatNode for TopLevel {
                 }
                 sig.fmt_with(context, f)
             }
-            TopLevel::FunctionSig(sig) => sig.fmt_with(context, f),
+            TopLevel::FunctionSig(sig) => {
+                if sig.exported {
+                    write!(f, "< ")?;
+                }
+                sig.fmt_with(context, f)
+            }
             TopLevel::FunctionDecl(decl) => decl.fmt_with(context, f),
             TopLevel::StructDecl(decl) => decl.fmt_with(context, f),
             TopLevel::TraitDecl(decl) => decl.fmt_with(context, f),
@@ -269,6 +274,9 @@ impl FormatNode for TopLevel {
 
 impl FormatNode for StructDecl {
     fn fmt_with<W: Write>(&self, context: &mut FormatContext, f: &mut W) -> fmt::Result {
+        if self.exported {
+            write!(f, "< ")?;
+        }
         write!(f, "struct ")?;
         self.name.fmt_with(context, f)?;
         for (index, param) in self.generic_params.iter().enumerate() {
