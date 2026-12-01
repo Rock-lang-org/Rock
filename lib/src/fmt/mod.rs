@@ -2,12 +2,14 @@ mod decl;
 mod expr;
 mod macros;
 mod pattern;
+mod source;
 mod trivia;
 
 use std::fmt::{self, Write};
 
 use crate::ast::*;
 
+pub use source::format_source;
 pub use trivia::FormatTrivia;
 
 #[derive(Debug, Clone, Default)]
@@ -203,7 +205,7 @@ impl FormatNode for TopLevel {
         match &self {
             TopLevel::Module(module) => module.fmt_with(context, f),
             TopLevel::Mod(ident, exported) => {
-                writeln!(f, "{} mod {}", if *exported { "<" } else { "" }, ident.name)
+                writeln!(f, "{}mod {}", if *exported { "< " } else { "" }, ident.name)
             }
             TopLevel::InfixOperator(precedence, decl) => {
                 writeln!(f, "infix {} {}", precedence, decl.value)
@@ -225,6 +227,9 @@ impl FormatNode for TopLevel {
                 writeln!(f)
             }
             TopLevel::Extern(sig) => {
+                if sig.exported {
+                    write!(f, "< ")?;
+                }
                 write!(f, "extern ")?;
                 if let Some(link_name) = &sig.link_name {
                     write!(f, "\"{}\" ", link_name)?;

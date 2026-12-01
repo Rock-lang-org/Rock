@@ -1,8 +1,30 @@
 use crate::{lexer::TokenType, parser::*};
 
-use super::cfg::module_item;
-
 pub fn module_inline(stream: Input) -> IResult<Module> {
+    let (stream, items) = file_items(stream)?;
+    Ok((
+        stream,
+        Module {
+            name: None,
+            top_levels: active_items(items, stream.config)?,
+            is_inline: true,
+            filepath: None,
+        },
+    ))
+}
+
+fn active_items(
+    items: Vec<SourceItem>,
+    config: &crate::Config,
+) -> Result<Vec<TopLevel>, ParseError> {
+    let mut active = Vec::new();
+    for item in items {
+        item.select(config, &mut active)?;
+    }
+    Ok(active)
+}
+
+pub(crate) fn file_items(stream: Input) -> IResult<Vec<SourceItem>> {
     let mut current_stream = stream;
     let mut top_levels = Vec::new();
     let mut deepest_error: Option<ParseError> = None;
@@ -20,10 +42,10 @@ pub fn module_inline(stream: Input) -> IResult<Module> {
             }
         }
 
-        match module_item(current_stream) {
+        match source_item(current_stream) {
             Ok((new_stream, items)) => {
                 current_stream = new_stream;
-                top_levels.extend(items);
+                top_levels.push(items);
             }
             Err(err) => {
                 // Track the deepest error
@@ -56,29 +78,24 @@ pub fn module_inline(stream: Input) -> IResult<Module> {
     // Consume the EOF token
     let (stream, _) = TokenType::Eof.process(current_stream)?;
 
-    Ok((
-        stream,
-        Module {
-            name: None,
-            top_levels,
-            is_inline: true,
-            filepath: None,
-        },
-    ))
+    Ok((stream, top_levels))
 }
 
 pub fn module(stream: Input) -> IResult<Module> {
-    (
+    let (stream, (_, name, _, items)) = (
         TokenType::Keyword("mod".to_string()),
         ident,
         TokenType::Eol,
-        indented(many(module_item)),
+        indented(many(source_item)),
     )
-        .map(|(_, name, _, groups)| Module {
+        .process(stream)?;
+    Ok((
+        stream,
+        Module {
             name: Some(name),
-            top_levels: groups.into_iter().flatten().collect(),
+            top_levels: active_items(items, stream.config)?,
             is_inline: false,
             filepath: None,
-        })
-        .process(stream)
+        },
+    ))
 }

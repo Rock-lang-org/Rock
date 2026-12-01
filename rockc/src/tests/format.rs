@@ -28,6 +28,49 @@ fn test_run_config_formats_entry_file_in_place() {
 }
 
 #[test]
+fn format_preserves_cfg_branches_across_targets_and_passes() {
+    let base = canonical_temp_dir().join(format!("rockc_format_cfg_{}", std::process::id()));
+    std::fs::create_dir_all(&base).unwrap();
+    let entry = base.join("main.rk");
+    let source = concat!(
+        "cfg (target_os=\"linux\") // backend\n",
+        "    run  = ->  1\n",
+        "cfg(any(target_os=\"windows\",target_os=\"macos\"))\n",
+        "    // other platforms\n",
+        "    < extern platform: I32 -> I32\n",
+        "    cfg(not(target_os=\"macos\"))\n",
+        "        run = ->\n",
+        "            2\n",
+        "after  = -> 0\n",
+    );
+    let expected = concat!(
+        "cfg(target_os = \"linux\") // backend\n",
+        "    run = -> 1\n",
+        "cfg(any(target_os = \"windows\", target_os = \"macos\"))\n",
+        "    // other platforms\n",
+        "    < extern platform : I32 -> I32\n",
+        "    cfg(not(target_os = \"macos\"))\n",
+        "        run = -> 2\n",
+        "after = -> 0\n",
+    );
+    std::fs::write(&entry, source).unwrap();
+    for target in ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"] {
+        let config = Config::try_parse_from([
+            "rockc",
+            "--entry-file",
+            entry.to_str().unwrap(),
+            "--format",
+            "--target",
+            target,
+        ])
+        .unwrap();
+        run_config(config).unwrap();
+        assert_eq!(std::fs::read_to_string(&entry).unwrap(), expected);
+    }
+    std::fs::remove_dir_all(base).unwrap();
+}
+
+#[test]
 fn test_run_config_format_preserves_collapsed_body_trivia() {
     let base = canonical_temp_dir().join(format!(
         "rockc_format_{}_{}",
