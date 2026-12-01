@@ -24,6 +24,7 @@ fn binary(source: &str) -> MonomorphizedProgram {
         &CrateContext::new(),
         CompilationIdentityContext::local_default(),
         CrateKind::Bin,
+        true,
     )
     .unwrap()
 }
@@ -122,7 +123,54 @@ fn generic_impl_static_members_are_not_library_instance_roots() {
         &CrateContext::new(),
         CompilationIdentityContext::local_default(),
         CrateKind::Lib,
+        true,
     )
     .unwrap();
     assert!(output.instances.is_empty());
+}
+
+const POLICY_IMPL: &str = "trait Bump\n    @bump: I8\nimpl Bump for I8\n    @bump = -> if ~OverflowChecks! then ~IntCheckedAdd *self, (1 as I8) else ~IntWrappingAdd *self, (1 as I8)\n";
+
+#[test]
+fn overflow_policy_methods_are_not_library_instance_roots() {
+    let path = std::path::PathBuf::from("/virtual/mono-demand/lib.rk");
+    let analysis = analyze(&Config {
+        entry_file: path.clone(),
+        crate_kind: CrateKind::Lib,
+        no_std: true,
+        no_prelude: true,
+        source_providers: vec![SourceProvider::Virtual {
+            path,
+            text: POLICY_IMPL.to_string(),
+        }],
+        ..Config::default()
+    })
+    .unwrap();
+    let output = monomorphize_with_crates(
+        analysis.hir,
+        &CrateContext::new(),
+        CompilationIdentityContext::local_default(),
+        CrateKind::Lib,
+        true,
+    )
+    .unwrap();
+    assert!(output.instances.is_empty());
+}
+
+#[test]
+fn overflow_policy_methods_get_internal_copies_with_the_policy_resolved() {
+    let output = binary(&format!(
+        "{POLICY_IMPL}main = ->\n    (1 as I8).bump!\n    0\n"
+    ));
+    let record = output
+        .instances
+        .values()
+        .find(|record| record.symbols.source_name.ends_with("::bump"))
+        .expect("bump instance");
+    assert!(
+        record.is_specialization,
+        "each compilation keeps its own copy"
+    );
+    let body = output.pre_mir_instance_bodies.get(record.id).unwrap();
+    assert!(!crate::hir::function_reads_overflow_policy(body));
 }

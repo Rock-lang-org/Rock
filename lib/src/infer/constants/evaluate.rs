@@ -91,9 +91,16 @@ pub(super) fn evaluate(
                 values.push(value);
             }
             match program.summaries.get(&method_id) {
-                Some(summary) if summary.charge(fuel).is_some() => summary.evaluate(&values)?,
+                Some(summary) if summary.charge(fuel).is_some() => {
+                    summary.evaluate(&values, program.overflow_checks)?
+                }
                 _ => None,
             }
+        }
+        HirExprKind::Intrinsic { name, args }
+            if name == crate::hir::OVERFLOW_CHECKS_INTRINSIC && args.is_empty() =>
+        {
+            Some(Constant::Bool(program.overflow_checks))
         }
         HirExprKind::Intrinsic { name, args } => {
             let Some(first) = args.first() else {

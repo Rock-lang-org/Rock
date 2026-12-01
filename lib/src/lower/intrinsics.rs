@@ -5,7 +5,8 @@ use crate::types::Type;
 
 /// Check if a name refers to an intrinsic function
 pub fn is_intrinsic_name(name: &str) -> bool {
-    if name == "OverflowChecks" || crate::mir::integer::IntegerIntrinsic::from_name(name).is_some()
+    if name == crate::hir::OVERFLOW_CHECKS_INTRINSIC
+        || crate::mir::integer::IntegerIntrinsic::from_name(name).is_some()
     {
         return true;
     }
@@ -109,6 +110,7 @@ pub fn infer_intrinsic_return_type(name: &str, args: &[HirExpr]) -> Type {
     }
 
     match name {
+        "OverflowChecks" => return Type::Bool,
         "ArrayLen" => return Type::I64,
         "DropInPlace" => return Type::Unit,
         "Forget" => return Type::Unit,

@@ -68,7 +68,7 @@ fn test_ordinary_constant_integer_arithmetic_is_diagnosed() {
 }
 
 #[test]
-fn test_constant_operator_analysis_uses_selected_body_and_producer_policy() {
+fn test_constant_operator_analysis_uses_selected_body_and_consumer_policy() {
     for checked in [false, true] {
         let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
         let dir = test_temp_dir(id);
@@ -107,8 +107,9 @@ impl Sub for I8
             .write_artifact_to_path(&artifact)
             .unwrap();
         fs::remove_file(dependency).unwrap();
+        // The consumer compiles with the opposite policy, and its policy wins.
         for (expression, invalid, opt_level) in [
-            ("(127 as I8) + (1 as I8)", checked),
+            ("(127 as I8) + (1 as I8)", !checked),
             ("(127 as I8) - (1 as I8)", true),
             ("(1 as I8) - (2 as I8)", false),
         ]
@@ -302,7 +303,7 @@ impl Relay for I8
 }
 
 #[test]
-fn test_overflow_policy_is_independent_of_optimization_and_survives_artifacts() {
+fn test_overflow_policy_is_independent_of_optimization_and_follows_the_consumer() {
     for opt_level in [0, 3] {
         for override_checks in [None, Some(false), Some(true)] {
             let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
@@ -389,15 +390,15 @@ main = ->
             let result = Command::new(dir.join("consumer")).output().unwrap();
             assert_eq!(
                 result.status.success(),
-                !checked,
-                "dependency policy changed across artifact boundary"
+                checked,
+                "a shipped body must take the consumer's overflow policy"
             );
         }
     }
 }
 
 #[test]
-fn test_std_release_artifact_keeps_wrapping_operators_in_checked_consumers() {
+fn test_one_std_artifact_traps_in_debug_and_wraps_in_release_consumers() {
     let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
     let dir = test_temp_dir(id);
     fs::create_dir_all(&dir).unwrap();
@@ -422,35 +423,49 @@ fn test_std_release_artifact_keeps_wrapping_operators_in_checked_consumers() {
     .unwrap()
     .write_artifact_to_path(&artifact)
     .unwrap();
-    let entry = dir.join("consumer.rk");
-    fs::write(
-        &entry,
-        r#"
-main = !->
-    high = 127 as I8
-    low = high + (1 as I8)
-    (low == (~I8Not high)).println!
-    ((low - (1 as I8)) == high).println!
-    ((high * (2 as I8)) == (-2 as I8)).println!
-    ((-low) == low).println!
-    (((1 as I8) << (8 as I8)) == (1 as I8)).println!
-    (((2 as I8) >> (9 as I8)) == (1 as I8)).println!
-"#,
-    )
-    .unwrap();
-    for opt_level in [0, 3] {
+    // The same std artifact serves both builds; only the consumer's profile
+    // differs, with no explicit overflow override.
+    let compile_consumer = |body: &str, opt_level| {
+        let entry = dir.join("consumer.rk");
+        fs::write(
+            &entry,
+            format!(
+                "main = !->\n    high = 127 as I8\n    low = ~I8Not high\n    \
+                 eight = 8 as I8\n    nine = 9 as I8\n{body}"
+            ),
+        )
+        .unwrap();
         rock_lib::compile(&rock_lib::Config {
-            entry_file: entry.clone(),
+            entry_file: entry,
             output_dir: dir.clone(),
             extern_artifacts: vec![("std".to_string(), artifact.clone())],
             opt_level,
-            overflow_checks: Some(true),
             ..Default::default()
         })
         .unwrap();
-        let output = Command::new(dir.join("consumer")).output().unwrap();
-        assert!(output.status.success());
-        assert_eq!(String::from_utf8_lossy(&output.stdout), "true\n".repeat(6));
+        Command::new(dir.join("consumer")).output().unwrap()
+    };
+    let operations = [
+        ("high + (1 as I8)", "low"),
+        ("low - (1 as I8)", "high"),
+        ("high * (2 as I8)", "(-2 as I8)"),
+        ("-low", "low"),
+        ("(1 as I8) << eight", "(1 as I8)"),
+        ("(2 as I8) >> nine", "(1 as I8)"),
+    ];
+    let release = operations
+        .iter()
+        .map(|(operation, wrapped)| format!("    (({operation}) == {wrapped}).println!\n"))
+        .collect::<String>();
+    let output = compile_consumer(&release, 3);
+    assert!(output.status.success(), "release build must wrap");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "true\n".repeat(6));
+    for (operation, _) in operations {
+        let output = compile_consumer(&format!("    ({operation}).println!\n"), 0);
+        assert!(
+            trapped(output.status),
+            "debug build must trap on {operation}"
+        );
     }
 }
 

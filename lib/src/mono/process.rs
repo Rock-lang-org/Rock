@@ -619,6 +619,11 @@ impl Monomorphizer {
                 self.process_expr(lhs);
                 self.process_expr(rhs);
             }
+            HirExprKind::Intrinsic { name, args }
+                if name == crate::hir::OVERFLOW_CHECKS_INTRINSIC && args.is_empty() =>
+            {
+                expr.kind = HirExprKind::BoolLiteral(self.overflow_checks);
+            }
             HirExprKind::Intrinsic { name, args } => {
                 for arg in args.iter_mut() {
                     self.process_expr(arg);

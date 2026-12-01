@@ -187,6 +187,7 @@ mod generic_bounds;
 pub(crate) mod language_items;
 mod method_authority;
 mod method_target;
+mod overflow_policy;
 mod program;
 mod receiver_shape;
 mod type_ids;
@@ -223,6 +224,7 @@ pub use method_target::{
     HirMethodCallTarget, HirSelectedMethodTarget, HirSelectedTraitMember, HirStaticMethodTarget,
     HirTraitDispatchKind, HirTypeBinding,
 };
+pub(crate) use overflow_policy::{function_reads_overflow_policy, OVERFLOW_CHECKS_INTRINSIC};
 pub(crate) use receiver_shape::{
     function_has_receiver, validate_effective_trait_member_receiver_shape,
     validate_effective_trait_method_receiver_shape, validate_impl_receiver_pattern_bindings,

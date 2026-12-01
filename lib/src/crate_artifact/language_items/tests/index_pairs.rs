@@ -112,6 +112,7 @@ fn add_product_index_impl(
                 ReceiverMode::Shared
             }),
             is_unsafe: false,
+            reads_overflow_policy: false,
             constant_arithmetic: None,
         },
     );
@@ -279,6 +280,7 @@ fn product_artifact_rejects_unpaired_index_mut_impl() {
                     is_method: true,
                     self_receiver: Some(ReceiverMode::Mut),
                     is_unsafe: false,
+                    reads_overflow_policy: false,
                     constant_arithmetic: None,
                 },
             )]),

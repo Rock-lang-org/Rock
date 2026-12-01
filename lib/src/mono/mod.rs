@@ -15,10 +15,9 @@ mod hir_types {
     pub type HirStructLiteralField = crate::hir::HirStructLiteralFieldFor<crate::hir::AcceptedHir>;
 
     pub(crate) use crate::hir::{
-        function_requires_downstream_specialization, hir_function_is_codegen_concrete,
-        impl_requires_downstream_specialization, HirCallTarget, HirImplOwner,
-        HirImplReceiverPattern, HirMethodCallTarget, HirParam, HirPattern, HirSelectedMethodTarget,
-        HirStructPatternField, HirVarRef, HirVarTarget, HirVariantFields,
+        hir_function_is_codegen_concrete, impl_requires_downstream_specialization, HirCallTarget,
+        HirImplOwner, HirImplReceiverPattern, HirMethodCallTarget, HirParam, HirPattern,
+        HirSelectedMethodTarget, HirStructPatternField, HirVarRef, HirVarTarget, HirVariantFields,
     };
 }
 
@@ -101,6 +100,7 @@ pub(crate) fn monomorphize_with_crates(
     crate_ctx: &CrateContext,
     identity_context: CompilationIdentityContext,
     crate_kind: crate::CrateKind,
+    overflow_checks: bool,
 ) -> Result<MonomorphizedProgram, Diagnostics> {
     let ResolvedHirProgram {
         program,
@@ -113,6 +113,7 @@ pub(crate) fn monomorphize_with_crates(
     } = program;
     let mut mono = Monomorphizer::with_type_context(type_context);
     mono.crate_kind = crate_kind;
+    mono.overflow_checks = overflow_checks;
     mono.root_crate_id = root_crate_id;
     mono.source_map = source_map;
     mono.normalization_env = normalization_env.into();
@@ -135,6 +136,9 @@ struct Monomorphizer {
     /// Production uses the explicit target kind; the standalone HIR API
     /// compiles a complete library without source visibility information.
     crate_kind: crate::CrateKind,
+    /// Value of `~OverflowChecks!` in every body this compilation generates,
+    /// including bodies shipped by dependencies.
+    overflow_checks: bool,
     root_crate_id: crate::ids::CrateId,
     object_instances: HashMap<InstanceKey, demand::ObjectInstance>,
     language_items: crate::hir::HirLanguageItems,
@@ -195,6 +199,7 @@ impl Monomorphizer {
     fn new() -> Self {
         Self {
             crate_kind: crate::CrateKind::Lib,
+            overflow_checks: true,
             root_crate_id: crate::ids::CrateId(0),
             object_instances: HashMap::new(),
             language_items: crate::hir::HirLanguageItems::default(),

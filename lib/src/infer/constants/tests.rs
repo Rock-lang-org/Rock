@@ -144,12 +144,16 @@ fn arithmetic_summaries_bound_resources_and_select_only_the_taken_policy() {
         ],
     );
     let selected = ArithmeticSummary::If(
-        Box::new(ArithmeticSummary::Bool(false)),
+        Box::new(ArithmeticSummary::OverflowChecks),
         Box::new(failure),
         Box::new(ArithmeticSummary::Integer(0)),
     );
     selected.validate(0).unwrap();
-    assert_eq!(selected.evaluate(&[]), Ok(Some(Constant::Integer(0))));
+    assert_eq!(
+        selected.evaluate(&[], false),
+        Ok(Some(Constant::Integer(0)))
+    );
+    assert!(selected.evaluate(&[], true).is_err());
     let mut deep = ArithmeticSummary::Integer(0);
     for _ in 0..33 {
         deep = ArithmeticSummary::Ref(Box::new(deep));

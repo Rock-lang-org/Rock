@@ -212,21 +212,23 @@ Literal/cast operands and nested constant applications, including
 selected arithmetic traps. Ordinary local variables and function calls remain
 runtime values; this bounded analysis does not execute arbitrary programs.
 Concrete dependency methods retain validated, identity-free arithmetic summaries
-for source-free diagnostics, including producer-owned policy branches and
-discarded intermediate computations. Summaries are diagnostic metadata, not
+for source-free diagnostics, including `~OverflowChecks!` policy branches and
+discarded intermediate computations. A policy branch in a summary is evaluated
+with the consuming compilation's policy. Summaries are diagnostic metadata, not
 permission to recompile or reinterpret a dependency's native implementation.
-
-Each dependency retains its compiled arithmetic policy across artifact
-boundaries. Optimizing or linking a consumer must not reinterpret an already
-compiled dependency's operations. Explicit wrapping operations used inside
-pointer arithmetic must never become profile-dependent checks.
 
 The compiler configuration uses `overflow_checks: Option<bool>` and `rockc`
 accepts `--overflow-checks true|false`, separately from `--debug`/`--release`.
-Std queries `~OverflowChecks!`, which lowers to a producer-owned Boolean literal
-before serialization; the consumer cannot re-select that policy. This applies
-to std as an ordinary explicitly supplied dependency too: changing only the
-application profile does not rebuild or reinterpret a supplied std artifact.
+Std queries `~OverflowChecks!`, which stays an intrinsic through lowering and
+serialization. A function or impl whose body reads it ships its body in the
+artifact, as generic bodies do, instead of a linked symbol; every compilation
+that generates code for it, the producer included, resolves the intrinsic to
+its own policy during monomorphization and keeps that copy internal. So one std
+artifact checks in development programs and wraps in release programs (issue
+#212, superseding the earlier producer-owned literal). Code that does not read
+the intrinsic keeps its producer's compiled behaviour: optimizing or linking a
+consumer never reinterprets it. Explicit wrapping operations used inside
+pointer arithmetic must never become profile-dependent checks.
 Arithmetic failure uses LLVM's trap/unreachable path, with no unwinding.
 
 ## Artifacts, migration, and validation
@@ -250,6 +252,9 @@ covers all eight integer widths at generated O0/O3, runtime arithmetic failures,
 constant-operand diagnostics, development/release/explicit check selection, and
 deleted-source dependencies with opposite consumer policies. A separately rebuilt
 release std artifact also retains wrapping operators in checked consumers.
+(Superseded by issue #212: artifact format 61 ships policy-reading bodies, and a
+single std artifact now traps in development consumers and wraps in release
+ones.)
 
 The linked release test suite passes 2,361 unit tests, 756 main integration tests,
 and the parser integration test; the compiler CLI overflow-option regression,

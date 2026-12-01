@@ -1,7 +1,4 @@
-use super::hir_types::{
-    function_requires_downstream_specialization, hir_function_is_codegen_concrete,
-    impl_requires_downstream_specialization,
-};
+use super::hir_types::{hir_function_is_codegen_concrete, impl_requires_downstream_specialization};
 use crate::crate_system::{CrateContext, ExternCrateRef};
 
 use super::Monomorphizer;
@@ -190,8 +187,7 @@ impl Monomorphizer {
 
             let is_entrypoint = name == "main" && func.generic_params.is_empty();
             if is_entrypoint
-                || (!function_requires_downstream_specialization(&func)
-                    && hir_function_is_codegen_concrete(&func))
+                || (func.generic_params.is_empty() && hir_function_is_codegen_concrete(&func))
             {
                 self.register_concrete_function(name, func);
             } else {
@@ -336,7 +332,12 @@ impl Monomorphizer {
                     .canonical_name(*id)
                     .unwrap_or(&func.name)
                     .to_string();
-                self.register_external_generic_function(provider_name, func.clone());
+                if func.generic_params.is_empty() && hir_function_is_codegen_concrete(func) {
+                    // Shipped only for its overflow policy: compile it here.
+                    self.register_concrete_function(provider_name, func.clone());
+                } else {
+                    self.register_external_generic_function(provider_name, func.clone());
+                }
             }
 
             for imp in dep.body_providers().generic_impls().values() {

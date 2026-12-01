@@ -64,8 +64,9 @@ main = !->
 This prints `0`, `255`, and `overflow`. Ordinary integer addition, subtraction,
 multiplication, negation, and shifts check overflow in development builds and
 wrap in release builds; division by zero and signed minimum divided or
-remaindered by `-1` always fail. A prebuilt dependency retains the policy with
-which it was compiled, so rebuild std when selecting a different policy.
+remaindered by `-1` always fail. The policy is the program's own: std's
+operators read `~OverflowChecks!`, and each program compiles them with its
+build's setting, so the same prebuilt std serves debug and release builds.
 
 `PartialEq {Rhs = Self}` provides equality with a default right-hand operand type;
 same-type bounds use `T: PartialEq`, while cross-type bounds use `T: PartialEq U`. `String` and `&Str` support equality in

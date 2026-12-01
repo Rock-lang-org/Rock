@@ -100,6 +100,7 @@ impl Monomorphizer {
             return id;
         }
         let body = func.clone();
+        let is_specialization = hir::function_reads_overflow_policy(func);
 
         let instance_id = self.instances.intern(key, |id| InstanceRecord {
             id,
@@ -108,7 +109,7 @@ impl Monomorphizer {
             symbols: InstanceSymbols::pending(source_name),
             declared: None,
             provided_by_object: false,
-            is_specialization: false,
+            is_specialization,
         });
         self.instances.insert_pre_mir_body(instance_id, body);
         instance_id
@@ -130,6 +131,8 @@ impl Monomorphizer {
         }
         let backend_symbol = String::new();
         let body = method.clone();
+        // Every compilation keeps its own copy, resolved with its own policy.
+        let is_specialization = hir::function_reads_overflow_policy(method);
 
         let instance_id = self.instances.intern(key, |id| InstanceRecord {
             id,
@@ -141,14 +144,15 @@ impl Monomorphizer {
             ),
             declared: None,
             provided_by_object: false,
-            is_specialization: false,
+            is_specialization,
         });
         self.instances.insert_pre_mir_body(instance_id, body);
         instance_id
     }
 
     pub(super) fn should_register_method_instance(method: &HirFunction) -> bool {
-        method.generic_params.is_empty() && hir::hir_function_is_codegen_concrete(method)
+        !hir::function_requires_downstream_specialization(method)
+            && hir::hir_function_is_codegen_concrete(method)
     }
 
     pub(super) fn register_trait_default_instance(
@@ -168,6 +172,7 @@ impl Monomorphizer {
         }
         let backend_symbol = String::new();
         let body = method.clone();
+        let is_specialization = hir::function_reads_overflow_policy(method);
 
         let instance_id = self.instances.intern(key, |id| InstanceRecord {
             id,
@@ -179,7 +184,7 @@ impl Monomorphizer {
             ),
             declared: None,
             provided_by_object: false,
-            is_specialization: false,
+            is_specialization,
         });
         self.instances.insert_pre_mir_body(instance_id, body);
         instance_id

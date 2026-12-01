@@ -12,6 +12,8 @@ use super::Environment;
 pub(super) struct Check<'a> {
     program: &'a HirProgram,
     pub(super) summaries: &'a HashMap<DefId, ArithmeticSummary>,
+    /// This compilation's `~OverflowChecks!` value.
+    pub(super) overflow_checks: bool,
 }
 
 impl std::ops::Deref for Check<'_> {
@@ -25,8 +27,13 @@ pub(in crate::infer) fn validate(
     program: &HirProgram,
     current: &BTreeSet<DefId>,
     summaries: &HashMap<DefId, ArithmeticSummary>,
+    overflow_checks: bool,
 ) -> Vec<ResolveError> {
-    let program = &Check { program, summaries };
+    let program = &Check {
+        program,
+        summaries,
+        overflow_checks,
+    };
     let mut errors = Vec::new();
     let mut functions = program
         .functions

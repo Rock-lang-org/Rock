@@ -12,12 +12,15 @@ use super::{authority, constants, generalize, PartialHir, ResolvedHirProgram};
 /// Finalize types: apply inference substitutions and generalize.
 /// Consumes PartialHir and produces a fully-typed HirProgram.
 pub fn finalize(hir: PartialHir) -> Result<ResolvedHirProgram, Vec<ResolveError>> {
-    finalize_with_constant_methods(hir, HashMap::new())
+    finalize_with_constant_methods(hir, HashMap::new(), true)
 }
 
+/// `overflow_checks` is this compilation's policy; constant arithmetic reads
+/// it for every `~OverflowChecks!`, including those in dependency summaries.
 pub(crate) fn finalize_with_crates(
     hir: PartialHir,
     ctx: &crate::crate_system::CrateContext,
+    overflow_checks: bool,
 ) -> Result<ResolvedHirProgram, Vec<ResolveError>> {
     let mut summaries = HashMap::new();
     for dependency in ctx.extern_crates() {
@@ -29,12 +32,13 @@ pub(crate) fn finalize_with_crates(
             }
         }
     }
-    finalize_with_constant_methods(hir, summaries)
+    finalize_with_constant_methods(hir, summaries, overflow_checks)
 }
 
 fn finalize_with_constant_methods(
     mut hir: PartialHir,
     summaries: HashMap<DefId, constants::ArithmeticSummary>,
+    overflow_checks: bool,
 ) -> Result<ResolvedHirProgram, Vec<ResolveError>> {
     hir.validate_item_ids()?;
     validate_method_ids(&hir)?;
@@ -62,7 +66,8 @@ fn finalize_with_constant_methods(
             .collect());
     }
     let summaries = constants::method_summaries(&program, summaries);
-    let constant_errors = constants::validate(&program, &current_def_ids, &summaries);
+    let constant_errors =
+        constants::validate(&program, &current_def_ids, &summaries, overflow_checks);
     if !constant_errors.is_empty() {
         return Err(constant_errors);
     }

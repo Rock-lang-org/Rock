@@ -22,6 +22,7 @@ fn product_language_item_preflight_ignores_unrelated_interface_rows() {
             is_method: false,
             self_receiver: None,
             is_unsafe: false,
+            reads_overflow_policy: false,
             constant_arithmetic: None,
         },
     );
