@@ -134,7 +134,7 @@ fn git_checkout_path_dependencies_cannot_escape_the_checkout() {
     let inner = resolve_dependency_root(&checkout, &root, "inner", &path_dep("inner"));
     assert_eq!(
         inner.unwrap(),
-        dunce::canonicalize(&checkout.join("inner")).unwrap()
+        dunce::canonicalize(checkout.join("inner")).unwrap()
     );
     let escaped =
         resolve_dependency_root(&checkout, &root, "out", &path_dep("../../../../../outside"));
@@ -227,7 +227,8 @@ fn commit_fixture(source: &Path, links: &[(&str, &str)]) -> String {
 #[test]
 fn checkouts_reject_symbolic_links_leaving_the_checkout() {
     let root = canonical_temp_dir().join(format!("rock-git-symlink-test-{}", std::process::id()));
-    let cases: [(&str, &[(&str, &str)], bool); 3] = [
+    type SymlinkCase<'a> = (&'a str, &'a [(&'a str, &'a str)], bool);
+    let cases: [SymlinkCase<'_>; 3] = [
         ("internal", &[("alias.toml", "rock.toml")], true),
         ("escaping", &[("secret", "../../../../etc/hostname")], false),
         ("dangling", &[("missing", "nowhere")], false),

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+    branches: [master, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install LLVM 18
+        run: |
+          sudo apt-get update && sudo apt-get install -y llvm-18-dev libpolly-18-dev libzstd-dev libxml2-dev zlib1g-dev libffi-dev libedit-dev libncurses-dev build-essential
+          echo "LLVM_SYS_180_PREFIX=/usr/lib/llvm-18" >> "$GITHUB_ENV"
+
+      - name: Clippy (strict on CLI, LSP, shared, and rockup)
+        run: cargo clippy --locked --no-deps -p rock-shared -p rock -p rockup -p rockc -p rock-lsp --all-targets -- -D warnings
+
+      - name: Clippy (rock-lib advisory)
+        run: cargo clippy --locked -p rock-lib --all-targets
+
+      - name: Build toolchain
+        # CLI tests launch the standalone binaries from the Cargo target directory.
+        run: |
+          cargo build --locked --workspace --release --all-features
+          target/release/rockup dev std package --path "$PWD/std" --sysroot "$PWD/target" --copy-source --rockc "$PWD/target/release/rockc"
+
+      - name: Platform smoke
+        run: |
+          work="$RUNNER_TEMP/platform_smoke"
+          rm -rf "$work"
+          cp -R lib/tests/fixtures/platform_smoke "$work"
+          cd "$work"
+          "$GITHUB_WORKSPACE/target/release/rock" run --release -- café-ü
+
+      - name: Full test suite
+        run: cargo test --locked --workspace --release --all-features --no-fail-fast
+
+      - name: Installer tests
+        run: sh scripts/tests/install.sh

@@ -7,6 +7,8 @@
 /std/build/
 coverage/
 .worktrees/
+/.wt/
+/.lean-ctx/
 
 # Local agent context, scratch projects, and editor state
 [Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]

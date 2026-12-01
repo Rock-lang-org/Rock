@@ -380,7 +380,7 @@ fn test_rock_lib_format_input_is_public_formatter_api() {
         ..rock_lib::Config::default()
     })
     .unwrap();
-    let source = std::fs::read_to_string(&program.module.filepath.clone().unwrap()).unwrap();
+    let source = std::fs::read_to_string(program.module.filepath.as_ref().unwrap()).unwrap();
     let formatted = rock_lib::fmt::format(rock_lib::fmt::FormatInput::module_with_source(
         &program.module,
         &source,

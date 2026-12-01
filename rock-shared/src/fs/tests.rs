@@ -1,5 +1,5 @@
 use super::collect_package_source_inputs;
-use std::{fs, path::PathBuf};
+use std::fs;
 
 #[test]
 fn test_collect_package_source_inputs_includes_manifest_and_rock_sources() {
@@ -14,10 +14,7 @@ fn test_collect_package_source_inputs_includes_manifest_and_rock_sources() {
 
     let inputs = collect_package_source_inputs(&root, "build").unwrap();
 
-    assert_eq!(
-        inputs,
-        vec![root.join("rock.toml"), PathBuf::from(src.join("lib.rk"))]
-    );
+    assert_eq!(inputs, vec![root.join("rock.toml"), src.join("lib.rk")]);
 
     let _ = fs::remove_dir_all(root);
 }
