@@ -75,6 +75,19 @@ pub(crate) fn build_dependency_artifact_invocation(
     package: &Package,
     dependency_artifacts: &[ExternArtifact],
 ) -> RockcInvocation {
+    library_invocation(executable, package, dependency_artifacts)
+        .arg("--no-link")
+        .arg("--emit-object")
+        .arg(package.object_path())
+        .arg("--emit-artifact")
+        .arg(package.artifact_path())
+}
+
+fn library_invocation(
+    executable: PathBuf,
+    package: &Package,
+    dependency_artifacts: &[ExternArtifact],
+) -> RockcInvocation {
     // Std is built as the sysroot packages it, whatever the consumer's
     // profile: optimized, and overflow-checked because its integer operators
     // decide checking for every program.
@@ -96,12 +109,7 @@ pub(crate) fn build_dependency_artifact_invocation(
         .arg("--output-dir")
         .arg(package.object_dir())
         .arg("--crate-type")
-        .arg("lib")
-        .arg("--no-link")
-        .arg("--emit-object")
-        .arg(package.object_path())
-        .arg("--emit-artifact")
-        .arg(package.artifact_path());
+        .arg("lib");
 
     invocation = common_package_args(invocation, package);
 
@@ -141,6 +149,19 @@ pub(crate) fn build_root_invocation(
     }
 
     invocation
+}
+
+pub(crate) fn check_root_invocation(
+    executable: PathBuf,
+    package: &Package,
+    artifacts: &[ExternArtifact],
+) -> RockcInvocation {
+    use rock_shared::manifest::CrateTarget;
+    match package.target {
+        CrateTarget::Lib { .. } => library_invocation(executable, package, artifacts),
+        CrateTarget::Bin { .. } => build_root_invocation(executable, package, artifacts),
+    }
+    .arg("--check")
 }
 
 pub(crate) fn run_invocation(

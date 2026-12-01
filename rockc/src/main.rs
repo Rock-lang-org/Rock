@@ -45,6 +45,7 @@ fn run_config(config: Config) -> Result<(), Diagnostics> {
         return validate_artifact(path);
     }
 
+    let check = config.check;
     let emit_artifact = config.emit_artifact.clone();
     // A binary compiles only what `main` reaches, so its exports have no
     // object code for dependents to link against.
@@ -60,7 +61,9 @@ fn run_config(config: Config) -> Result<(), Diagnostics> {
         ));
     }
 
-    if let Some(path) = emit_artifact {
+    if check {
+        rock_lib::check(&compiler_config)?.warnings.report();
+    } else if let Some(path) = emit_artifact {
         let output = rock_lib::compile_with_products(&compiler_config)?;
         output.warnings.report();
         let mut products = output.products.ok_or_else(|| {
@@ -107,6 +110,9 @@ pub struct Config {
     entry_file: Option<PathBuf>,
     #[arg(long, default_value = "build")]
     output_dir: PathBuf,
+    /// Check the crate through LLVM lowering without emitting files
+    #[arg(long, conflicts_with_all = ["emit_llvm", "emit_object", "emit_artifact", "format", "expand", "print", "validate_artifact"])]
+    check: bool,
     #[arg(long, default_value = None)]
     debug_print: Option<String>,
     #[arg(long, value_enum)]

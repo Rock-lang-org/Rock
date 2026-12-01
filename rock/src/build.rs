@@ -11,7 +11,7 @@ use crate::{
     compile::output_executable_path,
     package::{BuildProfile, Package},
     progress,
-    rockc::{build_root_invocation, resolve_rockc_path, run_invocation},
+    rockc::{build_root_invocation, check_root_invocation, resolve_rockc_path, run_invocation},
 };
 
 #[derive(Debug, Default)]
@@ -42,6 +42,17 @@ pub(crate) fn build_project_for_target(
     lint_args: Vec<String>,
     target_triple: Option<String>,
 ) -> Result<BuildProducts, String> {
+    let package = load_project(project_root, profile, lint_args, target_triple)?;
+    let binaries = package.manifest.binaries().cloned().collect::<Vec<_>>();
+    build_targets(package, binaries)
+}
+
+fn load_project(
+    project_root: &Path,
+    profile: BuildProfile,
+    lint_args: Vec<String>,
+    target_triple: Option<String>,
+) -> Result<Package, String> {
     let mut package = Package::load(project_root.to_path_buf())?;
     package.profile = profile;
     package.lint_args = lint_args;
@@ -50,8 +61,46 @@ pub(crate) fn build_project_for_target(
     package.target_triple = target_triple
         .map(|triple| rock_shared::target::Target::parse(&triple).map(|target| target.triple))
         .transpose()?;
-    let binaries = package.manifest.binaries().cloned().collect::<Vec<_>>();
-    build_targets(package, binaries)
+    Ok(package)
+}
+
+pub(crate) fn check_project(
+    project_root: &Path,
+    profile: BuildProfile,
+    lint_args: Vec<String>,
+    target_triple: Option<String>,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let mut package = load_project(project_root, profile, lint_args, target_triple)?;
+    let mut targets: Vec<_> = package.manifest.binaries().cloned().collect();
+    let library = package.manifest.library().cloned();
+    let mut state =
+        ArtifactBuildState::for_targets(&package, targets.len() + usize::from(library.is_some()))?;
+    let mut artifacts = collect_root_artifacts(&package, &mut state)?;
+    if let Some(library) = library {
+        if targets.is_empty() {
+            targets.push(library);
+        } else {
+            // Each binary imports its sibling library as a dependency.
+            artifacts.push(crate::rockc::ExternArtifact {
+                name: package.manifest.crate_.name.clone(),
+                path: ensure_artifact(&package.root_dir, &mut state)?,
+            });
+        }
+    }
+    for target in targets {
+        package.target = target;
+        progress::compiling(&package);
+        run_invocation(
+            check_root_invocation(resolve_rockc_path()?, &package, &artifacts),
+            &package,
+            Some(&state.progress),
+            &format!("checking {}", package.entry_file().display()),
+        )?;
+        state.progress.complete();
+    }
+    progress::finished(profile, started.elapsed(), &state.progress);
+    Ok(())
 }
 
 fn build_targets(
