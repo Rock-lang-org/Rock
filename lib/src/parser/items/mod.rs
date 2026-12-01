@@ -31,7 +31,7 @@ mod tests;
 pub use array::*;
 pub use block::*;
 pub use cfg::source_has_cfg_block;
-pub(crate) use cfg::{source_item, CfgPredicate, SourceItem, SourceItemKind};
+pub(crate) use cfg::{source_item, SourceItem, SourceItemKind};
 pub use do_expr::do_expression;
 pub use enum_decl::*;
 pub use expression::*;
