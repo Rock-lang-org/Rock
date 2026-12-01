@@ -160,7 +160,7 @@ pub(crate) fn ensure_artifact(
     crate_root: &Path,
     state: &mut ArtifactBuildState,
 ) -> Result<PathBuf, String> {
-    let canonical_root = dunce::canonicalize(&crate_root).map_err(|e| {
+    let canonical_root = dunce::canonicalize(crate_root).map_err(|e| {
         format!(
             "Failed to resolve crate root {}: {}",
             crate_root.display(),

@@ -639,14 +639,15 @@ fn diagnostic_to_lsp(diagnostic: &RockDiagnostic, uri: &Url, text: &str) -> Opti
         }
         _ => {}
     }
-    let span = diagnostic
-        .primary
-        .as_ref()
-        .map(|label| &label.span)
-        .or_else(|| match &diagnostic.location {
-            DiagnosticLocation::Source(span) => Some(span),
-            _ => None,
-        });
+    let span =
+        diagnostic
+            .primary
+            .as_ref()
+            .map(|label| &label.span)
+            .or(match &diagnostic.location {
+                DiagnosticLocation::Source(span) => Some(span),
+                _ => None,
+            });
     if span.is_some_and(|span| span.file_path != path) {
         return None;
     }
@@ -654,7 +655,7 @@ fn diagnostic_to_lsp(diagnostic: &RockDiagnostic, uri: &Url, text: &str) -> Opti
     let mut message = diagnostic.message.clone();
     if let Some(primary) = &diagnostic.primary {
         if !primary.message.is_empty() && primary.message != diagnostic.message {
-            message.push_str("\n");
+            message.push('\n');
             message.push_str(&primary.message);
         }
     }

@@ -59,7 +59,7 @@ pub(crate) fn resolve_dependency_root(
 /// fetched Git dependency of this project.
 fn git_checkout_root(project_root: &Path, package_root: &Path) -> Option<PathBuf> {
     let git_root = dunce::canonicalize(project_root.join("build").join("git")).ok()?;
-    let package_root = dunce::canonicalize(&package_root).ok()?;
+    let package_root = dunce::canonicalize(package_root).ok()?;
     let relative = package_root.strip_prefix(&git_root).ok()?;
     let mut checkout = git_root;
     let mut components = relative.components();
@@ -102,7 +102,7 @@ fn sibling_scratch_dir(dir: &Path, purpose: &str) -> Result<PathBuf, String> {
 fn fetch_into_cache(cache: &Path, url: &str, rev: &str) -> Result<PathBuf, String> {
     // Also accept an existing checkout at the base cache path.
     if cache.join("rock.toml").is_file() && cached_checkout_matches(cache, rev)? {
-        return dunce::canonicalize(&cache).map_err(|error| error.to_string());
+        return dunce::canonicalize(cache).map_err(|error| error.to_string());
     }
     let parent = cache.parent().ok_or("Missing Git cache parent")?;
     std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -182,7 +182,7 @@ fn fetch_into_cache(cache: &Path, url: &str, rev: &str) -> Result<PathBuf, Strin
 /// Finds a symbolic link under `root` (outside `.git`) whose target is
 /// missing or lies outside `root`.
 fn escaping_symlink(root: &Path) -> Result<Option<PathBuf>, String> {
-    let root = dunce::canonicalize(&root).map_err(|error| error.to_string())?;
+    let root = dunce::canonicalize(root).map_err(|error| error.to_string())?;
     let mut pending = vec![root.clone()];
     while let Some(dir) = pending.pop() {
         for entry in std::fs::read_dir(&dir).map_err(|error| error.to_string())? {
