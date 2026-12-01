@@ -70,7 +70,7 @@ fn test_invocations_and_output_paths_use_the_selected_profile() {
 }
 
 #[test]
-fn test_std_dependency_is_always_optimized_and_overflow_checked() {
+fn test_std_dependency_is_always_optimized_without_overflow_override() {
     let temp_dir = temp_test_dir("rockc_std_profile");
     write_package(&temp_dir, STD_CRATE_NAME, "lib.rk", &[], "");
     let mut package = load_package(temp_dir.clone());
@@ -82,9 +82,8 @@ fn test_std_dependency_is_always_optimized_and_overflow_checked() {
     ));
     assert!(args.contains(&"--release".to_string()));
     assert!(!args.contains(&"--debug".to_string()));
-    assert!(args
-        .windows(2)
-        .any(|pair| pair[0] == "--overflow-checks" && pair[1] == "true"));
+    // Each program applies its own overflow policy to std's operators.
+    assert!(!args.contains(&"--overflow-checks".to_string()));
     let _ = std::fs::remove_dir_all(temp_dir);
 }
 

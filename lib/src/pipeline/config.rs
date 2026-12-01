@@ -83,6 +83,12 @@ impl Config {
         self.debug_print.contains(&name)
     }
 
+    /// Whether `~OverflowChecks!` reads true in bodies this compilation
+    /// generates code for, including bodies shipped by dependencies.
+    pub fn overflow_checks_enabled(&self) -> bool {
+        self.overflow_checks.unwrap_or(self.opt_level == 0)
+    }
+
     /// The resolved compilation target: the explicit triple, else the host.
     /// Unsupported triples and hosts are errors, never a silent fallback.
     pub fn target(&self) -> Result<Target, String> {

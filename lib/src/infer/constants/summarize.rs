@@ -75,6 +75,7 @@ fn substitute_arguments(
         }
         ArithmeticSummary::Integer(value) => ArithmeticSummary::Integer(*value),
         ArithmeticSummary::Bool(value) => ArithmeticSummary::Bool(*value),
+        ArithmeticSummary::OverflowChecks => ArithmeticSummary::OverflowChecks,
         ArithmeticSummary::Ref(value) => ArithmeticSummary::Ref(inner(value, fuel)?),
         ArithmeticSummary::Deref(value) => ArithmeticSummary::Deref(inner(value, fuel)?),
         ArithmeticSummary::Cast(value, ty) => ArithmeticSummary::Cast(inner(value, fuel)?, *ty),
@@ -196,6 +197,11 @@ fn summarize<P: HirPhase>(
             )?),
             Box::new(summarize_block(no, env.clone(), context, fuel, depth + 1)?),
         ),
+        HirExprKindFor::Intrinsic { name, args }
+            if name == crate::hir::OVERFLOW_CHECKS_INTRINSIC && args.is_empty() =>
+        {
+            ArithmeticSummary::OverflowChecks
+        }
         HirExprKindFor::Intrinsic { name, args } => ArithmeticSummary::Intrinsic(
             name.clone(),
             ArithmeticType::from_type(&args.first()?.ty)?,

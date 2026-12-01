@@ -78,6 +78,9 @@ pub struct ProductFunctionInterface {
     pub is_method: bool,
     pub self_receiver: Option<crate::types::ReceiverMode>,
     pub is_unsafe: bool,
+    /// The body reads `~OverflowChecks!`, so it ships for consumers to
+    /// compile with their own policy instead of linking the producer's object.
+    pub reads_overflow_policy: bool,
     pub constant_arithmetic: Option<ArithmeticSummary>,
 }
 
@@ -117,6 +120,7 @@ impl<P: HirPhase> From<&HirFunctionFor<P>> for ProductFunctionInterface {
             is_method: function.is_method,
             self_receiver: function.self_receiver,
             is_unsafe: function.is_unsafe,
+            reads_overflow_policy: crate::hir::function_reads_overflow_policy(function),
             constant_arithmetic: None,
         }
     }

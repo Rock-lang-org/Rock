@@ -124,9 +124,14 @@ fn compile_backend(
     timer.lap("products");
 
     // Phase 5: Monomorphization
-    let mut monomorphized =
-        mono::monomorphize_with_crates(hir, crate_ctx, compilation_identity, config.crate_kind)
-            .map_err(|diagnostics| diagnostics.with_sources(&diagnostic_sources))?;
+    let mut monomorphized = mono::monomorphize_with_crates(
+        hir,
+        crate_ctx,
+        compilation_identity,
+        config.crate_kind,
+        config.overflow_checks_enabled(),
+    )
+    .map_err(|diagnostics| diagnostics.with_sources(&diagnostic_sources))?;
     timer.lap("mono");
     let instance_bodies = mir::builder::MirBuilder::take_mir_instance_bodies(&mut monomorphized)
         .map_err(|diagnostics| diagnostics.with_sources(&diagnostic_sources))?;

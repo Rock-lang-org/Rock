@@ -351,16 +351,21 @@ impl Lowerer {
 
         if let HirExprKind::Var(name) = &expr.kind {
             if is_intrinsic_name(name) {
-                if name == "OverflowChecks" {
+                if name == crate::hir::OVERFLOW_CHECKS_INTRINSIC {
                     if !hir_args.is_empty() {
                         self.diagnostics.push_type_with_span(
                             "OverflowChecks expects no arguments".to_string(),
                             span.clone(),
                         );
                     }
+                    // The consuming compilation resolves the policy during
+                    // monomorphization, so shipped bodies follow its build.
                     return HirExpr {
                         ty: Type::Bool,
-                        kind: HirExprKind::BoolLiteral(self.overflow_checks),
+                        kind: HirExprKind::Intrinsic {
+                            name: name.clone(),
+                            args: Vec::new(),
+                        },
                         span,
                     };
                 }

@@ -13,6 +13,8 @@ pub enum ArithmeticSummary {
     Argument(usize),
     Integer(i128),
     Bool(bool),
+    /// `~OverflowChecks!`, read from the compilation evaluating the summary.
+    OverflowChecks,
     Ref(Box<Self>),
     Deref(Box<Self>),
     Cast(Box<Self>, ArithmeticType),
@@ -126,7 +128,7 @@ impl ArithmeticSummary {
                 ArithmeticSummary::Integer(value) => {
                     (i64::MIN as i128..=u64::MAX as i128).contains(value)
                 }
-                ArithmeticSummary::Bool(_) => true,
+                ArithmeticSummary::Bool(_) | ArithmeticSummary::OverflowChecks => true,
                 ArithmeticSummary::Ref(inner)
                 | ArithmeticSummary::Deref(inner)
                 | ArithmeticSummary::TupleIndex(inner, 0..=1) => {
@@ -158,37 +160,37 @@ impl ArithmeticSummary {
         }
     }
 
-    pub(super) fn evaluate(&self, args: &[Constant]) -> Evaluation {
+    pub(super) fn evaluate(&self, args: &[Constant], overflow_checks: bool) -> Evaluation {
+        let eval = |summary: &Self| summary.evaluate(args, overflow_checks);
         Ok(match self {
             Self::Argument(index) => args.get(*index).cloned(),
             Self::Integer(value) => Some(Constant::Integer(*value)),
             Self::Bool(value) => Some(Constant::Bool(*value)),
-            Self::Ref(inner) => inner
-                .evaluate(args)?
-                .map(|value| Constant::Ref(Box::new(value))),
-            Self::Deref(inner) => match inner.evaluate(args)? {
+            Self::OverflowChecks => Some(Constant::Bool(overflow_checks)),
+            Self::Ref(inner) => eval(inner)?.map(|value| Constant::Ref(Box::new(value))),
+            Self::Deref(inner) => match eval(inner)? {
                 Some(Constant::Ref(value)) => Some(*value),
                 _ => None,
             },
-            Self::Cast(inner, ty) => match inner.evaluate(args)? {
+            Self::Cast(inner, ty) => match eval(inner)? {
                 Some(Constant::Integer(value)) => {
                     Some(Constant::Integer(truncate(value, &ty.ty())))
                 }
                 _ => None,
             },
-            Self::TupleIndex(inner, index) => match inner.evaluate(args)? {
+            Self::TupleIndex(inner, index) => match eval(inner)? {
                 Some(Constant::Tuple(values)) => values.get(*index as usize).cloned(),
                 _ => None,
             },
-            Self::If(condition, yes, no) => match condition.evaluate(args)? {
-                Some(Constant::Bool(true)) => yes.evaluate(args)?,
-                Some(Constant::Bool(false)) => no.evaluate(args)?,
+            Self::If(condition, yes, no) => match eval(condition)? {
+                Some(Constant::Bool(true)) => eval(yes)?,
+                Some(Constant::Bool(false)) => eval(no)?,
                 _ => None,
             },
             Self::Intrinsic(name, ty, operands) => {
                 let mut values = Vec::new();
                 for operand in operands {
-                    let Some(value) = operand.evaluate(args)? else {
+                    let Some(value) = eval(operand)? else {
                         return Ok(None);
                     };
                     values.push(value);
@@ -198,7 +200,7 @@ impl ArithmeticSummary {
             Self::Sequence(values) => {
                 let mut result = None;
                 for value in values {
-                    result = value.evaluate(args)?;
+                    result = eval(value)?;
                     if result.is_none() {
                         return Ok(None);
                     }

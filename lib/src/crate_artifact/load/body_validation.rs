@@ -147,7 +147,7 @@ pub(super) fn validate_product_body_rows_have_interface(
 pub(super) fn product_function_interface_requires_reusable_body(
     function: &ProductFunctionInterface,
 ) -> bool {
-    !function.generic_params.is_empty()
+    !function.generic_params.is_empty() || function.reads_overflow_policy
 }
 
 fn product_impl_interface_requires_reusable_body(impl_def: &ProductImplInterface) -> bool {

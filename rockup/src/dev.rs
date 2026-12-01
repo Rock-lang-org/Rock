@@ -64,10 +64,6 @@ pub(crate) fn build_std_package_invocation(
             "--no-link".into(),
             // Every program links this object; it is never built unoptimized.
             "--release".into(),
-            // Std's integer operators resolve `~OverflowChecks!` when std is
-            // compiled, so they decide checking for every program: keep it on.
-            "--overflow-checks".into(),
-            "true".into(),
             "--emit-object".into(),
             layout.std_object.clone().into_os_string(),
             "--emit-artifact".into(),

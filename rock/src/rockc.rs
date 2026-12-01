@@ -88,20 +88,17 @@ fn library_invocation(
     package: &Package,
     dependency_artifacts: &[ExternArtifact],
 ) -> RockcInvocation {
-    // Std is built as the sysroot packages it, whatever the consumer's
-    // profile: optimized, and overflow-checked because its integer operators
-    // decide checking for every program.
+    // Std is built optimized as the sysroot packages it, whatever the
+    // consumer's profile. Its overflow-checked operators ship as bodies that
+    // each program compiles with its own policy.
     let is_std = package.manifest.crate_.name == STD_CRATE_NAME;
     let profile_flag = if is_std {
         crate::package::BuildProfile::Release.flag()
     } else {
         package.profile.flag()
     };
-    let mut invocation = RockcInvocation::new(executable).arg(profile_flag);
-    if is_std {
-        invocation = invocation.arg("--overflow-checks").arg("true");
-    }
-    let mut invocation = invocation
+    let mut invocation = RockcInvocation::new(executable)
+        .arg(profile_flag)
         .arg("--crate-name")
         .arg(package.manifest.crate_.name.clone())
         .arg("--entry-file")

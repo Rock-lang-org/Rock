@@ -151,15 +151,15 @@ pub(super) fn compile_frontend(config: &Config) -> Result<FrontendOutput, Diagno
     let fingerprint_source_files = source_graph.loaded_files().to_vec();
     let partial_hir =
         lower::pipeline::LoweringPipeline::new(&ast, &ctx, config.current_crate_name.as_deref())
-            .with_overflow_checks(config.overflow_checks.unwrap_or(config.opt_level == 0))
             .lower_from_declarations(declarations)
             .map_err(|errors| {
                 Diagnostics::from_resolve_errors(errors).with_sources(&diagnostic_sources)
             })?;
     timer.lap("lower");
-    let hir = infer::finalize_with_crates(partial_hir, &ctx).map_err(|errors| {
-        Diagnostics::from_resolve_errors(errors).with_sources(&diagnostic_sources)
-    })?;
+    let hir = infer::finalize_with_crates(partial_hir, &ctx, config.overflow_checks_enabled())
+        .map_err(|errors| {
+            Diagnostics::from_resolve_errors(errors).with_sources(&diagnostic_sources)
+        })?;
     timer.lap("infer");
 
     let lint_modules = crate::lint::SourceModules {
