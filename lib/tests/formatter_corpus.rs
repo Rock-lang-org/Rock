@@ -1,7 +1,21 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
-use rock_lib::{fmt::format_source, parser::parse_source, Config};
+use rock_lib::{
+    ast::Module,
+    fmt::{format, format_source, FormatInput},
+    parser::parse_source,
+    Config,
+};
 use serde_value::Value;
+
+const TARGETS: [&str; 3] = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+];
 
 fn without_locations(value: &mut Value) {
     match value {
@@ -21,54 +35,86 @@ fn without_locations(value: &mut Value) {
     }
 }
 
-fn syntax(path: &Path, source: &str, config: &Config) -> Value {
-    let ast = parse_source(path.into(), source, config)
-        .unwrap_or_else(|error| panic!("{}: {error:?}", path.display()));
-    let mut value = serde_value::to_value(ast).unwrap();
+fn parse(path: &Path, source: &str, config: &Config) -> Module {
+    let mut module = parse_source(path.into(), source, config)
+        .unwrap_or_else(|error| panic!("{}: {error:?}\n{source}", path.display()));
+    module.filepath = None;
+    module
+}
+
+fn syntax(module: &Module) -> Value {
+    let mut value = serde_value::to_value(module).unwrap();
     without_locations(&mut value);
     value
 }
 
-fn check_dir(dir: &Path) {
-    for entry in fs::read_dir(dir).unwrap() {
-        let entry = entry.unwrap();
-        let path = entry.path();
-        if entry.file_type().unwrap().is_dir() {
-            if !matches!(
-                entry.file_name().to_str(),
-                Some("target" | "build" | ".git")
-            ) {
-                check_dir(&path);
-            }
-        } else if path.extension().is_some_and(|ext| ext == "rk") {
-            let source = fs::read_to_string(&path).unwrap();
-            let config = Config::default();
-            let once = format_source(&path, &source, &config).unwrap();
-            let twice = format_source(&path, &once, &config).unwrap();
-            assert_eq!(once, twice, "unstable formatting: {}", path.display());
-            for target in [
-                "x86_64-unknown-linux-gnu",
-                "aarch64-apple-darwin",
-                "x86_64-pc-windows-msvc",
-            ] {
-                let config = Config {
-                    target: Some(target.into()),
-                    ..Config::default()
-                };
-                assert!(
-                    syntax(&path, &source, &config) == syntax(&path, &once, &config),
-                    "formatting changed syntax: {} for {target}",
-                    path.display()
-                );
+fn rock_sources() -> Vec<PathBuf> {
+    fn collect(dir: &Path, files: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            if entry.file_type().unwrap().is_dir() {
+                if !matches!(
+                    entry.file_name().to_str(),
+                    Some("target" | "build" | ".git")
+                ) {
+                    collect(&path, files);
+                }
+            } else if path.extension().is_some_and(|ext| ext == "rk") {
+                files.push(path);
             }
         }
     }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut files = Vec::new();
+    for tree in ["docs/examples", "examples", "lib/tests/fixtures", "std/src"] {
+        collect(&root.join(tree), &mut files);
+    }
+    files
 }
 
 #[test]
 fn rock_sources_preserve_syntax_and_format_idempotently() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    for tree in ["docs/examples", "examples", "lib/tests/fixtures", "std/src"] {
-        check_dir(&root.join(tree));
+    for path in rock_sources() {
+        let source = fs::read_to_string(&path).unwrap();
+        let config = Config::default();
+        let once = format_source(&path, &source, &config).unwrap();
+        let twice = format_source(&path, &once, &config).unwrap();
+        assert_eq!(once, twice, "unstable formatting: {}", path.display());
+        for target in TARGETS {
+            let config = Config {
+                target: Some(target.into()),
+                ..Config::default()
+            };
+            assert!(
+                syntax(&parse(&path, &source, &config)) == syntax(&parse(&path, &once, &config)),
+                "formatting changed syntax: {} for {target}",
+                path.display()
+            );
+        }
+    }
+}
+
+/// The AST printer (used by `--expand`) has no source to fall back on, so it
+/// must print every construct in a form that parses back to the same tree.
+#[test]
+fn printed_ast_parses_back_to_the_same_syntax() {
+    let config = Config::default();
+    for path in rock_sources() {
+        let source = fs::read_to_string(&path).unwrap();
+        let module = parse(&path, &source, &config);
+        let printed = format(FormatInput::module(&module));
+        let reparsed = parse(&path, &printed, &config);
+        assert!(
+            syntax(&module) == syntax(&reparsed),
+            "printing changed syntax: {}\n{printed}",
+            path.display()
+        );
+        assert_eq!(
+            format(FormatInput::module(&reparsed)),
+            printed,
+            "unstable printing: {}",
+            path.display()
+        );
     }
 }

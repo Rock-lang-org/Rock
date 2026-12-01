@@ -1,4 +1,7 @@
-use std::fmt::{self, Write};
+use std::{
+    collections::HashMap,
+    fmt::{self, Write},
+};
 
 use crate::ast::*;
 
@@ -92,29 +95,17 @@ impl FormatNode for TraitDecl {
             }
             writeln!(f)?;
         }
-        for (_name, signature) in &self.signatures {
+        for member in members_in_source_order(&self.signatures, &self.methods) {
             write_language_item_member_marker(
                 &self.language_items,
                 LanguageItemMemberKind::Method,
-                &signature.name.name,
+                &member.name().name,
                 &mut emitted_markers,
                 context,
                 f,
             )?;
             context.write_indent(f)?;
-            signature.fmt_with(context, f)?;
-        }
-        for (_, method) in &self.methods {
-            write_language_item_member_marker(
-                &self.language_items,
-                LanguageItemMemberKind::Method,
-                &method.name.name,
-                &mut emitted_markers,
-                context,
-                f,
-            )?;
-            context.write_indent(f)?;
-            method.fmt_with(context, f)?;
+            member.fmt_with(context, f)?;
         }
         context.decrease_indent();
 
@@ -174,18 +165,54 @@ impl FormatNode for Impl {
             associated_type.ty.fmt_with(context, f)?;
             writeln!(f)?;
         }
-        for (_name, signature) in &self.signatures {
+        for member in members_in_source_order(&self.signatures, &self.methods) {
             context.write_indent(f)?;
-            signature.fmt_with(context, f)?;
-        }
-        for (_, method) in &self.methods {
-            context.write_indent(f)?;
-            method.fmt_with(context, f)?;
+            member.fmt_with(context, f)?;
         }
         context.decrease_indent();
 
         Ok(())
     }
+}
+
+/// A trait or impl member. Members are stored in hash maps, so their written
+/// order is recovered from the name spans (a signature before its body).
+enum Member<'a> {
+    Signature(&'a FunctionSig),
+    Method(&'a FunctionDecl),
+}
+
+impl Member<'_> {
+    fn name(&self) -> &Ident {
+        match self {
+            Member::Signature(signature) => &signature.name,
+            Member::Method(method) => &method.name,
+        }
+    }
+
+    fn fmt_with<W: Write>(&self, context: &mut FormatContext, f: &mut W) -> fmt::Result {
+        match self {
+            Member::Signature(signature) => signature.fmt_with(context, f),
+            Member::Method(method) => method.fmt_with(context, f),
+        }
+    }
+}
+
+fn members_in_source_order<'a>(
+    signatures: &'a HashMap<Ident, FunctionSig>,
+    methods: &'a HashMap<Ident, FunctionDecl>,
+) -> Vec<Member<'a>> {
+    let mut members: Vec<_> = signatures
+        .values()
+        .map(Member::Signature)
+        .chain(methods.values().map(Member::Method))
+        .collect();
+    members.sort_by_key(|member| {
+        let name = member.name();
+        let start = (name.span.start, matches!(member, Member::Method(_)));
+        (start, name.name.clone())
+    });
+    members
 }
 
 impl FormatNode for Path {
@@ -355,7 +382,21 @@ impl FormatNode for ParseTypeInner {
 
         for (i, generic) in self.generics.iter().enumerate() {
             write!(f, " ")?;
+            // A generic argument with arguments of its own needs parentheses:
+            // `Result (Result T, E), E`.
+            let parenthesized = match generic {
+                ParseType::Type(inner) => !inner.generics.is_empty(),
+                ParseType::Application(_) | ParseType::Lambda(_) => true,
+                ParseType::Function(_) => !context.inside_fn_type_decl,
+                _ => false,
+            };
+            if parenthesized {
+                write!(f, "(")?;
+            }
             generic.fmt_with(context, f)?;
+            if parenthesized {
+                write!(f, ")")?;
+            }
 
             if i < self.generics.len() - 1 {
                 write!(f, ",")?;
@@ -411,6 +452,7 @@ impl FormatNode for TypeApplication {
             write!(f, " ")?;
             let arg_needs_parentheses =
                 matches!(arg, ParseType::Application(_) | ParseType::Lambda(_))
+                    || matches!(arg, ParseType::Type(inner) if !inner.generics.is_empty())
                     || (matches!(arg, ParseType::Function(_)) && !context.inside_fn_type_decl);
             if arg_needs_parentheses {
                 write!(f, "(")?;
@@ -507,6 +549,9 @@ impl FormatNode for FunctionDecl {
                 SelfReceiverMode::Move => "~@",
             })
             .unwrap_or("");
+        if self.exported {
+            write!(f, "< ")?;
+        }
         write!(f, "{}{}", unsafe_prefix, self_receiver)?;
         self.name.fmt_with(context, f)?;
         write!(f, " = ")?;
@@ -537,7 +582,7 @@ impl FormatNode for LambdaDecl {
 
         write!(f, "{}", arrow)?;
 
-        if self.body.statements.len() <= 1 {
+        if self.body.statements.is_empty() || is_single_line_block(context, &self.body) {
             write!(f, " ")?;
         }
 
@@ -554,7 +599,15 @@ pub(super) fn display_block<W: Write>(
     force_multiline: bool,
     f: &mut W,
 ) -> fmt::Result {
-    let mono_statement = !force_multiline && block.statements.len() <= 1;
+    // A statement that prints over several lines (an `if`, a `match`, a
+    // loop) cannot follow `->`, `=>` or `then`: its continuation lines
+    // would be indented relative to the wrong line.
+    let mono_statement = !force_multiline
+        && match block.statements.as_slice() {
+            [] => true,
+            [statement] => single_line(context, statement).is_some(),
+            _ => false,
+        };
 
     if !mono_statement {
         context.increase_indent();
@@ -578,4 +631,18 @@ pub(super) fn display_block<W: Write>(
     }
 
     Ok(())
+}
+
+/// The statement's text when it fits on one line.
+pub(super) fn single_line(context: &FormatContext, statement: &Statement) -> Option<String> {
+    let mut text = String::new();
+    statement
+        .fmt_with(&mut context.clone(), &mut text)
+        .expect("formatting into a String should not fail");
+    (!text.contains('\n')).then_some(text)
+}
+
+/// Whether a block prints as one statement on one line.
+pub(super) fn is_single_line_block(context: &FormatContext, block: &Block) -> bool {
+    matches!(block.statements.as_slice(), [statement] if single_line(context, statement).is_some())
 }
