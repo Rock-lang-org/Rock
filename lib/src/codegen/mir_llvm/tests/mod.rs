@@ -349,7 +349,7 @@ fn compile_test_function_result_with_contract(
         name: name.to_string(),
         basic_blocks: vec![BasicBlock {
             statements,
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls,
         closure_captures: Vec::new(),

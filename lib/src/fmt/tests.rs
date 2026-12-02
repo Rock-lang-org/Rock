@@ -21,17 +21,6 @@ fn named_type(name: &str) -> ParseType {
     ParseType::Type(type_inner(name))
 }
 
-fn number_expr(value: u64) -> Expression {
-    Expression::UnaryExpr(UnaryExpr::PrimaryExpr(PrimaryExpr {
-        operand: Operand::Literal(Literal {
-            kind: LiteralKind::Number(value),
-            span: Span::test(),
-        }),
-        secondaries: None,
-        type_annotation: None,
-    }))
-}
-
 fn module(is_inline: bool, top_levels: Vec<TopLevel>) -> Module {
     Module {
         name: None,
@@ -41,21 +30,15 @@ fn module(is_inline: bool, top_levels: Vec<TopLevel>) -> Module {
     }
 }
 
-fn assert_source_fixture_formats(source: &str, expected: &str) {
+fn assert_ast_fixture_formats(source: &str, expected: &str) {
     let program = parser::parse_string(source, &crate::Config::default())
         .expect("fixture source should parse before formatting");
-    let formatted = format(FormatInput::module_with_source(&program.module, source));
+    let formatted = format(FormatInput::module(&program.module));
     assert_eq!(formatted, expected);
 
     let reparsed = parser::parse_string(&formatted, &crate::Config::default())
         .expect("formatted fixture should remain parseable");
-    assert_eq!(
-        format(FormatInput::module_with_source(
-            &reparsed.module,
-            &formatted
-        )),
-        expected
-    );
+    assert_eq!(format(FormatInput::module(&reparsed.module)), expected);
 }
 
 #[test]
@@ -83,7 +66,7 @@ fn format_input_formats_module_like_convenience_function() {
 
 #[test]
 fn format_mixed_multiline_pipeline_preserves_stage_boundaries() {
-    assert_source_fixture_formats(
+    assert_ast_fixture_formats(
         "main = ->\n    values\n        <&> normalize\n        .foldl step, initial\n        |> finish\n",
         "main = -> ((values <&> normalize).foldl step, initial) |> finish\n",
     );
@@ -91,7 +74,7 @@ fn format_mixed_multiline_pipeline_preserves_stage_boundaries() {
 
 #[test]
 fn format_repeat_array_literal() {
-    assert_source_fixture_formats(
+    assert_ast_fixture_formats(
         "main  =  ->\n    values:[U8;4] = [1 + 2;4]\n    0\n",
         "main = ->\n    values: [U8; 4] = [1 + 2; 4]\n    0\n",
     );
@@ -99,112 +82,9 @@ fn format_repeat_array_literal() {
 
 #[test]
 fn format_call_argument_holes() {
-    assert_source_fixture_formats(
+    assert_ast_fixture_formats(
         "main  =  ->\n    section = combine 1,_,3\n    0\n",
         "main = ->\n    section = combine 1, _, 3\n    0\n",
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_standalone_trivia() {
-    let formatted_module = module(
-        true,
-        vec![TopLevel::StructDecl(StructDecl {
-            name: type_inner("Box"),
-            generic_params: vec![],
-            fields: vec![StructDeclField {
-                name: ident("value"),
-                ty: ParseType::Unit(crate::lexer::Span::test()),
-                public: false,
-                default: None,
-            }],
-            exported: false,
-        })],
-    );
-    let source =
-        "// module docs\n\n/* block opener\n * block body\n */\nstruct   Box\n    value   :   ()\n";
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&formatted_module, source)),
-        "// module docs\n\n/* block opener\n * block body\n */\nstruct Box\n    value : ()\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_trivia_from_collapsed_body_lines() {
-    let source = "main = ->\n    // body comment\n\n    0\n";
-    let formatted_module = module(
-        true,
-        vec![TopLevel::FunctionDecl(FunctionDecl {
-            name: ident("main"),
-            lambda: LambdaDecl {
-                parameters: vec![],
-                body: Block {
-                    statements: vec![Statement::Expression(number_expr(0))],
-                },
-                arrow_kind: LambdaArrowKind::Normal,
-                span: crate::lexer::Span::test(),
-            },
-            self_receiver: None,
-            is_unsafe: false,
-            exported: false,
-        })],
-    );
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&formatted_module, source)),
-        "main = -> 0\n    // body comment\n\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_standalone_multiline_block_comments() {
-    let source = "/*\nmodule docs\n*/\nmain  =  ->  0\n";
-    let formatted_module = module(
-        true,
-        vec![TopLevel::FunctionDecl(FunctionDecl {
-            name: ident("main"),
-            lambda: LambdaDecl {
-                parameters: vec![],
-                body: Block {
-                    statements: vec![Statement::Expression(number_expr(0))],
-                },
-                arrow_kind: LambdaArrowKind::Normal,
-                span: crate::lexer::Span::test(),
-            },
-            self_receiver: None,
-            is_unsafe: false,
-            exported: false,
-        })],
-    );
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&formatted_module, source)),
-        "/*\nmodule docs\n*/\nmain = -> 0\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_anchors_trivia_to_next_top_level() {
-    let source = "foo = ->\n    0\n\n// bar docs\nbar = -> 1\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "foo = -> 0\n\n// bar docs\nbar = -> 1\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_keeps_operator_functions_as_code() {
-    let source = "*  =  ->  1\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("operator function should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "* = -> 1\n"
     );
 }
 
@@ -222,12 +102,12 @@ fn format_function_shorthand_uses_desugared_lambda_shape() {
 
 #[test]
 fn format_unit_returning_lambda_preserves_arrow() {
-    assert_source_fixture_formats("discard = value!->value\n", "discard = value !-> value\n");
+    assert_ast_fixture_formats("discard = value!->value\n", "discard = value !-> value\n");
 }
 
 #[test]
 fn format_native_range_forms() {
-    assert_source_fixture_formats(
+    assert_ast_fixture_formats(
             "ranges = ->\n    a=1..4\n    b=1..=4\n    c=..4\n    d=..=4\n    e=1..\n    f=..\n",
             "ranges = ->\n    a = 1..4\n    b = 1..=4\n    c = ..4\n    d = ..=4\n    e = 1..\n    f = ..\n",
         );
@@ -245,90 +125,6 @@ fn format_hkt_surface_syntax_roundtrips() {
 }
 
 #[test]
-fn format_input_module_with_source_preserves_struct_field_docs_before_field() {
-    let source = "struct Box\n    // field docs\n    value : ()\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("struct source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "struct Box\n    // field docs\n    value : ()\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_statement_docs_between_statements() {
-    let source = "main = ->\n    a = 1\n    // keep between statements\n    b = 2\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("function source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "main = ->\n    a = 1\n    // keep between statements\n    b = 2\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_block_then_line_statement_docs() {
-    let source = "main = ->\n    /* docs */ // extra\n    0\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("block comment plus line comment should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "main = -> 0\n    /* docs */ // extra\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_top_level_trailing_comment() {
-    let source = "main  =  ->  0  // keep main\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("function source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "main = -> 0 // keep main\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_statement_trailing_comment() {
-    let source = "main = ->\n    value  =  1  // keep value\n    value\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("function source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "main = ->\n    value = 1 // keep value\n    value\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_collapsed_statement_trailing_comment() {
-    let source = "main = ->\n    0  // keep return\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("function source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "main = -> 0 // keep return\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_multiple_collapsed_trailing_comments() {
-    let source = "main = -> // keep header\n    0  // keep return\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("function source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "main = -> 0 // keep header\n    // keep return\n"
-    );
-}
-
-#[test]
 fn format_preserves_constructor_valued_associated_type_binders() {
     let source = "trait Families\n    type Family _, _\n";
     let program = parser::parse_string(source, &crate::Config::default())
@@ -338,84 +134,10 @@ fn format_preserves_constructor_valued_associated_type_binders() {
 }
 
 #[test]
-fn format_input_module_with_source_preserves_same_line_block_comment_before_code() {
-    let source = "/* doc */ main  =  ->  0\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("same-line block comment source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "/* doc */\nmain = -> 0\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_block_comment_line_comment_remainder() {
-    let source = "/* docs */ // extra\nmain  =  ->  0\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("block comment with line-comment remainder should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "/* docs */ // extra\nmain = -> 0\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_multiline_block_comment_line_comment_remainder() {
-    let source = "/*\ndocs\n*/ // extra\nmain  =  ->  0\n";
-    let program = parser::parse_string(source, &crate::Config::default()).expect(
-        "multiline block comment with line-comment remainder should parse before formatting",
-    );
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "/*\ndocs\n*/ // extra\nmain = -> 0\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_preserves_multiline_block_comment_before_code() {
-    let source = "/*\nmodule docs\n*/ main  =  ->  0\n";
-    let program = parser::parse_string(source, &crate::Config::default())
-        .expect("closing-line block comment source should parse before formatting");
-
-    assert_eq!(
-        format(FormatInput::module_with_source(&program.module, source)),
-        "/*\nmodule docs\n*/\nmain = -> 0\n"
-    );
-}
-
-#[test]
-fn format_input_module_with_source_fixture_covers_declarations_and_module_trailing_trivia() {
-    assert_source_fixture_formats(
-            "// module docs\n\nstruct  Box\n    // field docs\n    value  :  I64  // field tail\n\nmain  =  ->  0  // main tail\n\n// module tail\n",
-            "// module docs\n\nstruct Box\n    // field docs\n    value : I64 // field tail\n\nmain = -> 0 // main tail\n\n// module tail\n",
-        );
-}
-
-#[test]
-fn format_input_module_with_source_fixture_covers_nested_blocks_and_patterns() {
-    assert_source_fixture_formats(
-            "main  =  ->\n    value  =  1\n    // before match\n    match value\n        0  if  value  ==  0  =>  0  // zero arm\n        _  =>\n            // nested body\n            value  // wildcard arm\n",
-            "main = ->\n    value = 1\n    // before match\n    match value\n        0 if value == 0 => 0 // zero arm\n        _ => value // wildcard arm\n            // nested body\n",
-        );
-}
-
-#[test]
-fn format_input_module_with_source_fixture_covers_macro_syntax_trivia() {
-    assert_source_fixture_formats(
-            "// macro docs\nmacro  passthrough\n    $value:expr  =>\n        $value\n\n// invocation docs\n%passthrough 1  // invocation tail\n",
-            "// macro docs\nmacro passthrough\n    $value:expr =>\n        $value\n\n// invocation docs\n%passthrough 1 // invocation tail\n",
-        );
-}
-
-#[test]
 fn format_language_item_protocols_preserves_all_markers() {
-    let source = "lang sized\n< trait Sized\n\nlang drop\n< trait Drop\n    lang method\n    drop : I64\n\nlang index\n< trait Index\n    lang output\n    type Output\n    lang method\n    index : I64\n\nlang try\n< trait Try\n    lang output\n    type Output\n    lang residual\n    type Residual\n    lang branch\n    branch : I64\n\nlang from_residual\n< trait FromResidual\n    lang method\n    from_residual : I64\n\nlang control_flow\n< enum ControlFlow\n    lang break\n    Break\n    lang continue\n    Continue\n";
-    let expected = source;
+    let source = "lang sized\n< trait Sized\nlang drop\n< trait Drop\n    lang method\n    drop : I64\nlang index\n< trait Index\n    lang output\n    type Output\n    lang method\n    index : I64\nlang try\n< trait Try\n    lang output\n    type Output\n    lang residual\n    type Residual\n    lang branch\n    branch : I64\nlang from_residual\n< trait FromResidual\n    lang method\n    from_residual : I64\nlang control_flow\n< enum ControlFlow\n    lang break\n    Break\n    lang continue\n    Continue\n";
 
-    assert_source_fixture_formats(source, expected);
+    assert_ast_fixture_formats(source, source);
 }
 
 #[test]

@@ -46,10 +46,6 @@ impl Diagnostics {
         self
     }
 
-    pub fn to_dto(&self) -> Result<Vec<DiagnosticDto>, DiagnosticValidationError> {
-        self.0.iter().map(Diagnostic::to_dto).collect()
-    }
-
     pub fn report(&self) {
         for diagnostic in &self.0 {
             diagnostic.report();

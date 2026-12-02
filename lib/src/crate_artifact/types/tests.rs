@@ -22,15 +22,6 @@ impl ArtifactCrateInterface {
     }
 
     pub(crate) fn insert_impl<P: crate::hir::HirPhase>(&mut self, imp: crate::hir::HirImplFor<P>) {
-        let receiver_pattern = P::impl_receiver_pattern(&imp.receiver_pattern)
-            .cloned()
-            .unwrap_or_else(|| {
-                let mut parts = Vec::new();
-                P::visit_impl_receiver_types(&imp.receiver_pattern, &mut |ty| {
-                    parts.push(ty.clone())
-                });
-                parts.into()
-            });
         self.impls.insert(
             imp.id,
             ProductImplInterface {
@@ -38,7 +29,7 @@ impl ArtifactCrateInterface {
                 owner: imp.owner,
                 type_name: imp.type_name,
                 type_generics: imp.type_generics,
-                receiver_pattern,
+                receiver_pattern: imp.receiver_pattern,
                 trait_name: imp.trait_name,
                 trait_id: imp.trait_id,
                 trait_generics: imp.trait_generics,

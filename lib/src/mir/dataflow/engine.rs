@@ -124,13 +124,10 @@ fn compute_successors(func: &MirFunction) -> Vec<Vec<usize>> {
     for (i, block) in func.basic_blocks.iter().enumerate() {
         if let Some(term) = &block.terminator {
             match term {
-                Terminator::Goto(target) | Terminator::GotoWithOrigin { target, .. } => {
+                Terminator::Goto { target, .. } => {
                     successors[i].push(target.0);
                 }
                 Terminator::SwitchInt {
-                    targets, otherwise, ..
-                }
-                | Terminator::SwitchIntWithOrigin {
                     targets, otherwise, ..
                 } => {
                     for (_, target) in targets {
@@ -141,10 +138,10 @@ fn compute_successors(func: &MirFunction) -> Vec<Vec<usize>> {
                 Terminator::Call { target, .. } => {
                     successors[i].push(target.0);
                 }
-                Terminator::Drop { target, .. } | Terminator::DropWithOrigin { target, .. } => {
+                Terminator::Drop { target, .. } => {
                     successors[i].push(target.0);
                 }
-                Terminator::Return | Terminator::ReturnWithOrigin { .. } => {}
+                Terminator::Return { .. } => {}
             }
         }
     }

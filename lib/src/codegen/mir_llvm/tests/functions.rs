@@ -13,25 +13,25 @@ fn mir_codegen_lowers_control_flow() {
         basic_blocks: vec![
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Goto(crate::mir::BasicBlockId(1))),
+                terminator: Some(Terminator::test_goto(crate::mir::BasicBlockId(1))),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::SwitchInt {
-                    discr: Operand::Copy(root_place(1)),
-                    targets: vec![
+                terminator: Some(Terminator::test_switch_int(
+                    Operand::Copy(root_place(1)),
+                    vec![
                         (0, crate::mir::BasicBlockId(2)),
                         (1, crate::mir::BasicBlockId(3)),
                     ],
-                    otherwise: crate::mir::BasicBlockId(4),
-                }),
+                    crate::mir::BasicBlockId(4),
+                )),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Drop {
-                    place: root_place(0),
-                    target: crate::mir::BasicBlockId(4),
-                }),
+                terminator: Some(Terminator::test_drop(
+                    root_place(0),
+                    crate::mir::BasicBlockId(4),
+                )),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -39,7 +39,7 @@ fn mir_codegen_lowers_control_flow() {
                     Rvalue::Use(Operand::Constant(crate::mir::Constant::Int(7))),
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -47,7 +47,7 @@ fn mir_codegen_lowers_control_flow() {
                     Rvalue::Use(Operand::Constant(crate::mir::Constant::Int(0))),
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -109,7 +109,7 @@ fn mir_codegen_reports_invalid_terminator_target() {
         name: "bad_target".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Goto(crate::mir::BasicBlockId(99))),
+            terminator: Some(Terminator::test_goto(crate::mir::BasicBlockId(99))),
         }],
         local_decls: vec![local_decl(&type_context, Type::I64, "return_place")],
         closure_captures: Vec::new(),
@@ -163,7 +163,7 @@ fn mir_codegen_lowers_canonical_calls() {
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -230,7 +230,7 @@ fn mir_codegen_lowers_canonical_calls() {
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![local_decl(&type_context, Type::I64, "return_place")],
@@ -299,7 +299,7 @@ fn mir_codegen_lowers_canonical_calls() {
                 ))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             local_decl(&type_context, Type::I64, "return_place"),
@@ -380,7 +380,7 @@ fn mir_codegen_uses_contract_return_abi_for_main() {
         name: "main".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: ret_type,
@@ -422,7 +422,7 @@ fn mir_codegen_declares_and_verifies_empty_return_function() {
         name: "main".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: ret_type,
@@ -489,7 +489,7 @@ fn mir_codegen_returns_constant_assignment_to_return_place() {
                 ))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: type_id(&type_context, Type::I64),
@@ -540,7 +540,7 @@ fn mir_codegen_binds_parameters_to_argument_locals() {
                 })),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -595,7 +595,7 @@ fn mir_codegen_sanitizes_invalid_local_display_names() {
         name: "bad_local".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: ret_type,

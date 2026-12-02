@@ -51,7 +51,7 @@ fn agreement_rejects_invalid_projection_output_without_panicking() {
         name: "invalid_projection_output".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: vec![],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

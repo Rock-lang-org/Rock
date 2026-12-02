@@ -34,7 +34,7 @@ fn compile_mir_program_uses_mir_body() {
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,
@@ -94,7 +94,7 @@ fn mir_llvm_module_exposes_focused_compile_api() {
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,
@@ -153,7 +153,7 @@ fn compile_mir_program_declares_instance_from_mir_body_without_hir_body() {
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,
@@ -211,7 +211,7 @@ fn compile_mir_program_declares_instance_from_backend_contract() {
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,
@@ -296,7 +296,7 @@ fn compile_mir_program_lowers_resolved_intrinsic_from_backend_contract() {
             },
             crate::mir::BasicBlock {
                 statements: vec![],
-                terminator: Some(crate::mir::Terminator::Return),
+                terminator: Some(crate::mir::Terminator::test_return()),
             },
         ],
         local_decls: vec![crate::mir::LocalDecl {
@@ -445,7 +445,7 @@ fn compile_mir_program_registers_struct_layout_from_backend_contract_without_hir
                 ),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: point_type,
@@ -550,7 +550,7 @@ fn compile_mir_program_declares_closure_callable_from_backend_contract() {
                     None,
                 ),
             ],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![
             crate::mir::LocalDecl {
@@ -588,7 +588,7 @@ fn compile_mir_program_declares_closure_callable_from_backend_contract() {
                 })),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![
             crate::mir::LocalDecl {

@@ -88,7 +88,7 @@ fn agreement_rejects_invalid_type_ids_in_mir_and_backend_contract() {
         name: "main".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: vec![],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: invalid,
@@ -268,7 +268,7 @@ fn agreement_rejects_invalid_cast_target_type_id() {
                 Rvalue::Cast(Operand::Constant(Constant::Int(1)), invalid),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: unit,
@@ -325,7 +325,7 @@ fn agreement_rejects_invalid_nested_type_id() {
                 ))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: function_ty,
@@ -443,7 +443,7 @@ fn agreement_rejects_non_concrete_array_length() {
         name: "main".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: vec![],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

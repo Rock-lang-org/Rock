@@ -217,7 +217,7 @@ impl<'a> MirBuilder<'a> {
                     ),
                     None,
                 ));
-            self.blocks[current.0].terminator = Some(Terminator::goto(head, origin));
+            self.blocks[current.0].terminator = Some(Terminator::goto(head, origin.clone()));
         }
         self.blocks[done.0]
             .statements
@@ -229,7 +229,7 @@ impl<'a> MirBuilder<'a> {
                 Rvalue::Use(Operand::Constant(Constant::Unit)),
                 None,
             ));
-        self.blocks[done.0].terminator = Some(Terminator::Return);
+        self.blocks[done.0].terminator = Some(Terminator::return_with_origin(origin));
         MirFunction {
             id,
             name: format!("__rock_drop_array_tail_{}", elem.0),

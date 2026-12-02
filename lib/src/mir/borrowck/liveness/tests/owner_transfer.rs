@@ -54,7 +54,7 @@ fn nominal_owner_transfer_function(
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -305,7 +305,7 @@ fn active_loan_entries_copy_receiver_loan_to_returned_reference() {
                     })),
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -432,7 +432,7 @@ fn active_loan_entries_move_reference_owner_to_call_destination() {
                     })),
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -524,7 +524,7 @@ fn active_loan_transfer_preserves_aggregate_reference_owner() {
                 ),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -591,7 +591,7 @@ fn active_loan_transfer_ignores_mut_reference_cast_to_non_pointer() {
         name: "main".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

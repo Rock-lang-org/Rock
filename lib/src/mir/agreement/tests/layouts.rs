@@ -18,7 +18,7 @@ fn agreement_requires_contract_nominal_layout_for_mir_used_struct_types() {
         name: "returns_struct".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: struct_ty,
@@ -276,7 +276,7 @@ fn agreement_rejects_field_identity_without_nominal_layout_metadata() {
                 Rvalue::Use(Operand::Constant(Constant::Unit)),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: unit,
@@ -476,7 +476,7 @@ fn agreement_rejects_aggregate_with_missing_struct_layout_metadata() {
                 ),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: unit,

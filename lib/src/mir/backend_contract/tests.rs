@@ -48,7 +48,7 @@ fn runtime_requirements_ignore_malformed_bounds_checks() {
                 },
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![],
         closure_captures: vec![],
@@ -68,7 +68,7 @@ fn runtime_requirements_scan_later_blocks() {
         basic_blocks: vec![
             BasicBlock {
                 statements: vec![],
-                terminator: Some(Terminator::Goto(BasicBlockId(1))),
+                terminator: Some(Terminator::test_goto(BasicBlockId(1))),
             },
             BasicBlock {
                 statements: vec![StatementData::assert(
@@ -81,7 +81,7 @@ fn runtime_requirements_scan_later_blocks() {
                     },
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![],

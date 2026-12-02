@@ -26,7 +26,7 @@ fn drops_of_array_elements(builder: &MirBuilder<'_>) -> usize {
         .filter(|block| {
             matches!(
                 &block.terminator,
-                Some(Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. })
+                Some(Terminator::Drop { place, .. })
                     if place.projection.iter().any(|p| matches!(p, Projection::Index(_)))
             )
         })
@@ -140,7 +140,7 @@ fn lower_array_for_with_exits<'a>(
         },
     );
     // An exit after normal completion, like a `return` or `?` after the loop.
-    builder.terminate_with_cleanup(0, Terminator::Return);
+    builder.terminate_with_cleanup(0, Terminator::test_return());
     builder
 }
 
@@ -171,7 +171,7 @@ fn array_for_exits_after_the_loop_emit_no_tail_drop_code() {
     // exit must only end storage, never loop over elements again.
     builder.current_block = Some(builder.new_block());
     builder.finish_scope_locals(builder.scope_locals[0].clone());
-    builder.terminate_with_cleanup(0, Terminator::Return);
+    builder.terminate_with_cleanup(0, Terminator::test_return());
 
     assert_eq!(drops_of_array_elements(&builder), drops_before);
     assert_eq!(tail_helper_calls(&builder), calls_before);
@@ -245,7 +245,7 @@ fn array_tail_helpers_share_by_element_type_and_elaborate_nested_cleanup() {
     let helper = builder.build_array_tail_helper(elem);
     let nested_drops = helper.basic_blocks.iter().filter(|block| matches!(
         &block.terminator,
-        Some(Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. })
+        Some(Terminator::Drop { place, .. })
             if matches!(place.projection.as_slice(), [Projection::Index(_), Projection::Field { .. }])
     )).count();
     assert_eq!(nested_drops, 2);

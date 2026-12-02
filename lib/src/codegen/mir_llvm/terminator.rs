@@ -20,64 +20,13 @@ impl<'ctx> CodeGen<'ctx> {
         ctx: &MirFunctionContext<'ctx>,
     ) -> Result<(), CodegenError> {
         match terminator {
-            Terminator::Return | Terminator::ReturnWithOrigin { .. } => {
-                self.compile_mir_return(ctx)
-            }
-            Terminator::Goto(target) => self
-                .builder
-                .build_unconditional_branch(self.mir_target_block(ctx, *target, "goto")?)
-                .map(|_| ())
-                .map_err(|e| CodegenError::from(format!("Failed to build MIR goto: {}", e))),
-            Terminator::GotoWithOrigin { target, .. } => self
+            Terminator::Return { .. } => self.compile_mir_return(ctx),
+            Terminator::Goto { target, .. } => self
                 .builder
                 .build_unconditional_branch(self.mir_target_block(ctx, *target, "goto")?)
                 .map(|_| ())
                 .map_err(|e| CodegenError::from(format!("Failed to build MIR goto: {}", e))),
             Terminator::SwitchInt {
-                discr,
-                targets,
-                otherwise,
-            } => {
-                let discr = self.compile_mir_operand(function, ctx, discr)?;
-                let BasicValueEnum::IntValue(discr) = discr else {
-                    return Err(CodegenError::from(
-                        "MIR SwitchInt discriminant must lower to an integer",
-                    ));
-                };
-
-                for (index, (value, target)) in targets.iter().enumerate() {
-                    let next_block = self
-                        .context
-                        .append_basic_block(ctx.function, &format!("switch.next{}", index));
-                    let expected = discr.get_type().const_int(*value as u64, true);
-                    let condition = self
-                        .builder
-                        .build_int_compare(IntPredicate::EQ, discr, expected, "switch_eq")
-                        .map_err(|e| {
-                            CodegenError::from(format!("Failed to build MIR switch compare: {}", e))
-                        })?;
-
-                    let target_block = self.mir_target_block(ctx, *target, "switch target")?;
-                    self.builder
-                        .build_conditional_branch(condition, target_block, next_block)
-                        .map_err(|e| {
-                            CodegenError::from(format!("Failed to build MIR switch branch: {}", e))
-                        })?;
-                    self.builder.position_at_end(next_block);
-                }
-
-                self.builder
-                    .build_unconditional_branch(self.mir_target_block(
-                        ctx,
-                        *otherwise,
-                        "switch otherwise",
-                    )?)
-                    .map(|_| ())
-                    .map_err(|e| {
-                        CodegenError::from(format!("Failed to build MIR switch default: {}", e))
-                    })
-            }
-            Terminator::SwitchIntWithOrigin {
                 discr,
                 targets,
                 otherwise,
@@ -101,6 +50,7 @@ impl<'ctx> CodeGen<'ctx> {
                         .map_err(|e| {
                             CodegenError::from(format!("Failed to build MIR switch compare: {}", e))
                         })?;
+
                     let target_block = self.mir_target_block(ctx, *target, "switch target")?;
                     self.builder
                         .build_conditional_branch(condition, target_block, next_block)
@@ -121,10 +71,7 @@ impl<'ctx> CodeGen<'ctx> {
                         CodegenError::from(format!("Failed to build MIR switch default: {}", e))
                     })
             }
-            Terminator::Drop { place, target } => {
-                self.compile_mir_drop_terminator(function, ctx, place, *target)
-            }
-            Terminator::DropWithOrigin { place, target, .. } => {
+            Terminator::Drop { place, target, .. } => {
                 self.compile_mir_drop_terminator(function, ctx, place, *target)
             }
             Terminator::Call {

@@ -21,7 +21,7 @@ fn empty_function(function_id: MirFunctionId, type_context: &mut TypeContext) ->
         name: "main".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: vec![],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: unit,
@@ -65,7 +65,7 @@ fn intrinsic_call_program(intrinsic: crate::mir::MirIntrinsicId, args: Vec<Opera
             },
             BasicBlock {
                 statements: vec![],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![LocalDecl {

@@ -143,7 +143,9 @@ fn mixed_package_binary_entries_analyze_with_their_own_library() {
         let result = rock_lib::analyze(&config);
         assert!(result.is_ok(), "{:?}", result.err());
     }
-    let project = rock::project::resolve_analysis_project(&root).unwrap();
+    let project =
+        rock::project::resolve_analysis_project_for_source(&root, &root.join("src/lib.rk"), None)
+            .unwrap();
     assert_eq!(project.entry_file, root.join("src/lib.rk"));
     assert!(!project
         .extern_artifacts

@@ -189,7 +189,7 @@ fn mir_codegen_normalizes_projected_array_place_before_index() {
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             local_decl(&type_context, Type::I64, "return_place"),
@@ -255,8 +255,8 @@ fn mir_contract_validation_normalizes_projected_field_type_before_index() {
         basic_blocks: vec![
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Drop {
-                    place: Place {
+                terminator: Some(Terminator::test_drop(
+                    Place {
                         local: Local(1),
                         projection: vec![
                             Projection::Field {
@@ -266,12 +266,12 @@ fn mir_contract_validation_normalizes_projected_field_type_before_index() {
                             Projection::Index(Local(2)),
                         ],
                     },
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![

@@ -58,7 +58,7 @@ fn compile_mir_program_rejects_missing_heap_allocation_requirement_before_loweri
                 }),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![
             crate::mir::LocalDecl {
@@ -118,7 +118,7 @@ fn compile_mir_program_rejects_stale_heap_allocation_requirement_before_lowering
         name: "main".to_string(),
         basic_blocks: vec![crate::mir::BasicBlock {
             statements: vec![],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: unit,
@@ -222,7 +222,7 @@ fn compile_mir_program_rejects_missing_backend_contract() {
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,
@@ -281,7 +281,7 @@ fn compile_mir_program_rejects_resolved_callable_missing_from_backend_contract()
             },
             crate::mir::BasicBlock {
                 statements: vec![],
-                terminator: Some(crate::mir::Terminator::Return),
+                terminator: Some(crate::mir::Terminator::test_return()),
             },
         ],
         local_decls: vec![crate::mir::LocalDecl {
@@ -366,7 +366,7 @@ fn compile_mir_program_rejects_wrong_callable_key_even_when_source_alias_registe
             },
             crate::mir::BasicBlock {
                 statements: vec![],
-                terminator: Some(crate::mir::Terminator::Return),
+                terminator: Some(crate::mir::Terminator::test_return()),
             },
         ],
         local_decls: vec![crate::mir::LocalDecl {
@@ -469,7 +469,7 @@ fn compile_mir_program_rejects_direct_intrinsic_callable_without_contract() {
             },
             crate::mir::BasicBlock {
                 statements: vec![],
-                terminator: Some(crate::mir::Terminator::Return),
+                terminator: Some(crate::mir::Terminator::test_return()),
             },
         ],
         local_decls: vec![crate::mir::LocalDecl {
@@ -546,7 +546,7 @@ fn compile_mir_program_rejects_unused_callable_contract_with_unknown_type_id() {
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,

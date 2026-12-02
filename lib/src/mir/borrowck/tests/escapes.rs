@@ -128,7 +128,7 @@ fn closure_assignment_rejects_captured_reference_to_temporary() {
                 }),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -197,7 +197,7 @@ fn reference_return_function(
         name: "reference_return".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

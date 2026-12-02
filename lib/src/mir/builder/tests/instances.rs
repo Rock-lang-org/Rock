@@ -56,7 +56,7 @@ fn build_monomorphized_uses_explicit_instance_body_table() {
         name: "lambda_0".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: unit_ty,

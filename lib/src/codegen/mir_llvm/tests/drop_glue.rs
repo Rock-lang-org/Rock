@@ -85,10 +85,10 @@ fn mir_codegen_calls_drop_impl_before_drop_target() {
                     ),
                     None,
                 )],
-                terminator: Some(Terminator::Drop {
-                    place: root_place(1),
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                terminator: Some(Terminator::test_drop(
+                    root_place(1),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -96,7 +96,7 @@ fn mir_codegen_calls_drop_impl_before_drop_target() {
                     Rvalue::Use(Operand::Constant(Constant::Int(0))),
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -171,10 +171,10 @@ fn mir_codegen_rejects_drop_glue_contract_codegen_will_not_declare() {
                     ),
                     None,
                 )],
-                terminator: Some(Terminator::Drop {
-                    place: root_place(1),
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                terminator: Some(Terminator::test_drop(
+                    root_place(1),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -182,7 +182,7 @@ fn mir_codegen_rejects_drop_glue_contract_codegen_will_not_declare() {
                     Rvalue::Use(Operand::Constant(Constant::Int(0))),
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -259,10 +259,10 @@ fn mir_drop_without_required_glue_is_codegen_error() {
                     ),
                     None,
                 )],
-                terminator: Some(Terminator::Drop {
-                    place: root_place(1),
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                terminator: Some(Terminator::test_drop(
+                    root_place(1),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -270,7 +270,7 @@ fn mir_drop_without_required_glue_is_codegen_error() {
                     Rvalue::Use(Operand::Constant(Constant::Int(0))),
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -332,14 +332,14 @@ fn projected_return_place_drop_without_required_glue_is_codegen_error() {
         basic_blocks: vec![
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Drop {
-                    place: field_place(0, 0),
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                terminator: Some(Terminator::test_drop(
+                    field_place(0, 0),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![LocalDecl {
@@ -406,14 +406,14 @@ fn mir_codegen_does_not_call_drop_impl_for_return_place() {
         basic_blocks: vec![
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Drop {
-                    place: root_place(0),
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                terminator: Some(Terminator::test_drop(
+                    root_place(0),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![LocalDecl {

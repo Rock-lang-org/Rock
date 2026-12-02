@@ -143,7 +143,7 @@ fn borrowck_rejects_local_escape_through_contract_projection_output() {
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -296,7 +296,7 @@ fn borrowck_rejects_field_move_from_projected_drop_struct_output() {
                 })),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -405,7 +405,7 @@ fn borrowck_rejects_array_element_move_from_projected_drop_array_output() {
                 })),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -520,7 +520,7 @@ fn borrowck_accepts_loop_owned_array_element_moves_from_drop_array() {
         // The same indexed element moves on every pass; the loop owns the tail.
         basic_blocks: vec![BasicBlock {
             statements: vec![loop_move(), loop_move()],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             local_decl(

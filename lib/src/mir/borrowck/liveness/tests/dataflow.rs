@@ -8,7 +8,8 @@ fn active_loan_worklist_matches_sweep_for_branches_and_backedges() {
     let simple = test_function(&mut type_context);
     let (branch, _, _, _) = branch_merge_borrow_function(&mut type_context);
     let mut cyclic = branch.clone();
-    cyclic.basic_blocks.last_mut().unwrap().terminator = Some(Terminator::Goto(BasicBlockId(0)));
+    cyclic.basic_blocks.last_mut().unwrap().terminator =
+        Some(Terminator::test_goto(BasicBlockId(0)));
     for func in [simple, branch, cyclic] {
         let borrows = crate::mir::borrowck::borrows::collect_function_borrows(&func);
         let table = LoanTable::from_borrows(&borrows);
@@ -67,11 +68,11 @@ fn active_loan_worklist_does_not_propagate_from_unreachable_predecessors() {
     let mut func = test_function(&mut type_context);
     let mut unreachable = func.basic_blocks[0].clone();
     unreachable.statements.truncate(2);
-    unreachable.terminator = Some(Terminator::Goto(BasicBlockId(2)));
+    unreachable.terminator = Some(Terminator::test_goto(BasicBlockId(2)));
     func.basic_blocks = vec![
         BasicBlock {
             statements: Vec::new(),
-            terminator: Some(Terminator::Goto(BasicBlockId(2))),
+            terminator: Some(Terminator::test_goto(BasicBlockId(2))),
         },
         unreachable,
         BasicBlock {
@@ -86,7 +87,7 @@ fn active_loan_worklist_does_not_propagate_from_unreachable_predecessors() {
                 })),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         },
     ];
     let table = LoanTable::from_borrows(&[BorrowData {
@@ -136,14 +137,14 @@ fn branch_merge_borrow_function(
                     ),
                     None,
                 )],
-                terminator: Some(Terminator::SwitchInt {
-                    discr: Operand::Copy(Place {
+                terminator: Some(Terminator::test_switch_int(
+                    Operand::Copy(Place {
                         local: Local(5),
                         projection: vec![],
                     }),
-                    targets: vec![(0, BasicBlockId(1))],
-                    otherwise: BasicBlockId(2),
-                }),
+                    vec![(0, BasicBlockId(1))],
+                    BasicBlockId(2),
+                )),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -157,7 +158,7 @@ fn branch_merge_borrow_function(
                     })),
                     None,
                 )],
-                terminator: Some(Terminator::Goto(merge_block)),
+                terminator: Some(Terminator::test_goto(merge_block)),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -171,7 +172,7 @@ fn branch_merge_borrow_function(
                     })),
                     None,
                 )],
-                terminator: Some(Terminator::Goto(merge_block)),
+                terminator: Some(Terminator::test_goto(merge_block)),
             },
             BasicBlock {
                 statements: vec![
@@ -198,7 +199,7 @@ fn branch_merge_borrow_function(
                         None,
                     ),
                 ],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -315,7 +316,7 @@ fn active_loan_loop_backedge_preserves_statement_owner_copies() {
                     ),
                     None,
                 )],
-                terminator: Some(Terminator::Goto(BasicBlockId(1))),
+                terminator: Some(Terminator::test_goto(BasicBlockId(1))),
             },
             BasicBlock {
                 statements: vec![
@@ -342,14 +343,14 @@ fn active_loan_loop_backedge_preserves_statement_owner_copies() {
                         None,
                     ),
                 ],
-                terminator: Some(Terminator::SwitchInt {
-                    discr: Operand::Copy(Place {
+                terminator: Some(Terminator::test_switch_int(
+                    Operand::Copy(Place {
                         local: Local(4),
                         projection: vec![],
                     }),
-                    targets: vec![(0, BasicBlockId(1))],
-                    otherwise: BasicBlockId(2),
-                }),
+                    vec![(0, BasicBlockId(1))],
+                    BasicBlockId(2),
+                )),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -363,7 +364,7 @@ fn active_loan_loop_backedge_preserves_statement_owner_copies() {
                     })),
                     None,
                 )],
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -466,11 +467,11 @@ fn active_loan_dataflow_releases_dead_owner_before_successor_entry() {
                     ),
                     StatementData::storage_dead(Local(2), None),
                 ],
-                terminator: Some(Terminator::Goto(BasicBlockId(1))),
+                terminator: Some(Terminator::test_goto(BasicBlockId(1))),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![

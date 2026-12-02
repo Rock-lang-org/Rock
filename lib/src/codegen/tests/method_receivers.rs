@@ -33,7 +33,7 @@ fn compile_mir_program_binds_shared_scalar_method_receiver_by_pointer() {
                 })),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![
             crate::mir::LocalDecl {
@@ -108,7 +108,7 @@ fn compile_mir_program_uses_contract_pass_mode_for_method_receiver_without_legac
                 })),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![
             crate::mir::LocalDecl {

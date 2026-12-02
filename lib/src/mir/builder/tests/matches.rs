@@ -73,10 +73,7 @@ fn enum_match_lowers_to_discriminant_switch() {
         .blocks
         .iter()
         .filter_map(|block| match &block.terminator {
-            Some(
-                Terminator::SwitchInt { targets, .. }
-                | Terminator::SwitchIntWithOrigin { targets, .. },
-            ) => Some(targets),
+            Some(Terminator::SwitchInt { targets, .. }) => Some(targets),
             _ => None,
         })
         .flatten()
@@ -171,14 +168,9 @@ fn guarded_enum_arm_does_not_make_final_enum_arm_exhaustive() {
         .blocks
         .iter()
         .find_map(|block| match &block.terminator {
-            Some(
-                Terminator::SwitchInt {
-                    targets, otherwise, ..
-                }
-                | Terminator::SwitchIntWithOrigin {
-                    targets, otherwise, ..
-                },
-            ) => targets
+            Some(Terminator::SwitchInt {
+                targets, otherwise, ..
+            }) => targets
                 .iter()
                 .find(|(value, _)| *value == some_id.0 as i64)
                 .map(|(_, matched)| (*matched, *otherwise)),
@@ -280,15 +272,10 @@ fn enum_match_payload_binding_uses_downcast_field_projection() {
         }));
     assert!(builder.blocks.iter().any(|block| matches!(
         &block.terminator,
-        Some(
-            Terminator::SwitchInt {
-                discr: Operand::Copy(_),
-                ..
-            } | Terminator::SwitchIntWithOrigin {
-                discr: Operand::Copy(_),
-                ..
-            },
-        )
+        Some(Terminator::SwitchInt {
+            discr: Operand::Copy(_),
+            ..
+        })
     )));
 
     let bool_id = builder.type_id_for(&Type::Bool);
@@ -296,19 +283,12 @@ fn enum_match_payload_binding_uses_downcast_field_projection() {
         .blocks
         .iter()
         .find_map(|block| match &block.terminator {
-            Some(
-                Terminator::SwitchInt {
-                    discr: Operand::Copy(place),
-                    targets,
-                    otherwise,
-                }
-                | Terminator::SwitchIntWithOrigin {
-                    discr: Operand::Copy(place),
-                    targets,
-                    otherwise,
-                    ..
-                },
-            ) if builder.locals[place.local.0].ty == bool_id
+            Some(Terminator::SwitchInt {
+                discr: Operand::Copy(place),
+                targets,
+                otherwise,
+                ..
+            }) if builder.locals[place.local.0].ty == bool_id
                 && targets.contains(&(1, *otherwise)) == false =>
             {
                 Some(*otherwise)
@@ -490,10 +470,7 @@ fn enum_match_literal_payload_pattern_lowers_payload_check_before_body() {
         .blocks
         .iter()
         .find_map(|block| match &block.terminator {
-            Some(
-                Terminator::SwitchInt { targets, .. }
-                | Terminator::SwitchIntWithOrigin { targets, .. },
-            ) => targets
+            Some(Terminator::SwitchInt { targets, .. }) => targets
                 .iter()
                 .find_map(|(value, target)| (*value == some_id.0 as i64).then_some(*target)),
             _ => None,
@@ -502,19 +479,12 @@ fn enum_match_literal_payload_pattern_lowers_payload_check_before_body() {
     assert_eq!(discriminant_success, payload_check_block);
 
     let body_entry = match &builder.blocks[payload_check_block.0].terminator {
-        Some(
-            Terminator::SwitchInt {
-                discr: Operand::Copy(discr),
-                targets,
-                otherwise,
-            }
-            | Terminator::SwitchIntWithOrigin {
-                discr: Operand::Copy(discr),
-                targets,
-                otherwise,
-                ..
-            },
-        ) if *discr == payload_bool_place => (
+        Some(Terminator::SwitchInt {
+            discr: Operand::Copy(discr),
+            targets,
+            otherwise,
+            ..
+        }) if *discr == payload_bool_place => (
             targets
                 .iter()
                 .find_map(|(value, target)| (*value == 1).then_some(*target))
@@ -525,15 +495,15 @@ fn enum_match_literal_payload_pattern_lowers_payload_check_before_body() {
     };
     let (payload_success_entry, payload_failure_entry) = body_entry;
     let body_block = match &builder.blocks[payload_success_entry.0].terminator {
-        Some(Terminator::Goto(target) | Terminator::GotoWithOrigin { target, .. }) => *target,
+        Some(Terminator::Goto { target, .. }) => *target,
         terminator => panic!("expected payload success to enter body, got {terminator:?}"),
     };
     let fallback_matched_block = match &builder.blocks[payload_failure_entry.0].terminator {
-        Some(Terminator::Goto(target) | Terminator::GotoWithOrigin { target, .. }) => *target,
+        Some(Terminator::Goto { target, .. }) => *target,
         terminator => panic!("expected payload failure to reach fallback, got {terminator:?}"),
     };
     let fallback_body_block = match &builder.blocks[fallback_matched_block.0].terminator {
-        Some(Terminator::Goto(target) | Terminator::GotoWithOrigin { target, .. }) => *target,
+        Some(Terminator::Goto { target, .. }) => *target,
         terminator => {
             panic!("expected fallback matched block to enter body, got {terminator:?}")
         }

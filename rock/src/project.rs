@@ -30,7 +30,8 @@ pub fn find_project_root(source_path: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-pub fn resolve_analysis_project(project_root: &Path) -> Result<AnalysisProject, String> {
+#[cfg(test)]
+fn resolve_analysis_project(project_root: &Path) -> Result<AnalysisProject, String> {
     resolve_project(project_root, None, None)
 }
 

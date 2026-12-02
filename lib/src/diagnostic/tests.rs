@@ -200,33 +200,29 @@ fn structured_diagnostic_dto_preserves_contract_fields() {
         .with_help("remove the extra token");
 
     assert_eq!(diagnostic.validate(), Ok(()));
-    let dto = diagnostic
-        .to_dto()
-        .expect("valid diagnostic should convert");
-    assert_eq!(dto.code.as_deref(), Some("parser"));
-    assert_eq!(dto.severity, DiagnosticSeverity::Warning);
-    assert_eq!(dto.primary.as_ref().unwrap().span.start, 2);
-    assert_eq!(dto.secondary[0].message, "related expression");
-    assert_eq!(dto.notes, vec!["parser context"]);
-    assert_eq!(dto.help, vec!["remove the extra token"]);
-    assert_eq!(dto.location, DiagnosticLocation::Source(span));
+    assert_eq!(diagnostic.code, Some(DiagnosticCode::Parser));
+    assert_eq!(diagnostic.severity, DiagnosticSeverity::Warning);
+    assert_eq!(diagnostic.primary.as_ref().unwrap().span.start, 2);
+    assert_eq!(diagnostic.secondary[0].message, "related expression");
+    assert_eq!(diagnostic.notes, vec!["parser context"]);
+    assert_eq!(diagnostic.help, vec!["remove the extra token"]);
+    assert_eq!(diagnostic.location, DiagnosticLocation::Source(span));
 }
 
 #[test]
-fn structured_diagnostic_dto_serializes_without_losing_source_contract() {
+fn structured_diagnostic_serializes_without_losing_source_contract() {
     let span = Span::new(PathBuf::from("/virtual/main.rk").into(), 2, 5);
-    let dto = Diagnostic::new("bad expression".to_string(), span.clone())
+    let diagnostic = Diagnostic::new("bad expression".to_string(), span.clone())
         .with_code(DiagnosticCode::Parser)
         .with_note("parser context")
-        .with_help("remove the extra token")
-        .to_dto()
-        .expect("valid diagnostic should convert");
+        .with_help("remove the extra token");
+    assert_eq!(diagnostic.validate(), Ok(()));
 
-    let encoded = bincode::serialize(&dto).expect("diagnostic DTO should serialize");
-    let decoded: DiagnosticDto =
-        bincode::deserialize(&encoded).expect("diagnostic DTO should deserialize");
+    let encoded = bincode::serialize(&diagnostic).expect("diagnostic should serialize");
+    let decoded: Diagnostic =
+        bincode::deserialize(&encoded).expect("diagnostic should deserialize");
 
-    assert_eq!(decoded, dto);
+    assert_eq!(decoded, diagnostic);
     assert_eq!(decoded.location, DiagnosticLocation::Source(span));
 }
 
@@ -350,7 +346,6 @@ fn attached_source_validation_rejects_non_boundary_ranges() {
         diagnostic.validate(),
         Err(DiagnosticValidationError::InvalidLocation)
     );
-    assert!(diagnostic.to_dto().is_err());
 }
 
 #[test]
@@ -372,7 +367,6 @@ fn attached_source_validation_rejects_invalid_secondary_ranges() {
         diagnostic.validate(),
         Err(DiagnosticValidationError::InvalidLabel)
     );
-    assert!(diagnostic.to_dto().is_err());
 }
 
 #[test]

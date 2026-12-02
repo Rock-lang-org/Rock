@@ -33,15 +33,9 @@ macro_rules! define_id {
 define_id!(CrateId);
 define_id!(ModuleId);
 define_id!(LocalDefId);
-define_id!(FunctionId);
-define_id!(StructId);
-define_id!(EnumId);
-define_id!(TraitId);
-define_id!(ImplId);
 define_id!(FieldId);
 define_id!(VariantId);
 define_id!(AssocTypeId);
-define_id!(MethodId);
 define_id!(TypeId);
 define_id!(TypeVarId);
 define_id!(InstanceId);

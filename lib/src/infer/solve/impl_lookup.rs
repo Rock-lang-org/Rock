@@ -223,12 +223,9 @@ impl<P: HirPhase> crate::type_services::projection::ProjectionProvider
             if imp.trait_id != Some(trait_id) {
                 continue;
             }
-            let Some(receiver_pattern) = P::impl_receiver_pattern(&imp.receiver_pattern) else {
-                continue;
-            };
             let candidate = crate::type_services::projection::ProjectionImpl {
                 impl_id: imp.id,
-                receiver_pattern: receiver_pattern.clone(),
+                receiver_pattern: imp.receiver_pattern.clone(),
                 trait_arg_types: imp.trait_arg_types.clone(),
                 associated_types: imp
                     .associated_types
@@ -330,9 +327,7 @@ pub(super) fn callable_impl_substitution<P: HirPhase>(
     impls: &HashMap<DefId, HirImplFor<P>>,
 ) -> Option<HashMap<crate::types::GenericParamId, Type>> {
     if [builtin.fn_trait, builtin.fn_mut, builtin.fn_once].contains(&Some(trait_id)) {
-        if let Some(HirImplReceiverPattern::Exact(pattern)) =
-            P::impl_receiver_pattern(&imp.receiver_pattern)
-        {
+        if let HirImplReceiverPattern::Exact(pattern) = &imp.receiver_pattern {
             let mut subst = HashMap::new();
             return crate::selection::type_pattern_matches(pattern, ty, &mut subst)
                 .then_some(subst);
@@ -366,9 +361,7 @@ pub(super) fn impl_receiver_owner_matches<P: HirPhase>(
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
 ) -> bool {
-    let Some(pattern) = P::impl_receiver_pattern(&imp.receiver_pattern) else {
-        return false;
-    };
+    let pattern = &imp.receiver_pattern;
     if let (
         Type::Reference { .. } | Type::Array(..),
         HirImplReceiverPattern::Exact(pattern @ (Type::Reference { .. } | Type::Array(..))),
@@ -412,7 +405,7 @@ fn constructor_owner_id(ty: &Type) -> Option<DefId> {
 }
 
 pub(super) fn receiver_owner_id<P: HirPhase>(imp: &HirImplFor<P>) -> Option<DefId> {
-    match P::impl_receiver_pattern(&imp.receiver_pattern)? {
+    match &imp.receiver_pattern {
         crate::hir::HirImplReceiverPattern::Exact(Type::Struct { id, .. })
         | crate::hir::HirImplReceiverPattern::Exact(Type::Enum { id, .. }) => Some(*id),
         crate::hir::HirImplReceiverPattern::Constructor(ty) => constructor_owner_id(ty),

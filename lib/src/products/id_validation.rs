@@ -462,7 +462,8 @@ fn assert_valid_product_impl_ids<P: HirPhase>(imp: &HirImplFor<P>) {
     if let Some(trait_id) = imp.trait_id {
         assert_valid_product_input_def_id(trait_id);
     }
-    P::visit_impl_receiver_types(&imp.receiver_pattern, &mut assert_valid_product_type_ids);
+    imp.receiver_pattern
+        .visit_types(&mut assert_valid_product_type_ids);
     for ty in &imp.trait_arg_types {
         assert_valid_product_type_ids(ty);
     }

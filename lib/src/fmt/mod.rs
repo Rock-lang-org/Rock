@@ -3,14 +3,12 @@ mod expr;
 mod macros;
 mod pattern;
 mod source;
-mod trivia;
 
 use std::fmt::{self, Write};
 
 use crate::ast::*;
 
 pub use source::format_source;
-pub use trivia::FormatTrivia;
 
 #[derive(Debug, Clone, Default)]
 pub struct FormatContext {
@@ -21,11 +19,9 @@ pub struct FormatContext {
 /// Formatter-facing input document.
 ///
 /// Construct this from parsed syntax instead of formatting AST nodes directly.
-/// The fields stay private so source trivia side tables remain formatter-only.
 #[derive(Debug, Clone)]
 pub struct FormatInput<'a> {
     document: FormatDocument<'a>,
-    trivia: Option<FormatTrivia<'a>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -39,7 +35,6 @@ impl<'a> FormatInput<'a> {
     pub fn program(program: &'a Program) -> Self {
         Self {
             document: FormatDocument::Program(program),
-            trivia: None,
         }
     }
 
@@ -47,15 +42,6 @@ impl<'a> FormatInput<'a> {
     pub fn module(module: &'a Module) -> Self {
         Self {
             document: FormatDocument::Module(module),
-            trivia: None,
-        }
-    }
-
-    /// Build formatter input for a parsed module and its original source text.
-    pub fn module_with_source(module: &'a Module, source: &'a str) -> Self {
-        Self {
-            document: FormatDocument::Module(module),
-            trivia: Some(FormatTrivia::from_module_source(module, source)),
         }
     }
 }
@@ -71,12 +57,9 @@ impl FormatContext {
     }
 
     pub fn format(&mut self, input: FormatInput<'_>) -> String {
-        match (input.document, input.trivia.as_ref()) {
-            (FormatDocument::Program(program), _) => self.format_node(program),
-            (FormatDocument::Module(module), Some(trivia)) => {
-                self.format_module_with_trivia(module, trivia)
-            }
-            (FormatDocument::Module(module), None) => self.format_node(module),
+        match input.document {
+            FormatDocument::Program(program) => self.format_node(program),
+            FormatDocument::Module(module) => self.format_node(module),
         }
     }
 
@@ -84,33 +67,6 @@ impl FormatContext {
         let mut output = String::new();
         node.fmt_with(self, &mut output)
             .expect("formatting into a String should not fail");
-        output
-    }
-
-    fn format_module_with_trivia(&mut self, module: &Module, trivia: &FormatTrivia<'_>) -> String {
-        let mut output = String::new();
-
-        if !module.is_inline {
-            self.increase_indent();
-        }
-
-        for (index, top_level) in module.top_levels.iter().enumerate() {
-            let mut formatted_top_level = String::new();
-            self.write_indent(&mut formatted_top_level)
-                .expect("formatting into a String should not fail");
-            top_level
-                .fmt_with(self, &mut formatted_top_level)
-                .expect("formatting into a String should not fail");
-
-            trivia.write_leading(index, &mut output);
-            output.push_str(&trivia.apply_to_item(index, &formatted_top_level));
-        }
-
-        if !module.is_inline {
-            self.decrease_indent();
-        }
-
-        trivia.write_module_trailing(&mut output);
         output
     }
 

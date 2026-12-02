@@ -37,7 +37,7 @@ fn move_or_copy_out_of_reference_function(
                 Rvalue::Use(source),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

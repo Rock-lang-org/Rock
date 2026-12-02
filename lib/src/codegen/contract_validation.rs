@@ -157,11 +157,7 @@ impl<'ctx> CodeGen<'ctx> {
 
         for (_, function) in mir.functions() {
             for block in &function.basic_blocks {
-                let Some(
-                    crate::mir::Terminator::Drop { place, .. }
-                    | crate::mir::Terminator::DropWithOrigin { place, .. },
-                ) = &block.terminator
-                else {
+                let Some(crate::mir::Terminator::Drop { place, .. }) = &block.terminator else {
                     continue;
                 };
                 if function

@@ -515,7 +515,7 @@ impl Analysis for InitializationAnalysis {
                 // Call writes happen after evaluating operands.
                 self.set_place_state(state, destination, InitState::Init);
             }
-            Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. } => {
+            Terminator::Drop { place, .. } => {
                 // After drop, the place is uninitialized
                 self.set_place_state(state, place, InitState::Uninit);
             }

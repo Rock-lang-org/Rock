@@ -136,13 +136,8 @@ impl<'ctx> CodeGen<'ctx> {
         terminator: &Terminator,
     ) -> Result<(), CodegenError> {
         match terminator {
-            Terminator::Return
-            | Terminator::ReturnWithOrigin { .. }
-            | Terminator::Goto(_)
-            | Terminator::GotoWithOrigin { .. }
-            | Terminator::Drop { .. }
-            | Terminator::DropWithOrigin { .. } => Ok(()),
-            Terminator::SwitchInt { discr, .. } | Terminator::SwitchIntWithOrigin { discr, .. } => {
+            Terminator::Return { .. } | Terminator::Goto { .. } | Terminator::Drop { .. } => Ok(()),
+            Terminator::SwitchInt { discr, .. } => {
                 self.validate_mir_operand_type_ids(program, discr)
             }
             Terminator::Call { func, args, .. } => {
@@ -590,10 +585,7 @@ impl<'ctx> CodeGen<'ctx> {
         block: &crate::mir::BasicBlock,
         context: &MirFunctionContext<'ctx>,
     ) -> Result<bool, CodegenError> {
-        if !matches!(
-            block.terminator,
-            Some(Terminator::Return | Terminator::ReturnWithOrigin { .. })
-        ) {
+        if !matches!(block.terminator, Some(Terminator::Return { .. })) {
             return Ok(false);
         }
 

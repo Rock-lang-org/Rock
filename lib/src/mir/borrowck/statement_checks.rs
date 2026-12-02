@@ -388,7 +388,7 @@ impl BorrowChecker {
         }
 
         match term {
-            Terminator::SwitchInt { discr, .. } | Terminator::SwitchIntWithOrigin { discr, .. } => {
+            Terminator::SwitchInt { discr, .. } => {
                 if let Err(e) = init_analysis.check_operand_at_path(discr, state) {
                     diagnostics.push(Self::make_error(e, func, discr, term_span.clone()));
                 }
@@ -407,7 +407,7 @@ impl BorrowChecker {
                     }
                 }
             }
-            Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. } => {
+            Terminator::Drop { place, .. } => {
                 if let Err(e) = init_analysis.check_drop_at_path(place, state) {
                     diagnostics.push(Self::make_error(
                         e,
