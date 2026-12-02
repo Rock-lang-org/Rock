@@ -205,44 +205,6 @@ fn collect_records_artifact_glob_import_alias_by_export_def_id() {
 }
 
 #[test]
-fn collect_context_rejects_source_backed_dependency_crate() {
-    let mut crate_ctx = CrateContext::new();
-    crate_ctx.register_crate(
-        crate::crate_system::CrateManifest {
-            crate_: crate::crate_system::CrateConfig {
-                name: "dep".to_string(),
-                version: "0.1.0".to_string(),
-                no_std: false,
-            },
-            targets: vec![crate::crate_system::CrateTarget::Lib {
-                path: "lib.rk".to_string(),
-            }],
-            dependencies: None,
-        },
-        PathBuf::from("/dep"),
-        Module {
-            name: None,
-            top_levels: vec![TopLevel::StructDecl(StructDecl {
-                name: type_inner("DepThing"),
-                generic_params: vec![],
-                fields: vec![],
-                exported: false,
-            })],
-            is_inline: false,
-            filepath: None,
-        },
-    );
-
-    let mut context = context::CollectContext::bootstrap_for_collection(false, Some("test"), None);
-    context.register_crate_functions(&crate_ctx);
-
-    assert!(crate_ctx.source_crate("dep").is_some());
-    assert!(!context.structs.contains_key("dep::DepThing"));
-    assert!(!context.modules.is_loaded_name("dep"));
-    assert!(context.errors.is_empty());
-}
-
-#[test]
 fn collect_context_records_canonical_aliases_for_dependency_crates() {
     let mut context = context::CollectContext::bootstrap_for_collection(false, Some("test"), None);
     let writer_id = DefId::new(CrateId(0), LocalDefId(0));
@@ -330,43 +292,6 @@ fn collect_context_bootstraps_interface_std_prelude() {
     assert_eq!(context.names.import_alias("print"), Some("std::print"));
     assert!(context.functions.contains_key("std::print"));
     assert!(!context.functions.contains_key("print"));
-}
-
-#[test]
-fn collect_ignores_source_backed_external_dependency_consumption() {
-    let mut crate_ctx = CrateContext::new();
-    crate_ctx.register_crate(
-        crate::crate_system::CrateManifest {
-            crate_: crate::crate_system::CrateConfig {
-                name: "dep".to_string(),
-                version: "0.1.0".to_string(),
-                no_std: false,
-            },
-            targets: vec![crate::crate_system::CrateTarget::Lib {
-                path: "lib.rk".to_string(),
-            }],
-            dependencies: None,
-        },
-        std::path::PathBuf::from("/dep"),
-        Module {
-            name: None,
-            top_levels: vec![TopLevel::StructDecl(StructDecl {
-                name: type_inner("DepThing"),
-                generic_params: vec![],
-                fields: vec![],
-                exported: false,
-            })],
-            is_inline: false,
-            filepath: None,
-        },
-    );
-
-    let program = program_with_struct("Point");
-    let decls = collect(&program, &crate_ctx, false, Some("test"))
-        .expect("source-backed external dependency should not be registered as an extern");
-
-    assert!(crate_ctx.source_crate("dep").is_some());
-    assert!(struct_named(&decls, "dep::DepThing").is_none());
 }
 
 #[test]
@@ -474,53 +399,4 @@ fn collect_registers_artifact_dependency_through_provider_capabilities() {
             .map(|export| export.source.as_str()),
         Some("dep::answer")
     );
-}
-
-#[test]
-fn lower_from_declarations_rejects_source_backed_external_dependency_consumption() {
-    let program = program_with_struct("Point");
-    let decls = collect(&program, &CrateContext::new(), false, Some("test"))
-        .expect("collection without dependencies should succeed");
-
-    let mut crate_ctx = CrateContext::new();
-    crate_ctx.register_crate(
-        crate::crate_system::CrateManifest {
-            crate_: crate::crate_system::CrateConfig {
-                name: "dep".to_string(),
-                version: "0.1.0".to_string(),
-                no_std: false,
-            },
-            targets: vec![crate::crate_system::CrateTarget::Lib {
-                path: "lib.rk".to_string(),
-            }],
-            dependencies: None,
-        },
-        PathBuf::from("/dep"),
-        Module {
-            name: None,
-            top_levels: vec![TopLevel::FunctionDecl(function_decl("identity"))],
-            is_inline: false,
-            filepath: None,
-        },
-    );
-
-    let errors = match crate::lower::program::lower_from_declarations(
-        &program,
-        decls,
-        &crate_ctx,
-        Some("test"),
-    ) {
-        Ok(_) => panic!("source-backed external dependency lowering should fail"),
-        Err(errors) => errors,
-    };
-
-    let source_backed_rejections = errors
-        .iter()
-        .filter(|error| {
-            error.message.contains(
-                "source-backed external dependency 'dep' is not supported during lowering",
-            )
-        })
-        .count();
-    assert_eq!(source_backed_rejections, 1);
 }

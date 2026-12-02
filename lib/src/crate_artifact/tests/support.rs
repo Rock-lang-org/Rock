@@ -343,7 +343,7 @@ pub(super) fn build_product_artifact_with_extern_artifacts(
     no_prelude: bool,
     extern_artifacts: Vec<(String, PathBuf)>,
 ) -> PathBuf {
-    let manifest = CrateContext::load_manifest(&crate_dir.join("rock.toml")).unwrap();
+    let manifest = rock_shared::manifest::load_manifest(&crate_dir.join("rock.toml")).unwrap();
     let entry_file = crate_dir.join(manifest.primary_target().path());
     let output_dir = crate_dir.join("build").join("products");
     let object_path = output_dir.join(format!("{}.o", crate_name));

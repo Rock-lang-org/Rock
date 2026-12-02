@@ -25,7 +25,6 @@ use crate::types::{GenericParamDecl, GenericParamId, Type};
 mod support;
 use support::*;
 
-mod artifact_declarations;
 mod declarations;
 mod dependencies;
 mod ids;

@@ -334,15 +334,6 @@ impl SourceDatabase {
         self.load_graph(path, root_prefix, config)
     }
 
-    pub fn load_source_crate(
-        &mut self,
-        lib_path: PathBuf,
-        crate_name: &str,
-        config: &Config,
-    ) -> Result<ModuleGraph, Vec<SourceLoadError>> {
-        self.load_graph(lib_path, Some(crate_name.to_string()), config)
-    }
-
     /// Loads the `mod` children of an already expanded root module, expanding
     /// each child file's macros with `expander` before loading its own children.
     pub fn load_module_declarations(
