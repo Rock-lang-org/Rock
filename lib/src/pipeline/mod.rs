@@ -4,15 +4,16 @@
 mod backend;
 mod config;
 mod frontend;
+mod mir_prep;
 #[cfg(test)]
 mod tests;
 
 pub use config::{Config, CrateKind, DebugPrint, SourceProvider};
 
 use crate::analysis;
+use crate::artifact::CompilerProducts;
 use crate::ast::Program;
 use crate::diagnostic::Diagnostics;
-use crate::artifact::CompilerProducts;
 
 #[derive(Debug, Clone)]
 pub struct CompileOutput {
@@ -23,22 +24,23 @@ pub struct CompileOutput {
 }
 
 pub fn compile(config: &Config) -> Result<Program, Diagnostics> {
-    backend::compile_impl(config, false, true).map(|output| output.ast)
+    backend::compile_impl(config, false).map(|output| output.ast)
 }
 
 /// Like [`compile`], but also returns the warnings of a successful build.
 pub fn compile_with_warnings(config: &Config) -> Result<CompileOutput, Diagnostics> {
-    backend::compile_impl(config, false, true)
+    backend::compile_impl(config, false)
 }
 
 pub fn compile_with_products(config: &Config) -> Result<CompileOutput, Diagnostics> {
-    backend::compile_impl(config, true, true)
+    backend::compile_impl(config, true)
 }
 
-/// Runs every check a build runs (types, ownership, LLVM lowering) without
-/// writing an object, executable or IR file.
+/// Validates a program through type checking, borrow checking, and MIR contract
+/// validation without initializing LLVM or writing an object, executable, or IR
+/// file.
 pub fn check(config: &Config) -> Result<CompileOutput, Diagnostics> {
-    backend::compile_impl(config, false, false)
+    mir_prep::check_impl(config)
 }
 
 /// Run the source frontend through finalized HIR without MIR or code generation.

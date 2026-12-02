@@ -142,3 +142,21 @@ fn artifact_does_not_depend_on_pipeline() {
         "artifact must not depend on pipeline"
     );
 }
+
+#[test]
+fn check_pipeline_does_not_depend_on_llvm_or_codegen() {
+    let mir_prep_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join("pipeline")
+        .join("mir_prep.rs");
+    let content = fs::read_to_string(&mir_prep_path).expect("mir_prep.rs must be readable");
+    let prod = content.split("#[cfg(test)]").next().unwrap_or(&content);
+    assert!(
+        !prod.contains("inkwell"),
+        "pipeline/mir_prep.rs must not reference inkwell"
+    );
+    assert!(
+        !prod.contains("crate::codegen"),
+        "pipeline/mir_prep.rs must not reference crate::codegen"
+    );
+}
