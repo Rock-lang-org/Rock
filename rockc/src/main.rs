@@ -258,6 +258,17 @@ impl Config {
             .map(|s| parse_name_path(s, "extern-artifact"))
             .collect::<Result<Vec<_>, _>>()?;
 
+        let debug_print = config
+            .debug_print
+            .map(|s| {
+                s.split(',')
+                    .map(|item| item.parse::<DebugPrint>())
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()
+            .map_err(diagnostics_from_message)?
+            .unwrap_or_default();
+
         Ok(rock_lib::Config {
             crate_kind: match config.crate_type {
                 CrateType::Bin => CrateKind::Bin,
@@ -266,10 +277,7 @@ impl Config {
             lint_levels,
             entry_file,
             output_dir: config.output_dir,
-            debug_print: config
-                .debug_print
-                .map(|s| s.split(',').map(DebugPrint::from).collect())
-                .unwrap_or_default(),
+            debug_print,
             meta_files: Vec::new(),
             extern_artifacts,
             source_providers: Vec::new(),

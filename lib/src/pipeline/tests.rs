@@ -616,6 +616,37 @@ fn check_writes_no_output_but_reports_ownership_errors() {
     let _ = fs::remove_dir_all(&base);
 }
 
+#[test]
+fn compile_reports_output_directory_creation_failure() {
+    let base = canonical_temp_dir().join(format!("rock_output_dir_failure_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    let entry_file = base.join("main.rk");
+    fs::write(&entry_file, "main = ->\n    0\n").unwrap();
+    let blocking_file = base.join("not_a_dir");
+    fs::write(&blocking_file, "file").unwrap();
+
+    let diagnostics = crate::compile(&Config {
+        entry_file,
+        output_dir: blocking_file.join("nested"),
+        no_std: true,
+        no_prelude: true,
+        no_link: true,
+        ..Config::default()
+    })
+    .unwrap_err();
+
+    assert!(
+        diagnostics
+            .0
+            .iter()
+            .any(|d| d.message.contains("Failed to create output directory")),
+        "{:?}",
+        diagnostics.0
+    );
+    let _ = fs::remove_dir_all(&base);
+}
+
 // The tools report resolved paths: Darwin's temp dir is a symlink into
 // /private, and Windows' may use 8.3 short names.
 fn canonical_temp_dir() -> std::path::PathBuf {

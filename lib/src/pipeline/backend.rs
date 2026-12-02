@@ -212,8 +212,19 @@ fn compile_backend(
         });
     }
 
-    // Create output directory
-    let _ = std::fs::create_dir_all(&config.output_dir);
+    // Create output directory when emitting into it
+    if !config.output_dir.as_os_str().is_empty()
+        && (!config.no_link || config.emit_llvm || config.emit_object.is_none())
+    {
+        if let Err(e) = std::fs::create_dir_all(&config.output_dir) {
+            let mut diagnostics = Diagnostics::default();
+            diagnostics.push(diagnostic::Diagnostic::for_file(
+                format!("Failed to create output directory: {}", e),
+                config.output_dir.clone(),
+            ));
+            return Err(diagnostics);
+        }
+    }
 
     // Write LLVM IR if requested
     if config.emit_llvm {
@@ -245,8 +256,18 @@ fn compile_backend(
                 .output_dir
                 .join(format!("{}.{}", module_name, target.object_extension()))
         });
-        if let Some(parent) = obj_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
+        if let Some(parent) = obj_path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                let mut diagnostics = Diagnostics::default();
+                diagnostics.push(diagnostic::Diagnostic::for_file(
+                    format!("Failed to create object output directory: {}", e),
+                    parent.to_path_buf(),
+                ));
+                return Err(diagnostics);
+            }
         }
         if let Err(e) = codegen.write_object(&obj_path, &target, opt) {
             let mut diagnostics = Diagnostics::default();

@@ -235,3 +235,20 @@ fn test_removed_dependency_flags_are_rejected() {
     ])
     .is_err());
 }
+
+#[test]
+fn test_unknown_debug_print_is_rejected_without_panic() {
+    let config =
+        Config::try_parse_from(["rockc", "--entry-file", "main.rk", "--debug-print", "bogus"])
+            .unwrap();
+
+    let diagnostics = config.into_compiler_config().unwrap_err();
+    assert!(
+        diagnostics
+            .0
+            .iter()
+            .any(|d| d.message.contains("Unknown debug print: bogus")),
+        "{:?}",
+        diagnostics.0
+    );
+}
