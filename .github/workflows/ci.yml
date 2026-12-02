@@ -52,5 +52,8 @@ jobs:
       - name: Full test suite
         run: cargo test --locked --workspace --release --all-features --no-fail-fast
 
+      - name: Slow std cross-target tests
+        run: cargo test --locked --workspace --release --all-features --lib --bins --tests --no-fail-fast -- --ignored
+
       - name: Installer tests
         run: sh scripts/tests/install.sh

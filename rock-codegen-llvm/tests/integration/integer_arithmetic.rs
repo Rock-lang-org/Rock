@@ -1,6 +1,5 @@
 use crate::support::*;
 use std::fs;
-use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::Ordering;
 
@@ -398,28 +397,10 @@ main = ->
 fn test_one_std_artifact_traps_in_debug_and_wraps_in_release_consumers() {
     let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
     let dir = test_temp_dir(id);
+    let _cleanup = TestDirCleanup(dir.clone());
     fs::create_dir_all(&dir).unwrap();
-    let std_entry = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .join("std/src/lib.rk");
-    let artifact = dir.join("std.rkca");
-    rock_codegen_llvm::compile_with_products(&rock_lib::Config {
-        entry_file: std_entry,
-        output_dir: dir.clone(),
-        current_crate_name: Some("std".to_string()),
-        crate_kind: rock_lib::CrateKind::Lib,
-        opt_level: 3,
-        no_link: true,
-        emit_object: Some(dir.join("std.o")),
-        ..Default::default()
-    })
-    .unwrap()
-    .products
-    .unwrap()
-    .write_artifact_to_path(&artifact)
-    .unwrap();
-    // The same std artifact serves both builds; only the consumer's profile
+    let artifact = std_artifact_path();
+    // The shared std artifact serves both builds; only the consumer's profile
     // differs, with no explicit overflow override.
     let compile_consumer = |body: &str, opt_level| {
         let entry = dir.join("consumer.rk");
@@ -553,113 +534,141 @@ fn test_integer_runtime_failures_never_reach_llvm_poison() {
     }
 }
 
-#[test]
-fn test_integer_arithmetic_families_all_widths() {
-    for (ty, bits, signed) in [
-        ("I8", 8, true),
-        ("I16", 16, true),
-        ("I32", 32, true),
-        ("I64", 64, true),
-        ("U8", 8, false),
-        ("U16", 16, false),
-        ("U32", 32, false),
-        ("U64", 64, false),
+fn assert_integer_arithmetic_family(ty: &str, bits: u32, signed: bool) {
+    let mut source = String::from("main = !->\n");
+    let mut count = 0;
+    source.push_str(&format!(
+        "    z{ty} = 0 as {ty}\n    one{ty} = 1 as {ty}\n    two{ty} = 2 as {ty}\n    lo{ty} = z{ty}.min_value!\n    hi{ty} = z{ty}.max_value!\n"
+    ));
+    let wrapped_max = if signed {
+        format!("lo{ty}")
+    } else {
+        format!("z{ty}")
+    };
+    let expressions = [
+        format!("(hi{ty}.wrapping_add one{ty}) == {wrapped_max}"),
+        format!("(hi{ty}.overflowing_add one{ty}).1"),
+        format!("(hi{ty}.saturating_add one{ty}) == hi{ty}"),
+        format!("(lo{ty}.wrapping_sub one{ty}) == hi{ty}"),
+        format!("(lo{ty}.overflowing_sub one{ty}).1"),
+        format!("(lo{ty}.saturating_sub one{ty}) == lo{ty}"),
+        format!("(hi{ty}.overflowing_mul two{ty}).1"),
+        format!("(hi{ty}.saturating_mul two{ty}) == hi{ty}"),
+        format!("(one{ty}.wrapping_shl ({bits} as U32)) == one{ty}"),
+        format!("(one{ty}.overflowing_shl ({bits} as U32)).1"),
+        format!("(two{ty}.wrapping_shr ({} as U32)) == one{ty}", bits + 1),
+        format!("(two{ty}.overflowing_shr ({} as U32)).1", bits + 1),
+        format!("(two{ty}.wrapping_div one{ty}) == two{ty}"),
+        format!("(two{ty}.wrapping_rem one{ty}) == z{ty}"),
+    ];
+    for expression in expressions {
+        source.push_str(&format!("    ({expression}).println!\n"));
+        count += 1;
+    }
+    for expression in [
+        format!("hi{ty}.checked_add one{ty}"),
+        format!("lo{ty}.checked_sub one{ty}"),
+        format!("hi{ty}.checked_mul two{ty}"),
+        format!("one{ty}.checked_div z{ty}"),
+        format!("one{ty}.checked_rem z{ty}"),
+        format!("one{ty}.checked_shl ({bits} as U32)"),
+        format!("one{ty}.checked_shr ({bits} as U32)"),
     ] {
-        let mut source = String::from("main = !->\n");
-        let mut count = 0;
-        source.push_str(&format!(
-            "    z{ty} = 0 as {ty}\n    one{ty} = 1 as {ty}\n    two{ty} = 2 as {ty}\n    lo{ty} = z{ty}.min_value!\n    hi{ty} = z{ty}.max_value!\n"
-        ));
-        let wrapped_max = if signed {
-            format!("lo{ty}")
-        } else {
-            format!("z{ty}")
-        };
-        let expressions = [
-            format!("(hi{ty}.wrapping_add one{ty}) == {wrapped_max}"),
-            format!("(hi{ty}.overflowing_add one{ty}).1"),
-            format!("(hi{ty}.saturating_add one{ty}) == hi{ty}"),
-            format!("(lo{ty}.wrapping_sub one{ty}) == hi{ty}"),
-            format!("(lo{ty}.overflowing_sub one{ty}).1"),
-            format!("(lo{ty}.saturating_sub one{ty}) == lo{ty}"),
-            format!("(hi{ty}.overflowing_mul two{ty}).1"),
-            format!("(hi{ty}.saturating_mul two{ty}) == hi{ty}"),
-            format!("(one{ty}.wrapping_shl ({bits} as U32)) == one{ty}"),
-            format!("(one{ty}.overflowing_shl ({bits} as U32)).1"),
-            format!("(two{ty}.wrapping_shr ({} as U32)) == one{ty}", bits + 1),
-            format!("(two{ty}.overflowing_shr ({} as U32)).1", bits + 1),
-            format!("(two{ty}.wrapping_div one{ty}) == two{ty}"),
-            format!("(two{ty}.wrapping_rem one{ty}) == z{ty}"),
-        ];
-        for expression in expressions {
+        source.push_str(&format!("    match ({expression})\n        Option::None => true.println!\n        Option::Some value => false.println!\n"));
+        count += 1;
+    }
+    for (expression, expected) in [
+        (format!("one{ty}.checked_add one{ty}"), format!("two{ty}")),
+        (format!("two{ty}.checked_sub one{ty}"), format!("one{ty}")),
+        (format!("one{ty}.checked_mul two{ty}"), format!("two{ty}")),
+        (format!("two{ty}.checked_div two{ty}"), format!("one{ty}")),
+        (format!("one{ty}.checked_rem two{ty}"), format!("one{ty}")),
+        (format!("z{ty}.checked_neg!"), format!("z{ty}")),
+        (
+            format!("one{ty}.checked_shl (1 as U32)"),
+            format!("two{ty}"),
+        ),
+        (
+            format!("two{ty}.checked_shr (1 as U32)"),
+            format!("one{ty}"),
+        ),
+    ] {
+        source.push_str(&format!("    match ({expression})\n        Option::None => false.println!\n        Option::Some value => (value == {expected}).println!\n"));
+        count += 1;
+    }
+    if signed {
+        source.push_str(&format!("    minus{ty} = z{ty}.wrapping_sub one{ty}\n"));
+        for expression in [
+            format!("lo{ty}.wrapping_neg! == lo{ty}"),
+            format!("lo{ty}.overflowing_neg!.1"),
+            format!("lo{ty}.saturating_neg! == hi{ty}"),
+            format!("(lo{ty}.wrapping_div minus{ty}) == lo{ty}"),
+            format!("(lo{ty}.overflowing_div minus{ty}).1"),
+            format!("(lo{ty}.wrapping_rem minus{ty}) == z{ty}"),
+            format!("(lo{ty}.overflowing_rem minus{ty}).1"),
+            format!("(lo{ty}.saturating_div minus{ty}) == hi{ty}"),
+            format!("(minus{ty}.wrapping_shr (1 as U32)) == minus{ty}"),
+            format!("(lo{ty}.saturating_mul two{ty}) == lo{ty}"),
+        ] {
             source.push_str(&format!("    ({expression}).println!\n"));
             count += 1;
         }
         for expression in [
-            format!("hi{ty}.checked_add one{ty}"),
-            format!("lo{ty}.checked_sub one{ty}"),
-            format!("hi{ty}.checked_mul two{ty}"),
-            format!("one{ty}.checked_div z{ty}"),
-            format!("one{ty}.checked_rem z{ty}"),
-            format!("one{ty}.checked_shl ({bits} as U32)"),
-            format!("one{ty}.checked_shr ({bits} as U32)"),
+            format!("lo{ty}.checked_neg!"),
+            format!("lo{ty}.checked_div minus{ty}"),
+            format!("lo{ty}.checked_rem minus{ty}"),
         ] {
             source.push_str(&format!("    match ({expression})\n        Option::None => true.println!\n        Option::Some value => false.println!\n"));
             count += 1;
         }
-        for (expression, expected) in [
-            (format!("one{ty}.checked_add one{ty}"), format!("two{ty}")),
-            (format!("two{ty}.checked_sub one{ty}"), format!("one{ty}")),
-            (format!("one{ty}.checked_mul two{ty}"), format!("two{ty}")),
-            (format!("two{ty}.checked_div two{ty}"), format!("one{ty}")),
-            (format!("one{ty}.checked_rem two{ty}"), format!("one{ty}")),
-            (format!("z{ty}.checked_neg!"), format!("z{ty}")),
-            (
-                format!("one{ty}.checked_shl (1 as U32)"),
-                format!("two{ty}"),
-            ),
-            (
-                format!("two{ty}.checked_shr (1 as U32)"),
-                format!("one{ty}"),
-            ),
-        ] {
-            source.push_str(&format!("    match ({expression})\n        Option::None => false.println!\n        Option::Some value => (value == {expected}).println!\n"));
-            count += 1;
-        }
-        if signed {
-            source.push_str(&format!("    minus{ty} = z{ty}.wrapping_sub one{ty}\n"));
-            for expression in [
-                format!("lo{ty}.wrapping_neg! == lo{ty}"),
-                format!("lo{ty}.overflowing_neg!.1"),
-                format!("lo{ty}.saturating_neg! == hi{ty}"),
-                format!("(lo{ty}.wrapping_div minus{ty}) == lo{ty}"),
-                format!("(lo{ty}.overflowing_div minus{ty}).1"),
-                format!("(lo{ty}.wrapping_rem minus{ty}) == z{ty}"),
-                format!("(lo{ty}.overflowing_rem minus{ty}).1"),
-                format!("(lo{ty}.saturating_div minus{ty}) == hi{ty}"),
-                format!("(minus{ty}.wrapping_shr (1 as U32)) == minus{ty}"),
-                format!("(lo{ty}.saturating_mul two{ty}) == lo{ty}"),
-            ] {
-                source.push_str(&format!("    ({expression}).println!\n"));
-                count += 1;
-            }
-            for expression in [
-                format!("lo{ty}.checked_neg!"),
-                format!("lo{ty}.checked_div minus{ty}"),
-                format!("lo{ty}.checked_rem minus{ty}"),
-            ] {
-                source.push_str(&format!("    match ({expression})\n        Option::None => true.println!\n        Option::Some value => false.println!\n"));
-                count += 1;
-            }
-        }
-        for opt_level in [0, 3] {
-            assert_eq!(
-                compile_and_run_at_opt(&source, opt_level),
-                "true\n".repeat(count),
-                "{ty}, O{opt_level}"
-            );
-        }
     }
+    for opt_level in [0, 3] {
+        assert_eq!(
+            compile_and_run_at_opt(&source, opt_level),
+            "true\n".repeat(count),
+            "{ty}, O{opt_level}"
+        );
+    }
+}
+
+#[test]
+fn test_integer_arithmetic_families_all_widths_i8() {
+    assert_integer_arithmetic_family("I8", 8, true);
+}
+
+#[test]
+fn test_integer_arithmetic_families_all_widths_i16() {
+    assert_integer_arithmetic_family("I16", 16, true);
+}
+
+#[test]
+fn test_integer_arithmetic_families_all_widths_i32() {
+    assert_integer_arithmetic_family("I32", 32, true);
+}
+
+#[test]
+fn test_integer_arithmetic_families_all_widths_i64() {
+    assert_integer_arithmetic_family("I64", 64, true);
+}
+
+#[test]
+fn test_integer_arithmetic_families_all_widths_u8() {
+    assert_integer_arithmetic_family("U8", 8, false);
+}
+
+#[test]
+fn test_integer_arithmetic_families_all_widths_u16() {
+    assert_integer_arithmetic_family("U16", 16, false);
+}
+
+#[test]
+fn test_integer_arithmetic_families_all_widths_u32() {
+    assert_integer_arithmetic_family("U32", 32, false);
+}
+
+#[test]
+fn test_integer_arithmetic_families_all_widths_u64() {
+    assert_integer_arithmetic_family("U64", 64, false);
 }
 
 #[test]
