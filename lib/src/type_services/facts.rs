@@ -1,6 +1,8 @@
+use std::collections::BTreeSet;
+
 use crate::ids::TypeId;
 use crate::type_context::Ty;
-use crate::types::Type;
+use crate::types::{GenericParamId, Type};
 
 pub struct TypeFacts;
 
@@ -51,6 +53,17 @@ impl TypeFacts {
     where
         F: Copy + Fn(TypeId) -> &'a Ty,
     {
+        Self::is_copy_id_with_generics(id, ty, None)
+    }
+
+    pub fn is_copy_id_with_generics<'a, F>(
+        id: TypeId,
+        ty: F,
+        copy_generics: Option<&BTreeSet<GenericParamId>>,
+    ) -> bool
+    where
+        F: Copy + Fn(TypeId) -> &'a Ty,
+    {
         match ty(id) {
             Ty::I8
             | Ty::I16
@@ -70,14 +83,16 @@ impl TypeFacts {
             | Ty::Pointer(_) => true,
             Ty::Function { .. } => false,
             Ty::Reference { mutable: false, .. } => true,
-            Ty::Tuple(elems) => elems.iter().all(|elem| Self::is_copy_id(*elem, ty)),
-            Ty::Array { inner, .. } => Self::is_copy_id(*inner, ty),
+            Ty::Tuple(elems) => elems
+                .iter()
+                .all(|elem| Self::is_copy_id_with_generics(*elem, ty, copy_generics)),
+            Ty::Array { inner, .. } => Self::is_copy_id_with_generics(*inner, ty, copy_generics),
+            Ty::Generic(param) => copy_generics.is_some_and(|set| set.contains(param)),
             Ty::Reference { mutable: true, .. }
             | Ty::Projection { .. }
             | Ty::Struct { .. }
             | Ty::Enum { .. }
             | Ty::TypeVar(_)
-            | Ty::Generic(_)
             | Ty::Constructor { .. }
             | Ty::Apply { .. }
             | Ty::Lambda { .. }

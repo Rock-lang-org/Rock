@@ -13,7 +13,7 @@ use inkwell::AddressSpace;
 use crate::ids::{AssocTypeId, DefId, TypeId};
 use crate::mir::MirProjectionKey;
 use crate::type_context::Ty;
-use crate::types::GenericParamId;
+use crate::types::{GenericParamId, NominalTypeKind};
 
 use super::{CodeGen, CodegenError};
 
@@ -151,6 +151,12 @@ impl<'ctx> CodeGen<'ctx> {
             Ty::Struct { args, .. } | Ty::Enum { args, .. } => args
                 .iter()
                 .any(|arg| self.type_id_contains_projection_scoped(*arg, head_scope)),
+            Ty::Apply { constructor, args } => {
+                self.type_id_contains_projection_scoped(*constructor, head_scope)
+                    || args
+                        .iter()
+                        .any(|arg| self.type_id_contains_projection_scoped(*arg, head_scope))
+            }
             Ty::Function {
                 params,
                 ret,
@@ -353,13 +359,40 @@ impl<'ctx> CodeGen<'ctx> {
                     .iter()
                     .map(|a| self.try_resolve_type_id_scoped(*a, head_scope))
                     .collect::<Option<Vec<_>>>()?;
-                if next_ctor == *constructor && next_args == *args {
-                    Some(head)
-                } else {
-                    view.find_ty(&Ty::Apply {
+                match self.type_view().ty(next_ctor) {
+                    Ty::Constructor {
+                        id,
+                        flavor: NominalTypeKind::Struct,
+                    } => view
+                        .find_ty(&Ty::Struct {
+                            id: *id,
+                            args: next_args.clone(),
+                        })
+                        .or_else(|| {
+                            view.find_ty(&Ty::Apply {
+                                constructor: next_ctor,
+                                args: next_args,
+                            })
+                        }),
+                    Ty::Constructor {
+                        id,
+                        flavor: NominalTypeKind::Enum,
+                    } => view
+                        .find_ty(&Ty::Enum {
+                            id: *id,
+                            args: next_args.clone(),
+                        })
+                        .or_else(|| {
+                            view.find_ty(&Ty::Apply {
+                                constructor: next_ctor,
+                                args: next_args,
+                            })
+                        }),
+                    _ if next_ctor == *constructor && next_args == *args => Some(head),
+                    _ => view.find_ty(&Ty::Apply {
                         constructor: next_ctor,
                         args: next_args,
-                    })
+                    }),
                 }
             }
             Ty::Lambda { params, body } => {
@@ -578,13 +611,26 @@ impl<'ctx> CodeGen<'ctx> {
                 for arg in &args {
                     next_args.push(self.resolve_type_id_with_subst_mut(*arg, subst)?);
                 }
-                if next_ctor == constructor && next_args == args {
-                    Ok(head)
-                } else {
-                    Ok(self.type_context.intern_ty(Ty::Apply {
+                match self.type_view().ty(next_ctor).clone() {
+                    Ty::Constructor {
+                        id,
+                        flavor: NominalTypeKind::Struct,
+                    } => Ok(self.type_context.intern_ty(Ty::Struct {
+                        id,
+                        args: next_args,
+                    })),
+                    Ty::Constructor {
+                        id,
+                        flavor: NominalTypeKind::Enum,
+                    } => Ok(self.type_context.intern_ty(Ty::Enum {
+                        id,
+                        args: next_args,
+                    })),
+                    _ if next_ctor == constructor && next_args == args => Ok(head),
+                    _ => Ok(self.type_context.intern_ty(Ty::Apply {
                         constructor: next_ctor,
                         args: next_args,
-                    }))
+                    })),
                 }
             }
             Ty::Lambda { params, body } => {
@@ -642,6 +688,27 @@ impl<'ctx> CodeGen<'ctx> {
         Ok(Some(self.normalize_projection_type_id(payload_id)))
     }
 
+    fn struct_field_projection_type_id(
+        &mut self,
+        id: DefId,
+        args: &[TypeId],
+        index: usize,
+    ) -> Result<TypeId, CodegenError> {
+        let fields = self
+            .nominal_layouts
+            .struct_fields(&id)
+            .ok_or_else(|| CodegenError::layout(format!("Unknown MIR struct DefId {:?}", id)))?;
+        let (_, field_ty) = fields.get(index).ok_or_else(|| {
+            CodegenError::layout(format!(
+                "MIR struct field index {} is out of bounds for {:?}",
+                index, id
+            ))
+        })?;
+        let field_ty = *field_ty;
+        let subst = self.nominal_layouts.struct_substitution(id, args);
+        self.resolve_type_id_with_subst_mut(field_ty, &subst)
+    }
+
     pub(crate) fn mir_field_projection_type_id(
         &mut self,
         ty: TypeId,
@@ -652,19 +719,23 @@ impl<'ctx> CodeGen<'ctx> {
             Ty::Tuple(fields) => fields.get(index).copied().ok_or_else(|| {
                 CodegenError::layout(format!("MIR tuple field index {} is out of bounds", index))
             }),
-            Ty::Struct { id, args } => {
-                let fields = self.nominal_layouts.struct_fields(&id).ok_or_else(|| {
-                    CodegenError::layout(format!("Unknown MIR struct DefId {:?}", id))
-                })?;
-                let (_, field_ty) = fields.get(index).ok_or_else(|| {
-                    CodegenError::layout(format!(
-                        "MIR struct field index {} is out of bounds for {:?}",
-                        index, id
-                    ))
-                })?;
-                let field_ty = *field_ty;
-                let subst = self.nominal_layouts.struct_substitution(id, &args);
-                self.resolve_type_id_with_subst_mut(field_ty, &subst)
+            Ty::Struct { id, args } => self.struct_field_projection_type_id(id, &args, index),
+            Ty::Apply { constructor, args } => {
+                let (ctor_head, _) = self.resolve_type_head(constructor, None);
+                if let Ty::Constructor {
+                    id,
+                    flavor: NominalTypeKind::Struct,
+                } = *self.type_view().ty(ctor_head)
+                {
+                    return self.struct_field_projection_type_id(id, &args, index);
+                }
+                Err(CodegenError::layout(format!(
+                    "MIR field projection expected aggregate, got {} in {}",
+                    self.display_type_id_for_diagnostic(resolved),
+                    self.current_function
+                        .map(|function| function.get_name().to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "<unknown>".to_string())
+                )))
             }
             _ => Err(CodegenError::layout(format!(
                 "MIR field projection expected aggregate, got {} in {}",
@@ -817,26 +888,26 @@ impl<'ctx> CodeGen<'ctx> {
                     .collect::<Result<_, _>>()?;
                 self.context.struct_type(&field_types, false).into()
             }
-            Ty::Struct { id, args } => {
-                let fields = self.nominal_layouts.struct_fields(id).ok_or_else(|| {
-                    CodegenError::layout(format!("unknown nominal struct DefId {id:?}"))
-                })?;
-                let raw_subst = self.nominal_layouts.struct_substitution(*id, args);
-                let scoped_map: HashMap<GenericParamId, (TypeId, Option<&SubstScope<'_>>)> =
-                    raw_subst
-                        .into_iter()
-                        .map(|(param, arg)| (param, (arg, head_scope)))
-                        .collect();
-                let struct_scope = SubstScope { map: &scoped_map };
-                let field_types: Vec<BasicTypeEnum<'ctx>> = fields
-                    .iter()
-                    .map(|(_, field_ty)| self.llvm_type_id_scoped(*field_ty, Some(&struct_scope)))
-                    .collect::<Result<_, _>>()?;
-                self.context.struct_type(&field_types, false).into()
-            }
-            Ty::Enum { id, args } => {
-                let layout_types = self.enum_layout_types_scoped(*id, args, head_scope)?;
-                self.context.struct_type(&layout_types, false).into()
+            Ty::Struct { id, args } => self.struct_llvm_type_id_scoped(id, args, head_scope)?,
+            Ty::Enum { id, args } => self.enum_llvm_type_id_scoped(*id, args, head_scope)?,
+            Ty::Apply { constructor, args } => {
+                let (ctor_head, _) = self.resolve_type_head(*constructor, head_scope);
+                match self.type_view().ty(ctor_head) {
+                    Ty::Constructor {
+                        id,
+                        flavor: NominalTypeKind::Struct,
+                    } => self.struct_llvm_type_id_scoped(id, args, head_scope)?,
+                    Ty::Constructor {
+                        id,
+                        flavor: NominalTypeKind::Enum,
+                    } => self.enum_llvm_type_id_scoped(*id, args, head_scope)?,
+                    _ => {
+                        return Err(CodegenError::internal(format!(
+                            "backend-forbidden type reached LLVM lowering: {}",
+                            self.display_type_id_for_diagnostic(head)
+                        )));
+                    }
+                }
             }
             Ty::Function { .. } => self.callable_type().into(),
             Ty::Reference { .. } | Ty::Pointer(_)
@@ -851,7 +922,6 @@ impl<'ctx> CodeGen<'ctx> {
             | Ty::Generic(_)
             | Ty::Projection { .. }
             | Ty::Constructor { .. }
-            | Ty::Apply { .. }
             | Ty::Lambda { .. }
             | Ty::BoundVar { .. }
             | Ty::ConstValue(_)
@@ -862,6 +932,39 @@ impl<'ctx> CodeGen<'ctx> {
                 )));
             }
         })
+    }
+
+    fn struct_llvm_type_id_scoped(
+        &self,
+        id: &DefId,
+        args: &[TypeId],
+        head_scope: Option<&SubstScope<'_>>,
+    ) -> Result<BasicTypeEnum<'ctx>, CodegenError> {
+        let fields = self
+            .nominal_layouts
+            .struct_fields(id)
+            .ok_or_else(|| CodegenError::layout(format!("unknown nominal struct DefId {id:?}")))?;
+        let raw_subst = self.nominal_layouts.struct_substitution(*id, args);
+        let scoped_map: HashMap<GenericParamId, (TypeId, Option<&SubstScope<'_>>)> = raw_subst
+            .into_iter()
+            .map(|(param, arg)| (param, (arg, head_scope)))
+            .collect();
+        let struct_scope = SubstScope { map: &scoped_map };
+        let field_types: Vec<BasicTypeEnum<'ctx>> = fields
+            .iter()
+            .map(|(_, field_ty)| self.llvm_type_id_scoped(*field_ty, Some(&struct_scope)))
+            .collect::<Result<_, _>>()?;
+        Ok(self.context.struct_type(&field_types, false).into())
+    }
+
+    fn enum_llvm_type_id_scoped(
+        &self,
+        id: DefId,
+        args: &[TypeId],
+        head_scope: Option<&SubstScope<'_>>,
+    ) -> Result<BasicTypeEnum<'ctx>, CodegenError> {
+        let layout_types = self.enum_layout_types_scoped(id, args, head_scope)?;
+        Ok(self.context.struct_type(&layout_types, false).into())
     }
 
     pub(crate) fn build_callable_value(

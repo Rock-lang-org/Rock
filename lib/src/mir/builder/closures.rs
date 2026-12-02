@@ -105,8 +105,7 @@ impl<'a> MirBuilder<'a> {
         // Owned non-Copy captures need a header even if their payload has no
         // destructor: consuming bodies clear it to guard re-entry after erasure.
         let owns_values = captures.iter().any(|capture| {
-            capture.kind == crate::hir::HirClosureCaptureKind::Move
-                && !crate::type_services::facts::TypeFacts::is_copy(&capture.ty)
+            capture.kind == crate::hir::HirClosureCaptureKind::Move && self.needs_move(&capture.ty)
         });
         if !owns_values {
             return;
@@ -167,6 +166,8 @@ impl<'a> MirBuilder<'a> {
         builder.source_map = self.source_map;
         builder.callable_instances_by_def_id = self.callable_instances_by_def_id.clone();
         builder.method_def_ids = self.method_def_ids.clone();
+        builder.polymorphic_mode = self.polymorphic_mode;
+        builder.copy_generic_params = self.copy_generic_params.clone();
         builder.closures.set_pending_body_captures(captures);
         builder.closures.borrows_owned_environment = borrows_owned_environment;
         let function_id = MirFunctionId::Closure(Box::new(closure_id));

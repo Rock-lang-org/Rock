@@ -137,13 +137,13 @@ impl Box T
             value: value
 
 trait Value T
-    @get: T
-    @same: T
-    @same = -> self.get!
+    ~@get: T
+    ~@same: T
+    ~@same = -> self.get!
 < Value
 
 impl Value T for Box T
-    @get = -> @value
+    ~@get = -> @value
 ",
     );
 
@@ -184,13 +184,13 @@ impl Box T
             value: value
 
 trait Value T
-    @get: T
-    @same: T
-    @same = -> self.get!
+    ~@get: T
+    ~@same: T
+    ~@same = -> self.get!
 < Value
 
 impl Value T for Box T
-    @get = -> @value
+    ~@get = -> @value
 ",
     );
 

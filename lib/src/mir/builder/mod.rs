@@ -21,7 +21,7 @@ mod projection_provider;
 mod reference_origins;
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use closure_state::ClosureState;
@@ -69,6 +69,8 @@ pub struct MirBuilder<'a> {
     current_source_owner: Option<DefId>,
     /// Copy answers shared by every builder of one program; see `needs_move`.
     copy_oracle: Rc<CopyOracle<'a, AcceptedHir>>,
+    polymorphic_mode: bool,
+    copy_generic_params: BTreeSet<crate::types::GenericParamId>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -94,6 +96,9 @@ impl<'a> MirBuilder<'a> {
     ) -> Option<u64> {
         if let Some(value) = len.concrete() {
             return Some(value);
+        }
+        if self.polymorphic_mode {
+            return None;
         }
         let message = format!("cannot lower non-concrete array length {len:?} to MIR");
         let diagnostic = match span {

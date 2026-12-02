@@ -106,4 +106,12 @@ impl<'a> TypeView<'a> {
     pub fn is_copy(&self, id: TypeId) -> bool {
         TypeFacts::is_copy_id(id, |id| self.ty(id))
     }
+
+    pub fn is_copy_with_generics(
+        &self,
+        id: TypeId,
+        copy_generics: &std::collections::BTreeSet<crate::types::GenericParamId>,
+    ) -> bool {
+        TypeFacts::is_copy_id_with_generics(id, |id| self.ty(id), Some(copy_generics))
+    }
 }

@@ -36,6 +36,8 @@ impl<'a> MirBuilder<'a> {
             source_map: None,
             current_source_owner: None,
             copy_oracle: Rc::new(CopyOracle::new(program)),
+            polymorphic_mode: false,
+            copy_generic_params: Default::default(),
         }
     }
 
@@ -98,6 +100,193 @@ impl<'a> MirBuilder<'a> {
             type_context,
             backend_contract,
         })
+    }
+
+    /// Lowers all current-crate functions and methods directly from accepted HIR
+    /// into polymorphic MIR so borrow checking runs before pruning and
+    /// monomorphization, even for uninstantiated generic library items.
+    pub fn build_polymorphic_for_borrowck(
+        program: &HirProgram,
+        root_crate_id: crate::ids::CrateId,
+        source_map: Option<&SemanticSourceMap>,
+        initial_type_context: Option<&TypeContext>,
+    ) -> Result<MirProgram, crate::diagnostic::Diagnostics> {
+        let mut functions = std::collections::BTreeMap::new();
+        let mut backend_contract = crate::mir::MirBackendContract::default();
+        let initial_type_context = match initial_type_context {
+            Some(tc) => tc.clone(),
+            None => {
+                let mut tc = TypeContext::new();
+                let _ = crate::type_context::collect_hir_type_ids(program, &mut tc);
+                tc
+            }
+        };
+        let type_context = RefCell::new(initial_type_context);
+        let copy_oracle = Rc::new(CopyOracle::new(program));
+        let method_def_ids: HashSet<DefId> =
+            program.indexes.methods_by_id.keys().copied().collect();
+        let drop_trait_id = program
+            .language_items
+            .drop
+            .as_ref()
+            .map(|drop| drop.trait_id);
+
+        let mut build_item = |id: DefId,
+                              name: &str,
+                              func: &HirFunction,
+                              impl_bounds: Option<&crate::hir::HirGenericBounds>,
+                              skip_self_cleanup: bool|
+         -> Result<(), crate::diagnostic::Diagnostics> {
+            let mir_id = MirFunctionId::Function(id);
+            if functions.contains_key(&mir_id) {
+                return Ok(());
+            }
+            let copy_generics = crate::infer::solve::collect_copy_generic_params(
+                program,
+                impl_bounds,
+                &func.generic_bounds,
+            );
+            let mut builder = MirBuilder {
+                diagnostics: Default::default(),
+                program,
+                type_context: &type_context,
+                blocks: Vec::new(),
+                locals: Vec::new(),
+                current_block: None,
+                var_map: HashMap::new(),
+                loop_stack: Vec::new(),
+                scope_locals: Vec::new(),
+                drops: DropState::default(),
+                closures: ClosureState::default(),
+                current_function_id: None,
+                current_function_name: None,
+                callable_instances_by_def_id: HashMap::new(),
+                method_def_ids: method_def_ids.clone(),
+                method_instance_receiver_modes: HashMap::new(),
+                direct_drop_types: HashSet::new(),
+                ownership: MirOwnershipMetadata::default(),
+                source_map,
+                current_source_owner: None,
+                copy_oracle: Rc::clone(&copy_oracle),
+                polymorphic_mode: true,
+                copy_generic_params: copy_generics.clone(),
+            };
+            let mir_func = builder.build_function(
+                mir_id.clone(),
+                name,
+                func,
+                skip_self_cleanup,
+                Some(id),
+                None,
+            )?;
+            let nested_closures = builder.closures.take_nested();
+            {
+                let tc_borrow = type_context.borrow();
+                Self::record_polymorphic_copy_info(
+                    &mut backend_contract,
+                    &copy_oracle,
+                    &tc_borrow,
+                    &copy_generics,
+                    &mir_func,
+                );
+                for nested in &nested_closures {
+                    Self::record_polymorphic_copy_info(
+                        &mut backend_contract,
+                        &copy_oracle,
+                        &tc_borrow,
+                        &copy_generics,
+                        nested,
+                    );
+                }
+            }
+            functions.insert(mir_id, mir_func);
+            for nested in nested_closures {
+                functions.insert(nested.id.clone(), nested);
+            }
+            Ok(())
+        };
+
+        for (id, name, func) in program.functions_by_id() {
+            if id.crate_id != root_crate_id {
+                continue;
+            }
+            build_item(id, name, func, None, false)?;
+        }
+        for imp in program.impls.values() {
+            if imp.id.crate_id != root_crate_id {
+                continue;
+            }
+            let is_drop_impl = drop_trait_id.is_some_and(|drop_id| imp.trait_id == Some(drop_id));
+            for method in imp.methods.values() {
+                build_item(
+                    method.id,
+                    &method.name,
+                    method,
+                    Some(&imp.bounds),
+                    is_drop_impl,
+                )?;
+            }
+        }
+        for trt in program.traits.values() {
+            if trt.id.crate_id != root_crate_id {
+                continue;
+            }
+            for method in trt.methods.values() {
+                build_item(method.id, &method.name, method, None, false)?;
+            }
+        }
+
+        Self::populate_backend_contract_nominal_layouts(
+            &mut backend_contract,
+            program,
+            &mut type_context.borrow_mut(),
+        );
+        Self::populate_backend_contract_function_bodies(
+            &mut backend_contract,
+            &functions,
+            &type_context.borrow(),
+        );
+        Self::populate_backend_contract_copy_types(
+            &mut backend_contract,
+            program,
+            &type_context.borrow(),
+        );
+        Self::populate_backend_contract_projection_outputs(
+            &mut backend_contract,
+            program,
+            &functions,
+            &mut type_context.borrow_mut(),
+        );
+
+        Ok(MirProgram {
+            functions,
+            type_context: type_context.into_inner(),
+            backend_contract,
+        })
+    }
+
+    fn record_polymorphic_copy_info(
+        contract: &mut crate::mir::MirBackendContract,
+        copy_oracle: &CopyOracle<'_, AcceptedHir>,
+        type_context: &TypeContext,
+        copy_generics: &std::collections::BTreeSet<crate::types::GenericParamId>,
+        function: &crate::mir::MirFunction,
+    ) {
+        if !copy_generics.is_empty() {
+            contract
+                .polymorphic_copy_generics
+                .insert(function.id.clone(), copy_generics.clone());
+        }
+        for decl in &function.local_decls {
+            let ty = type_context.type_for(decl.ty);
+            if !ty.is_copy() && copy_oracle.is_copy_with_assumptions(&ty, copy_generics) {
+                contract
+                    .polymorphic_copy_types
+                    .entry(function.id.clone())
+                    .or_default()
+                    .insert(decl.ty);
+            }
+        }
     }
 
     #[cfg(test)]

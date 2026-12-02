@@ -1,11 +1,11 @@
-use crate::hir::HirCallTarget;
+use crate::hir::{HirCallTarget, HirMethodCallTarget};
 use crate::lexer::Span;
-use crate::types::Type;
+use crate::types::{ReceiverMode, Type};
 
 use crate::mir::builder::{HirExpr, HirExprKind, MirBuilder};
 use crate::mir::{
-    Constant, MirCallable, MirIntrinsicId, Mutability, Operand, Place, Projection, Rvalue,
-    Terminator,
+    Constant, MirCallable, MirCallableKey, MirIntrinsicId, Mutability, Operand, Place, Projection,
+    Rvalue, Terminator,
 };
 
 impl<'a> MirBuilder<'a> {
@@ -104,19 +104,69 @@ impl<'a> MirBuilder<'a> {
             Type::Function { params, .. } => Some(params.as_slice()),
             _ => None,
         };
+        self.lower_call_with_resolved_target(
+            dest,
+            span,
+            callable,
+            Some(func),
+            call_args,
+            expected_param_types,
+            receiver_mode,
+        );
+    }
+
+    pub(super) fn lower_method_call_expr(
+        &mut self,
+        dest: Place,
+        span: Option<Span>,
+        recv: &HirExpr,
+        args: &[HirExpr],
+        explicit_receiver: Option<ReceiverMode>,
+        target: &HirMethodCallTarget,
+    ) {
+        let callable = target
+            .method_id()
+            .map(|id| MirCallable::Resolved(MirCallableKey::Function(id)));
+        let (expected_params, receiver_mode) =
+            self.method_call_signature_and_receiver(target, explicit_receiver);
+        let mut call_args = Vec::with_capacity(args.len() + 1);
+        call_args.push(recv);
+        call_args.extend(args.iter());
+        self.lower_call_with_resolved_target(
+            dest,
+            span,
+            callable,
+            None,
+            call_args,
+            expected_params.as_deref(),
+            receiver_mode,
+        );
+    }
+
+    fn lower_call_with_resolved_target(
+        &mut self,
+        dest: Place,
+        span: Option<Span>,
+        callable: Option<MirCallable>,
+        indirect_callee: Option<&HirExpr>,
+        call_args: Vec<&HirExpr>,
+        expected_param_types: Option<&[Type]>,
+        receiver_mode: Option<ReceiverMode>,
+    ) {
         let user_arg_offset = 0;
 
         let direct_borrowed_receiver_call = matches!(
             receiver_mode,
-            Some(crate::types::ReceiverMode::Shared) | Some(crate::types::ReceiverMode::Mut)
+            Some(ReceiverMode::Shared) | Some(ReceiverMode::Mut)
         );
-        let direct_move_receiver_call =
-            matches!(receiver_mode, Some(crate::types::ReceiverMode::Move));
+        let direct_move_receiver_call = matches!(receiver_mode, Some(ReceiverMode::Move));
 
         let func_operand = if let Some(callable) = callable {
             Operand::Constant(Constant::Callable(callable))
-        } else {
+        } else if let Some(func) = indirect_callee {
             self.lower_indirect_callee(func)
+        } else {
+            panic!("resolved call target reached MIR lowering without callable or callee expr");
         };
 
         let mut arg_operands = Vec::new();
@@ -228,6 +278,14 @@ impl<'a> MirBuilder<'a> {
         name: &str,
         args: &[HirExpr],
     ) {
+        if self.polymorphic_mode && name == crate::hir::OVERFLOW_CHECKS_INTRINSIC {
+            self.emit_assign(
+                dest,
+                Rvalue::Use(Operand::Constant(Constant::Bool(true))),
+                span,
+            );
+            return;
+        }
         let intrinsic = MirIntrinsicId::from_name(name)
             .unwrap_or_else(|| panic!("unknown intrinsic reached MIR lowering: {name}"));
         if intrinsic == MirIntrinsicId::DropInPlace && args.len() == 1 {

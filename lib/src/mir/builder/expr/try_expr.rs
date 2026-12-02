@@ -1,5 +1,5 @@
-use crate::hir::{HirCallTarget, HirVariantLocation};
-use crate::types::Type;
+use crate::hir::{HirCallTarget, HirMethodCallTarget, HirVariantLocation};
+use crate::types::{ReceiverMode, Type};
 
 use crate::mir::builder::{HirExpr, HirExprKind, MirBuilder};
 use crate::mir::{Constant, Mutability, Operand, Place, Projection, Rvalue, Terminator};
@@ -8,7 +8,9 @@ impl<'a> MirBuilder<'a> {
     pub(super) fn lower_try_expr(
         &mut self,
         carrier: &HirExpr,
+        branch_method: &HirMethodCallTarget,
         branch_target: &Option<HirCallTarget>,
+        branch_self_receiver: Option<ReceiverMode>,
         from_residual_target: &HirCallTarget,
         output_ty: &Type,
         residual_ty: &Type,
@@ -30,28 +32,40 @@ impl<'a> MirBuilder<'a> {
             local: branch_temp,
             projection: vec![],
         };
-        let branch_instance = match branch_target {
-            Some(HirCallTarget::Instance(instance_id)) => *instance_id,
+        let branch_call = match branch_target {
+            Some(HirCallTarget::Instance(instance_id)) => {
+                let branch_callee = HirExpr {
+                    ty: Type::function(vec![carrier.ty.clone()], control_flow_ty.clone()),
+                    kind: HirExprKind::ResolvedVar(crate::hir::HirVarRef {
+                        name: "branch".to_string(),
+                        target: crate::hir::HirVarTarget::Instance(*instance_id),
+                    }),
+                    span: carrier.span.clone(),
+                };
+                HirExpr {
+                    ty: control_flow_ty,
+                    kind: HirExprKind::Call(
+                        Box::new(branch_callee),
+                        vec![carrier.clone()],
+                        Some(HirCallTarget::Instance(*instance_id)),
+                    ),
+                    span: carrier.span.clone(),
+                }
+            }
+            None if self.polymorphic_mode => HirExpr {
+                ty: control_flow_ty,
+                kind: HirExprKind::MethodCall(
+                    Box::new(carrier.clone()),
+                    "branch".to_string(),
+                    Vec::new(),
+                    branch_self_receiver,
+                    branch_method.clone(),
+                ),
+                span: carrier.span.clone(),
+            },
             target => {
                 panic!("Try branch reached MIR without a materialized instance target: {target:?}")
             }
-        };
-        let branch_callee = HirExpr {
-            ty: Type::function(vec![carrier.ty.clone()], control_flow_ty.clone()),
-            kind: HirExprKind::ResolvedVar(crate::hir::HirVarRef {
-                name: "branch".to_string(),
-                target: crate::hir::HirVarTarget::Instance(branch_instance),
-            }),
-            span: carrier.span.clone(),
-        };
-        let branch_call = HirExpr {
-            ty: control_flow_ty,
-            kind: HirExprKind::Call(
-                Box::new(branch_callee),
-                vec![carrier.clone()],
-                Some(HirCallTarget::Instance(branch_instance)),
-            ),
-            span: carrier.span.clone(),
         };
         self.lower_expr(&branch_call, branch_place.clone());
 

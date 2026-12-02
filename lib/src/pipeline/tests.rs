@@ -52,6 +52,111 @@ fn compile_with_products_extracts_ids_from_normal_pipeline() {
     let _ = fs::remove_dir_all(&base);
 }
 
+fn check_virtual_lib(source: &str) -> Result<crate::CompileOutput, crate::diagnostic::Diagnostics> {
+    let entry_file = PathBuf::from("/virtual/poly_borrowck_lib.rk");
+    check(&Config {
+        entry_file: entry_file.clone(),
+        output_dir: canonical_temp_dir().join("rock_poly_borrowck_unused_out"),
+        no_prelude: true,
+        no_link: true,
+        current_crate_name: Some("poly_lib".to_string()),
+        crate_kind: crate::CrateKind::Lib,
+        source_providers: vec![SourceProvider::Virtual {
+            path: entry_file,
+            text: source.to_string(),
+        }],
+        ..Config::default()
+    })
+}
+
+#[test]
+fn polymorphic_borrowck_rejects_uninstantiated_generic_lib_use_after_move() {
+    let result = check_virtual_lib("dup: T -> (T, T)\n< dup = x -> (x, x)\n");
+    let errors = result
+        .err()
+        .expect("uninstantiated generic library function use-after-move must fail check");
+    let rendered = errors.to_string();
+    assert!(
+        rendered.contains("moved") || rendered.contains("move"),
+        "expected move diagnostic, got:\n{rendered}"
+    );
+}
+
+#[test]
+fn polymorphic_borrowck_rejects_uninstantiated_generic_lib_dangling_reference() {
+    let result = check_virtual_lib(
+        "make_dangling: T -> &T\n< make_dangling = x ->\n    local = x\n    &local\n",
+    );
+    let errors = result.err().expect(
+        "uninstantiated generic library function returning local reference must fail check",
+    );
+    let rendered = errors.to_string();
+    assert!(
+        rendered.contains("live long enough")
+            || rendered.contains("dangling")
+            || rendered.contains("escape"),
+        "expected escape diagnostic, got:\n{rendered}"
+    );
+}
+
+#[test]
+fn polymorphic_borrowck_accepts_uninstantiated_generic_lib_with_copy_bound() {
+    let result = check_virtual_lib(
+        "lang copy\n< trait Copy\n\ndup: T -> (T, T) where T: Copy\n< dup = x -> (x, x)\n",
+    );
+    assert!(result.is_ok(), "{:?}", result.err());
+}
+
+#[test]
+fn polymorphic_borrowck_checks_uninstantiated_generic_impl_methods() {
+    let bad = check_virtual_lib(
+        "< struct Holder T\n    < value: T\n\nimpl Holder T\n    @pair_other: U -> (U, U)\n    @pair_other = x -> (x, x)\n",
+    );
+    let errors = bad
+        .err()
+        .expect("uninstantiated generic impl method use-after-move must fail check");
+    let rendered = errors.to_string();
+    assert!(
+        rendered.contains("moved") || rendered.contains("move"),
+        "expected move diagnostic, got:\n{rendered}"
+    );
+
+    let good = check_virtual_lib(
+        "lang copy\n< trait Copy\n\n< struct Holder T\n    < value: T\n\nimpl Holder T\n    @pair_other: U -> (U, U) where U: Copy\n    @pair_other = x -> (x, x)\n",
+    );
+    assert!(good.is_ok(), "{:?}", good.err());
+}
+
+#[test]
+fn polymorphic_borrowck_accepts_generic_fnmut_loop() {
+    let result = check_virtual_lib(
+        r#"lang fn_once
+< trait FnOnce Args, Ret
+    lang output
+    type Output
+    lang method
+    ~@call_once: Args -> Ret
+
+lang fn_mut
+< trait FnMut Args, Ret where Self: FnOnce Args, Ret
+    lang output
+    type Output
+    lang method
+    ^@call_mut: Args -> Ret
+
+apply_loop: S -> B -> B where S: FnMut (I64, B), B
+< apply_loop = mut step, initial ->
+    mut i = 0
+    mut acc = initial
+    while ~I64Lt i, 3
+        acc = step (i, acc)
+        i = ~I64Add i, 1
+    acc
+"#,
+    );
+    assert!(result.is_ok(), "{:?}", result.err());
+}
+
 #[test]
 fn compile_with_products_records_canonical_extern_artifact_paths() {
     let workspace_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

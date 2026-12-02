@@ -257,6 +257,15 @@ pub struct InitializationAnalysis {
 
 impl InitializationAnalysis {
     pub fn new(func: &MirFunction, type_context: &TypeContext) -> Self {
+        let contract = crate::mir::MirBackendContract::default();
+        Self::new_with_contract(func, type_context, &contract)
+    }
+
+    pub fn new_with_contract(
+        func: &MirFunction,
+        type_context: &TypeContext,
+        backend_contract: &crate::mir::MirBackendContract,
+    ) -> Self {
         let mut always_init = HashSet::new();
         let mut raw_pointer_locals = HashSet::new();
         let mut copy_locals = HashSet::new();
@@ -273,8 +282,17 @@ impl InitializationAnalysis {
             always_init.insert(capture.local);
         }
 
+        let copy_generics = backend_contract.polymorphic_copy_generics.get(&func.id);
         for (i, decl) in func.local_decls.iter().enumerate() {
-            if type_view.is_copy(decl.ty) {
+            if crate::type_services::facts::TypeFacts::is_copy_id_with_generics(
+                decl.ty,
+                |nested| type_view.ty(nested),
+                copy_generics,
+            ) || backend_contract
+                .polymorphic_copy_types
+                .get(&func.id)
+                .is_some_and(|types| types.contains(&decl.ty))
+            {
                 copy_locals.insert(Local(i));
             }
             if matches!(type_view.ty(decl.ty), Ty::Function { .. }) {
