@@ -123,7 +123,7 @@ main = ->
 #[test]
 fn test_hkt_functor_option_result_vec() {
     let products =
-        rock_lib::products::CompilerProducts::read_artifact_from_path(&std_artifact_path())
+        rock_lib::artifact::CompilerProducts::read_artifact_from_path(&std_artifact_path())
             .expect("read std artifact");
     let functional_trait_ids = products
         .interface

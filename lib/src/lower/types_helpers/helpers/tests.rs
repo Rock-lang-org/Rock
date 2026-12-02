@@ -140,6 +140,7 @@ fn generated_operator_deref_persists_exact_selected_authority() {
         })
         .unwrap();
     lowerer
+        .env
         .imported_effective_trait_methods
         .insert((impl_id, member_id), method_id);
     let expr = HirExpr {
@@ -318,6 +319,7 @@ fn receiver_adjustment_candidates_include_mutable_array_slice() {
         })
         .unwrap();
     lowerer
+        .env
         .imported_effective_trait_methods
         .insert((impl_id, member_id), method_id);
     lowerer.scope.define_local(

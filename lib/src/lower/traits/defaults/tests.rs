@@ -299,7 +299,7 @@ fn trait_default_bodies_restore_caller_trait_context() {
         "Inner",
         literal_default_decl("value", LiteralKind::Number(1)),
     );
-    let _outer_frame = lowerer.item_scope.enter_trait(
+    let _outer_frame = lowerer.traversal.item_scope.enter_trait(
         "Outer".to_string(),
         outer_trait_id,
         outer_trait_id,
@@ -317,8 +317,11 @@ fn trait_default_bodies_restore_caller_trait_context() {
 
     lowerer.lower_trait_bodies(&trait_decl, trait_id);
 
-    assert_eq!(lowerer.item_scope.trait_name(), Some("Outer"));
-    assert_eq!(lowerer.item_scope.trait_id(), Some(outer_trait_id));
+    assert_eq!(lowerer.traversal.item_scope.trait_name(), Some("Outer"));
+    assert_eq!(
+        lowerer.traversal.item_scope.trait_id(),
+        Some(outer_trait_id)
+    );
     assert_eq!(lowerer.current_generic_owner(), Some(outer_trait_id));
     assert_eq!(lowerer.current_generic_params(), ["T".to_string()]);
 }
@@ -431,21 +434,25 @@ fn trait_default_bodies_use_indexed_inline_trait_owner_ids() {
     let mut indexing_ids = IndexingIds::new_root();
     let root_module_id = indexing_ids.root_module_id();
     let mut lowerer = Lowerer::new_for_test();
-    lowerer.item_index = index_root_module_items(&mut indexing_ids, &module);
+    lowerer.env.item_index = index_root_module_items(&mut indexing_ids, &module);
     let left_module_id = lowerer
+        .env
         .item_index
         .child_module_id(root_module_id, "left")
         .unwrap();
     let right_module_id = lowerer
+        .env
         .item_index
         .child_module_id(root_module_id, "right")
         .unwrap();
     let left_trait_id = lowerer
+        .env
         .item_index
         .item_at_source(left_module_id, 0)
         .unwrap()
         .def_id;
     let right_trait_id = lowerer
+        .env
         .item_index
         .item_at_source(right_module_id, 0)
         .unwrap()
@@ -504,7 +511,7 @@ fn trait_default_bodies_report_missing_indexed_trait_owner() {
     let mut indexing_ids = IndexingIds::new_root();
     let root_module_id = indexing_ids.root_module_id();
     let mut lowerer = Lowerer::new_for_test();
-    lowerer.item_index = index_root_module_items(&mut indexing_ids, &module);
+    lowerer.env.item_index = index_root_module_items(&mut indexing_ids, &module);
 
     lowerer.lower_trait_default_bodies(&module, root_module_id);
 
@@ -536,7 +543,7 @@ fn trait_default_bodies_report_mismatched_indexed_owner_and_missing_member() {
     let mut indexing_ids = IndexingIds::new_root();
     let root_module_id = indexing_ids.root_module_id();
     let mut lowerer = Lowerer::new_for_test();
-    lowerer.item_index = index_root_module_items(&mut indexing_ids, &indexed_module);
+    lowerer.env.item_index = index_root_module_items(&mut indexing_ids, &indexed_module);
 
     lowerer.lower_trait_default_bodies(&trait_module, root_module_id);
 
@@ -546,8 +553,9 @@ fn trait_default_bodies_report_mismatched_indexed_owner_and_missing_member() {
 
     let mut indexing_ids = IndexingIds::new_root();
     let root_module_id = indexing_ids.root_module_id();
-    lowerer.item_index = index_root_module_items(&mut indexing_ids, &trait_module);
+    lowerer.env.item_index = index_root_module_items(&mut indexing_ids, &trait_module);
     let trait_id = lowerer
+        .env
         .item_index
         .item_at_source(root_module_id, 0)
         .unwrap()

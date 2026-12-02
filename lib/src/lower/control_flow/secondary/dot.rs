@@ -318,7 +318,7 @@ impl Lowerer {
                     let mut matches = self
                         .items
                         .structures()
-                        .filter(|(_, structure)| self.current_def_ids.contains(&structure.id))
+                        .filter(|(_, structure)| self.env.current_def_ids.contains(&structure.id))
                         .filter_map(|(id, structure)| {
                             structure
                                 .fields

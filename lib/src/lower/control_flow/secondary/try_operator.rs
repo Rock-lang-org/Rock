@@ -16,7 +16,7 @@ impl Lowerer {
             .unwrap_or_else(|| self.engine.fresh_type_var_at(span.clone()));
         let return_ty = self.resolve_projection_type(&self.engine.resolve(&return_ty));
 
-        let Some(try_protocol) = self.language_items.try_protocol.clone() else {
+        let Some(try_protocol) = self.env.language_items.try_protocol.clone() else {
             self.diagnostics.push_selection_with_span(
                 "Cannot use '?' because the Try language-item protocol is unavailable".to_string(),
                 span.clone(),

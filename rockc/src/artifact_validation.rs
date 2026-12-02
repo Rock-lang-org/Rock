@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use rock_lib::{
+    artifact::{PortableProductArtifact, ProductArtifactHeader},
     diagnostic::Diagnostics,
-    products::{PortableProductArtifact, ProductArtifactHeader},
 };
 
 pub(super) fn validate_artifact(path: &std::path::Path) -> Result<(), Diagnostics> {

@@ -634,7 +634,7 @@ impl Lowerer {
             .map(|arg| {
                 if defer_argument_coercions
                     && (matches!(expr.kind, HirExprKind::FieldAccess(..))
-                        || self.language_items.fn_once.is_none())
+                        || self.env.language_items.fn_once.is_none())
                     && matches!(
                         self.engine.resolve(&arg.ty),
                         Type::Reference { inner, .. }
@@ -678,7 +678,8 @@ impl Lowerer {
         if !numeric_callee && !matches!(expr.kind, HirExprKind::FieldAccess(..)) {
             if let Type::TypeVar(id) = callable_ty {
                 let protocol = if self.expr_is_mutable_lvalue(&expr) {
-                    self.language_items
+                    self.env
+                        .language_items
                         .fn_mut
                         .as_ref()
                         .map(|items| items.trait_id)
@@ -691,11 +692,12 @@ impl Lowerer {
                         _ => None,
                     };
                     if binding_scope
-                        .is_some_and(|scope| self.body.requires_reusable_callable(scope))
+                        .is_some_and(|scope| self.traversal.body.requires_reusable_callable(scope))
                     {
                         // Reading a captured callable, or calling across a
                         // loop backedge, requires reusable shared invocation.
-                        self.language_items
+                        self.env
+                            .language_items
                             .fn_trait
                             .as_ref()
                             .map(|items| items.trait_id)
@@ -704,7 +706,8 @@ impl Lowerer {
                     }
                 }
                 .or_else(|| {
-                    self.language_items
+                    self.env
+                        .language_items
                         .fn_once
                         .as_ref()
                         .map(|items| items.trait_id)

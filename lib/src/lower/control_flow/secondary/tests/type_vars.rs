@@ -224,7 +224,7 @@ fn current_trait_self_signature_call_uses_signature_return_type() {
         id: string_id,
         args: Vec::new(),
     };
-    let _trait_frame = lowerer.item_scope.enter_trait(
+    let _trait_frame = lowerer.traversal.item_scope.enter_trait(
         "Show".to_string(),
         trait_id,
         trait_id,
@@ -335,7 +335,7 @@ fn type_var_method_value_uses_trait_bound_target_before_name_candidates() {
 fn type_var_field_access_uses_canonical_struct_name() {
     let mut lowerer = Lowerer::new_for_test();
     let point_id = DefId::new(CrateId(0), LocalDefId(1));
-    lowerer.current_def_ids.insert(point_id);
+    lowerer.env.current_def_ids.insert(point_id);
     lowerer.items.insert_structure(HirStruct {
         id: point_id,
         name: "Point".to_string(),

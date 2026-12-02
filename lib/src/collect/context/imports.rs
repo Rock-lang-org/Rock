@@ -3,10 +3,10 @@ use super::type_names::path_names;
 use super::CollectContext;
 use std::collections::HashMap;
 
+use crate::artifact::ArtifactExport;
 use crate::ast;
 use crate::collect::item_index::{ItemIndex, ItemKind};
 use crate::collect::resolver::build_resolver_tables;
-use crate::crate_artifact::ArtifactExport;
 use crate::ids::{DefId, ModuleId};
 use crate::types::Type;
 

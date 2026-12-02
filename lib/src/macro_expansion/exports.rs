@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::artifact::ProductMacroExport;
 use crate::ast::{IdentOrType, Module, ModuleDecl, ParseType, Path, TopLevel};
-use crate::products::ProductMacroExport;
 
 /// Collects every `< macro` declaration of `module` and its inline modules.
 /// `prefix` is the module's path inside its crate (empty for the crate root).

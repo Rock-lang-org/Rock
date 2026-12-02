@@ -38,7 +38,7 @@ fn borrowed_slice_println_method(mutable: bool) -> HirFunction {
 fn test_monomorphize_trait_method_call_does_not_treat_str_as_u8_slice() {
     let mut mono = Monomorphizer::new();
     seed_owner(&mut mono, "&[U8]");
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         def_id(400),
         vec![HirImpl {
             id: DefId::new(CrateId(0), LocalDefId(0)),
@@ -94,7 +94,7 @@ fn test_monomorphize_trait_method_call_preserves_borrowed_slice_self_type() {
     let method_id = def_id(601);
     let mut method = borrowed_slice_println_method(false);
     method.id = method_id;
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         trait_id,
         vec![HirImpl {
             id: impl_id,
@@ -158,9 +158,10 @@ fn test_monomorphize_trait_method_call_preserves_borrowed_slice_self_type() {
     let _ = mono.monomorphize_trait_method_call("println", &[recv], &mut expr);
 
     let body = mono
+        .state
         .instances
         .records()
-        .find_map(|record| mono.instances.pre_mir_body(record.id))
+        .find_map(|record| mono.state.instances.pre_mir_body(record.id))
         .expect("expected monomorphized borrowed slice method");
 
     assert_eq!(

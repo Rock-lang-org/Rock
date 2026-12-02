@@ -16,15 +16,18 @@ impl Monomorphizer {
         &mut self,
         program: &super::hir_types::HirProgram,
     ) {
-        self.effective_trait_methods
-            .extend(program.indexes.effective_trait_methods.iter().map(
+        self.env.effective_trait_methods.extend(
+            program.indexes.effective_trait_methods.iter().map(
                 |(&(impl_id, trait_method_id), &impl_method_id)| {
                     ((impl_id, trait_method_id), impl_method_id)
                 },
-            ));
+            ),
+        );
         for (&(_, trait_method_id), &impl_method_id) in &program.indexes.effective_trait_methods {
             if trait_method_id != impl_method_id {
-                self.source_map.remap_owner(trait_method_id, impl_method_id);
+                self.state
+                    .source_map
+                    .remap_owner(trait_method_id, impl_method_id);
             }
         }
     }
@@ -37,6 +40,7 @@ impl Monomorphizer {
         let method_id = match target.target {
             crate::hir::HirSelectedMethodTarget::ImplMethod { method_id, .. } => method_id,
             crate::hir::HirSelectedMethodTarget::TraitMethod { member_id, .. } => self
+                .env
                 .effective_trait_methods
                 .get(&(imp.id, member_id))
                 .copied()?,
@@ -56,14 +60,14 @@ impl Monomorphizer {
         &mut self,
         mut program: super::hir_types::HirProgram,
     ) -> super::hir_types::HirProgram {
-        self.language_items = program.language_items.clone();
+        self.env.language_items = program.language_items.clone();
         let canonical_names_by_id = Self::canonical_names_from_indexes(&program);
-        self.drop_trait_id = program
+        self.env.drop_trait_id = program
             .language_items
             .drop
             .as_ref()
             .map(|items| items.trait_id);
-        self.drop_method_id = program
+        self.env.drop_method_id = program
             .language_items
             .drop
             .as_ref()
@@ -125,13 +129,13 @@ impl Monomorphizer {
     }
 
     pub(super) fn process_function(&mut self, mut func: HirFunction) -> HirFunction {
-        let previous_owner = self.current_function_owner;
-        self.current_function_owner = Some(func.id);
-        self.var_types.clear();
+        let previous_owner = self.traversal.current_function_owner;
+        self.traversal.current_function_owner = Some(func.id);
+        self.traversal.var_types.clear();
         self.process_params(Some(func.id), &mut func.params);
         func.ret_type = self.substitute_generics(&func.ret_type);
         self.process_block(&mut func.body);
-        self.current_function_owner = previous_owner;
+        self.traversal.current_function_owner = previous_owner;
         func
     }
 
@@ -142,13 +146,17 @@ impl Monomorphizer {
     ) {
         for param in params {
             param.ty = self.substitute_generics(&param.ty);
-            let param_span =
-                owner.and_then(|owner| self.source_map.local_span(owner, param.local_id).cloned());
+            let param_span = owner.and_then(|owner| {
+                self.state
+                    .source_map
+                    .local_span(owner, param.local_id)
+                    .cloned()
+            });
             if !param.is_ref {
                 self.monomorphize_drop_for_type(&param.ty, param_span);
             }
             let ty_id = self.intern_type(&param.ty);
-            self.var_types.insert(param.local_id, ty_id);
+            self.traversal.var_types.insert(param.local_id, ty_id);
         }
     }
 
@@ -171,7 +179,7 @@ impl Monomorphizer {
                 *ty = value.ty.clone();
                 self.monomorphize_drop_for_type(ty, Some(value.span.clone()));
                 let ty_id = self.intern_type(ty);
-                self.var_types.insert(*local_id, ty_id);
+                self.traversal.var_types.insert(*local_id, ty_id);
             }
             HirStmt::Expr(expr) => {
                 self.process_expr(expr);
@@ -199,7 +207,7 @@ impl Monomorphizer {
             HirExprKind::Var(_) => {}
             HirExprKind::ResolvedVar(reference) => {
                 if let HirVarTarget::Local(id) = reference.target {
-                    if let Some(ty) = self.var_types.get(&id) {
+                    if let Some(ty) = self.traversal.var_types.get(&id) {
                         expr.ty = self.type_for(*ty);
                     }
                     return;
@@ -295,7 +303,7 @@ impl Monomorphizer {
                         Err(error) => {
                             let diagnostic =
                                 error.diagnostic_with_context(&self.diagnostic_context());
-                            self.diagnostics.push(diagnostic);
+                            self.state.diagnostics.push(diagnostic);
                         }
                     }
                 }
@@ -437,7 +445,7 @@ impl Monomorphizer {
                         {
                             let diagnostic =
                                 error.diagnostic_with_context(&self.diagnostic_context());
-                            self.diagnostics.push(diagnostic);
+                            self.state.diagnostics.push(diagnostic);
                         }
                     }
                     crate::hir::HirSelectedMethodTarget::ImplMethod { .. } => {
@@ -448,7 +456,7 @@ impl Monomorphizer {
                         ) {
                             let diagnostic =
                                 error.diagnostic_with_context(&self.diagnostic_context());
-                            self.diagnostics.push(diagnostic);
+                            self.state.diagnostics.push(diagnostic);
                         }
                     }
                 }
@@ -504,7 +512,7 @@ impl Monomorphizer {
                         self.monomorphize_trait_method_call("branch", &args, &mut branch_call)
                     {
                         let diagnostic = error.diagnostic_with_context(&self.diagnostic_context());
-                        self.diagnostics.push(diagnostic);
+                        self.state.diagnostics.push(diagnostic);
                     }
                     if let HirExprKind::Call(_, _, Some(HirCallTarget::Instance(instance_id))) =
                         branch_call.kind
@@ -532,7 +540,7 @@ impl Monomorphizer {
                         Err(error) => {
                             let diagnostic =
                                 error.diagnostic_with_context(&self.diagnostic_context());
-                            self.diagnostics.push(diagnostic);
+                            self.state.diagnostics.push(diagnostic);
                         }
                     }
                 }
@@ -592,15 +600,15 @@ impl Monomorphizer {
                 body,
                 captures,
             } => {
-                let old_var_types = self.var_types.clone();
-                self.process_params(self.current_function_owner, params);
+                let old_var_types = self.traversal.var_types.clone();
+                self.process_params(self.traversal.current_function_owner, params);
                 for capture in captures {
                     capture.ty = self.substitute_generics(&capture.ty);
                     let ty_id = self.intern_type(&capture.ty);
-                    self.var_types.insert(capture.local_id, ty_id);
+                    self.traversal.var_types.insert(capture.local_id, ty_id);
                 }
                 self.process_block(body);
-                self.var_types = old_var_types;
+                self.traversal.var_types = old_var_types;
             }
             HirExprKind::Ref(_, inner) => {
                 self.process_expr(inner);
@@ -625,7 +633,7 @@ impl Monomorphizer {
             HirExprKind::Intrinsic { name, args }
                 if name == crate::hir::OVERFLOW_CHECKS_INTRINSIC && args.is_empty() =>
             {
-                expr.kind = HirExprKind::BoolLiteral(self.overflow_checks);
+                expr.kind = HirExprKind::BoolLiteral(self.env.overflow_checks);
             }
             HirExprKind::Intrinsic { name, args } => {
                 for arg in args.iter_mut() {

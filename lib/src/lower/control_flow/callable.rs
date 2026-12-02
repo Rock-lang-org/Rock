@@ -29,7 +29,8 @@ impl Lowerer {
         }
         if !variables.iter().any(|id| {
             self.engine.get_bounds(*id).iter().any(|bound| {
-                self.language_items
+                self.env
+                    .language_items
                     .callable_protocols()
                     .any(|(_, trait_id, _)| trait_id == bound.trait_id)
             })
@@ -132,7 +133,7 @@ impl Lowerer {
         }
         let result = self.selection_service().select_callable_method(
             &candidates,
-            &self.language_items,
+            &self.env.language_items,
             |ty| match ty {
                 Type::TypeVar(id) => self.engine.get_bounds(*id),
                 Type::Generic(id) => self

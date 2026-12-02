@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use crate::products::{
+use crate::artifact::{
     CompilerProducts, ProductBodies, ProductCrateId, ProductCrateIdentity, ProductIdentityTable,
     ProductLinkData, ProductSourceFingerprint,
 };
@@ -149,7 +149,7 @@ fn compile_with_products_records_canonical_extern_artifact_paths() {
             local_crate: Some(ProductCrateId(0)),
             ..ProductIdentityTable::default()
         },
-        interface: crate::products::ProductInterface::default(),
+        interface: crate::artifact::ProductInterface::default(),
         bodies: ProductBodies::default(),
         link: ProductLinkData {
             object_path: Some(dep_object.clone()),

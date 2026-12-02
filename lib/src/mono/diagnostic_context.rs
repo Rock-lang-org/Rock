@@ -7,14 +7,15 @@ use super::Monomorphizer;
 impl Monomorphizer {
     pub(super) fn diagnostic_context(&self) -> crate::type_services::display::TypeDisplayContext {
         let mut context =
-            crate::type_services::display::TypeDisplayContext::from_resolver(&self.resolver);
-        for resolver in &self.dependency_resolvers {
+            crate::type_services::display::TypeDisplayContext::from_resolver(&self.env.resolver);
+        for resolver in &self.env.dependency_resolvers {
             context.extend_resolver(resolver);
         }
         for function in self
+            .env
             .concrete_functions
             .values()
-            .chain(self.generic_functions.values())
+            .chain(self.env.generic_functions.values())
         {
             context.insert_generic_names(&function.generic_params);
         }
@@ -38,12 +39,12 @@ impl Monomorphizer {
                 context.insert_generic_names(&method.generic_params);
             }
         };
-        for impls in self.trait_impls.values() {
+        for impls in self.env.trait_impls.values() {
             for impl_def in impls {
                 extend_impl(impl_def);
             }
         }
-        for impl_def in self.generic_impls.values() {
+        for impl_def in self.env.generic_impls.values() {
             extend_impl(impl_def);
         }
         context
@@ -66,7 +67,7 @@ impl Monomorphizer {
             },
             _ => return None,
         };
-        self.source_map.symbol(&symbol).map(|info| {
+        self.state.source_map.symbol(&symbol).map(|info| {
             info.declaration_span
                 .as_ref()
                 .unwrap_or(&info.name_span)

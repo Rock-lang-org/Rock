@@ -1,13 +1,13 @@
 use inkwell::context::Context;
 use inkwell::OptimizationLevel;
 
-use crate::diagnostic::{self, Diagnostics};
-use crate::products::fingerprint::product_source_fingerprint;
-use crate::products::identity::{
+use crate::artifact::fingerprint::product_source_fingerprint;
+use crate::artifact::identity::{
     product_dependencies_from_config, product_dependency_crate_identities_from_context,
 };
-use crate::products::link::{attach_product_link_records, attach_product_object_path};
-use crate::products::{CompilerProducts, ProductCrateIdentity, ProductLinkData};
+use crate::artifact::link::{attach_product_link_records, attach_product_object_path};
+use crate::artifact::{CompilerProducts, ProductCrateIdentity, ProductLinkData};
+use crate::diagnostic::{self, Diagnostics};
 use crate::{analysis, codegen, mir, mono};
 
 use super::frontend::{compile_frontend, FrontendOutput};
@@ -107,7 +107,7 @@ fn compile_backend(
                     .get(&name)
                     .cloned()
                     .unwrap_or_else(|| effective_current_crate_name.clone());
-                let operator = crate::products::ProductInfixOperator {
+                let operator = crate::artifact::ProductInfixOperator {
                     precedence,
                     declaring_crate,
                 };

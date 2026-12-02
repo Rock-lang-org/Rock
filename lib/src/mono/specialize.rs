@@ -27,8 +27,8 @@ impl Monomorphizer {
         let origin = self.function_instance_origin(generic_func);
         let substitution = type_args.clone();
         let instance_key = crate::mono::InstanceKey::new(origin.clone(), substitution.clone());
-        if let Some(instance_id) = self.instances.get(&instance_key) {
-            if let Some(body) = self.instances.pre_mir_body(instance_id) {
+        if let Some(instance_id) = self.state.instances.get(&instance_key) {
+            if let Some(body) = self.state.instances.pre_mir_body(instance_id) {
                 let func_type = body.fn_type();
                 return Some((instance_id, func_type, body.ret_type.clone()));
             }
@@ -37,21 +37,22 @@ impl Monomorphizer {
             return Some((instance_id, func_type, pending.ret_type));
         }
 
-        let specialized_name = format!("{}_mono_{}", func_name, self.counter);
-        self.counter += 1;
+        let specialized_name = format!("{}_mono_{}", func_name, self.state.counter);
+        self.state.counter += 1;
 
         let backend_symbol = String::new();
-        let instance_id = self
-            .instances
-            .intern(instance_key, |id| crate::mono::InstanceRecord {
-                id,
-                origin: origin.clone(),
-                substitution: substitution.clone(),
-                symbols: crate::mono::InstanceSymbols::new(func_name, backend_symbol.clone()),
-                declared: None,
-                provided_by_object: false,
-                is_specialization: true,
-            });
+        let instance_id =
+            self.state
+                .instances
+                .intern(instance_key, |id| crate::mono::InstanceRecord {
+                    id,
+                    origin: origin.clone(),
+                    substitution: substitution.clone(),
+                    symbols: crate::mono::InstanceSymbols::new(func_name, backend_symbol.clone()),
+                    declared: None,
+                    provided_by_object: false,
+                    is_specialization: true,
+                });
         let specialized_func =
             self.create_specialization(generic_func, &type_args, &specialized_name);
         let specialized_ret_type = specialized_func.ret_type.clone();
@@ -66,9 +67,10 @@ impl Monomorphizer {
             crate::types::FunctionSafety::from_is_unsafe(specialized_func.is_unsafe),
         );
 
-        self.instances
+        self.state
+            .instances
             .insert_pre_mir_body(instance_id, specialized_func.clone());
-        if let Some(body) = self.instances.pre_mir_body(instance_id) {
+        if let Some(body) = self.state.instances.pre_mir_body(instance_id) {
             let func_type = body.fn_type();
             return Some((instance_id, func_type, body.ret_type.clone()));
         }
@@ -92,7 +94,7 @@ impl Monomorphizer {
 
         let mut targets = Vec::new();
         for bound in bounds {
-            let Some(impls) = self.trait_impls.get(&bound.trait_id) else {
+            let Some(impls) = self.env.trait_impls.get(&bound.trait_id) else {
                 continue;
             };
             for imp in impls {
@@ -180,14 +182,20 @@ impl Monomorphizer {
                         })
                         .collect::<HashMap<_, _>>();
                     let mut candidates = Vec::new();
-                    for imp in self.trait_impls.get(&bound.trait_id).into_iter().flatten() {
+                    for imp in self
+                        .env
+                        .trait_impls
+                        .get(&bound.trait_id)
+                        .into_iter()
+                        .flatten()
+                    {
                         if imp.trait_arg_types.len() != bound.type_args.len() {
                             continue;
                         }
                         let Some(impl_subst) = crate::selection::impl_receiver_pattern_substitution(
                             imp,
                             &actual,
-                            self.trait_impls.values().flatten(),
+                            self.env.trait_impls.values().flatten(),
                         ) else {
                             continue;
                         };
@@ -392,7 +400,7 @@ impl Monomorphizer {
                 // Same convention as the inference unifier: `F A` against
                 // `Result I64, E` binds `A` to the leading argument and `F` to
                 // the section `λx. Result x, E`.
-                let normalizer = TypeNormalizer::new(&self.normalization_env);
+                let normalizer = TypeNormalizer::new(&self.env.normalization_env);
                 let arg_constructor = leading_hole_constructor(arg_ty, param_args.len(), |ty| {
                     normalizer.kind_of(ty).ok()
                 });
@@ -619,15 +627,15 @@ impl Monomorphizer {
         let origin = self.function_instance_origin(generic_func);
         let substitution = type_args.to_vec();
         let instance_key = crate::mono::InstanceKey::new(origin.clone(), substitution.clone());
-        if let Some(instance_id) = self.instances.get(&instance_key) {
-            if let Some(body) = self.instances.pre_mir_body(instance_id) {
+        if let Some(instance_id) = self.state.instances.get(&instance_key) {
+            if let Some(body) = self.state.instances.pre_mir_body(instance_id) {
                 let func_type = body.fn_type();
                 return Some((instance_id, func_type, body.ret_type.clone()));
             }
         }
 
-        let specialized_name = format!("{}_mono_{}", func_name, self.counter);
-        self.counter += 1;
+        let specialized_name = format!("{}_mono_{}", func_name, self.state.counter);
+        self.state.counter += 1;
 
         let specialized_func =
             self.create_specialization(generic_func, type_args, &specialized_name);
@@ -644,20 +652,22 @@ impl Monomorphizer {
         );
 
         let backend_symbol = String::new();
-        let instance_id = self
+        let instance_id =
+            self.state
+                .instances
+                .intern(instance_key, |id| crate::mono::InstanceRecord {
+                    id,
+                    origin: origin.clone(),
+                    substitution: substitution.clone(),
+                    symbols: crate::mono::InstanceSymbols::new(func_name, backend_symbol.clone()),
+                    declared: None,
+                    provided_by_object: false,
+                    is_specialization: true,
+                });
+        self.state
             .instances
-            .intern(instance_key, |id| crate::mono::InstanceRecord {
-                id,
-                origin: origin.clone(),
-                substitution: substitution.clone(),
-                symbols: crate::mono::InstanceSymbols::new(func_name, backend_symbol.clone()),
-                declared: None,
-                provided_by_object: false,
-                is_specialization: true,
-            });
-        self.instances
             .insert_pre_mir_body(instance_id, specialized_func.clone());
-        if let Some(body) = self.instances.pre_mir_body(instance_id) {
+        if let Some(body) = self.state.instances.pre_mir_body(instance_id) {
             let func_type = body.fn_type();
             return Some((instance_id, func_type, body.ret_type.clone()));
         }

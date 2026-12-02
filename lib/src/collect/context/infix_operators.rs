@@ -7,11 +7,11 @@
 
 use std::collections::HashMap;
 
+use crate::artifact::ProductInfixOperator;
 use crate::ast;
 use crate::diagnostic::{DiagnosticCode, DiagnosticLabel};
 use crate::lexer::Span;
 use crate::lower::ResolveError;
-use crate::products::ProductInfixOperator;
 
 use super::CollectContext;
 

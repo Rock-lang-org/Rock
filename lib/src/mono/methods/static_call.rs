@@ -17,11 +17,13 @@ impl Monomorphizer {
         };
         let candidate_impls = if let Some(impl_id) = selected_target.impl_id() {
             vec![self
+                .env
                 .generic_impls
                 .get(&impl_id)
                 .cloned()
                 .or_else(|| {
-                    self.trait_impls
+                    self.env
+                        .trait_impls
                         .values()
                         .flat_map(|impls| impls.iter())
                         .find(|imp| imp.id == impl_id)
@@ -34,7 +36,11 @@ impl Monomorphizer {
                     target: selected_target.target.clone(),
                 })
             })?;
-            self.trait_impls.get(&trait_id).cloned().unwrap_or_default()
+            self.env
+                .trait_impls
+                .get(&trait_id)
+                .cloned()
+                .unwrap_or_default()
         };
 
         let mut matching = Vec::new();
@@ -162,10 +168,10 @@ impl Monomorphizer {
                 self.method_instance_origin(&imp, method),
                 Vec::new(),
             );
-            let instance_id = self
-                .instances
-                .get(&instance_key)
-                .unwrap_or_else(|| self.register_impl_method_instance(&imp, &method.name, method));
+            let instance_id =
+                self.state.instances.get(&instance_key).unwrap_or_else(|| {
+                    self.register_impl_method_instance(&imp, &method.name, method)
+                });
             let callee = self.instance_callable_expr(display_name, instance_id, func_ty, span);
             return Ok((callee, HirCallTarget::Instance(instance_id), ret_type));
         }
@@ -186,13 +192,16 @@ impl Monomorphizer {
         let instance_key = crate::mono::InstanceKey::new(origin.clone(), substitution.clone());
         let backend_symbol = String::new();
 
-        let (instance_id, body) = if let Some(instance_id) = self.instances.get(&instance_key) {
+        let (instance_id, body) = if let Some(instance_id) = self.state.instances.get(&instance_key)
+        {
             let body = self
+                .state
                 .instances
                 .pre_mir_body(instance_id)
                 .cloned()
                 .or_else(|| {
-                    self.instances
+                    self.state
+                        .instances
                         .record(instance_id)
                         .and_then(|record| record.declared.clone())
                 })
@@ -212,7 +221,8 @@ impl Monomorphizer {
                 imp.trait_id,
             );
             let instance_id =
-                self.instances
+                self.state
+                    .instances
                     .intern(instance_key, |id| crate::mono::InstanceRecord {
                         id,
                         origin: origin.clone(),
@@ -225,7 +235,8 @@ impl Monomorphizer {
                         provided_by_object: false,
                         is_specialization: true,
                     });
-            self.instances
+            self.state
+                .instances
                 .insert_pre_mir_body(instance_id, specialized_func.clone());
             (instance_id, specialized_func)
         };

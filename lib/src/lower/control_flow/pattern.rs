@@ -116,7 +116,7 @@ impl Lowerer {
                         owner,
                         local_id,
                         ident_pat.name.span.clone(),
-                        self.body.current_source_scope(),
+                        self.traversal.body.current_source_scope(),
                     );
                 }
                 self.scope

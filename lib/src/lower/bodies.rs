@@ -344,7 +344,7 @@ impl Lowerer {
                         func.id,
                         local_id,
                         span,
-                        lowerer.body.current_source_scope(),
+                        lowerer.traversal.body.current_source_scope(),
                     );
                 }
                 lowerer.scope.define_local(
@@ -409,7 +409,7 @@ impl Lowerer {
             );
             return;
         };
-        let item_frame = self.item_scope.enter_generics(
+        let item_frame = self.traversal.item_scope.enter_generics(
             impl_id,
             impl_context_params
                 .iter()
@@ -510,7 +510,7 @@ impl Lowerer {
                                 func.id,
                                 local_id,
                                 span,
-                                lowerer.body.current_source_scope(),
+                                lowerer.traversal.body.current_source_scope(),
                             );
                         }
                     }
@@ -598,6 +598,7 @@ impl Lowerer {
                     .extend(func.generic_bounds.predicates.clone());
                 // Inject implicit Sized bound for all type params
                 if let Some(sized_trait_id) = self
+                    .env
                     .language_items
                     .sized
                     .as_ref()
@@ -725,7 +726,7 @@ impl Lowerer {
                 // owned by its impl.
                 if func.self_receiver.is_none() {
                     let associated_name = format!("{}::{}", type_name, method_name);
-                    self.current_def_ids.insert(func.id);
+                    self.env.current_def_ids.insert(func.id);
                     self.resolver
                         .item_paths
                         .insert(associated_name.clone(), func.id);
@@ -743,7 +744,7 @@ impl Lowerer {
             }
         }
 
-        self.item_scope.leave(item_frame);
+        self.traversal.item_scope.leave(item_frame);
     }
 }
 

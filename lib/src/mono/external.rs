@@ -68,7 +68,8 @@ impl Monomorphizer {
         self.process_with_crates_impl(&mut program, crate_ctx);
         let mut canonical_names_by_id = Self::canonical_names_from_indexes(&program);
         canonical_names_by_id.extend(
-            self.resolver
+            self.env
+                .resolver
                 .item_names_by_id
                 .iter()
                 .map(|(id, name)| (*id, name.clone())),
@@ -83,17 +84,17 @@ impl Monomorphizer {
         program: &mut super::hir_types::HirProgram,
         crate_ctx: &CrateContext,
     ) {
-        self.language_items = program.language_items.clone();
-        self.dependency_resolvers = crate_ctx
+        self.env.language_items = program.language_items.clone();
+        self.env.dependency_resolvers = crate_ctx
             .extern_crates()
             .map(|dep| dep.metadata().resolver().clone())
             .collect();
-        self.drop_trait_id = program
+        self.env.drop_trait_id = program
             .language_items
             .drop
             .as_ref()
             .map(|items| items.trait_id);
-        self.drop_method_id = program
+        self.env.drop_method_id = program
             .language_items
             .drop
             .as_ref()
@@ -180,7 +181,7 @@ impl Monomorphizer {
             }
             let origin = self.function_instance_origin(&func);
             let key = crate::mono::InstanceKey::new(origin, Vec::new());
-            let provided_by_object = self.object_instances.contains_key(&key);
+            let provided_by_object = self.state.object_instances.contains_key(&key);
             if provided_by_object {
                 continue;
             }
@@ -217,7 +218,7 @@ impl Monomorphizer {
                 let mut declared = declared;
                 declared.name = name.clone();
 
-                self.object_instances.insert(
+                self.state.object_instances.insert(
                     instance_key,
                     super::demand::ObjectInstance {
                         symbols: crate::mono::InstanceSymbols::new(
@@ -286,7 +287,7 @@ impl Monomorphizer {
             let mut declared = method.clone();
             declared.name = format!("{}::{}", crate_name, method_name);
 
-            self.object_instances.insert(
+            self.state.object_instances.insert(
                 instance_key,
                 super::demand::ObjectInstance {
                     symbols: crate::mono::InstanceSymbols::new(
@@ -318,7 +319,8 @@ impl Monomorphizer {
                     let Some(trait_id) = imp.trait_id else {
                         continue;
                     };
-                    self.trait_impls
+                    self.env
+                        .trait_impls
                         .entry(trait_id)
                         .or_insert_with(Vec::new)
                         .push(imp);
@@ -345,12 +347,13 @@ impl Monomorphizer {
                     let Some(trait_id) = imp.trait_id else {
                         continue;
                     };
-                    self.trait_impls
+                    self.env
+                        .trait_impls
                         .entry(trait_id)
                         .or_insert_with(Vec::new)
                         .push(imp.clone());
                 } else if impl_requires_downstream_specialization(imp) {
-                    self.generic_impls.insert(imp.id, imp.clone());
+                    self.env.generic_impls.insert(imp.id, imp.clone());
                 }
             }
         }

@@ -15,7 +15,7 @@ use crate::ast;
 use crate::collect::item_index::ItemIndex;
 use crate::collect::resolver::{build_resolver_tables, ResolverTables, VariantAlias};
 use crate::collect::{DeclarationScope, DeclarationTypeVars};
-use crate::crate_artifact::ArtifactExport;
+use crate::artifact::ArtifactExport;
 use crate::hir::{HirEnum, HirExtern, HirFunction, HirFunctionSig, HirImpl, HirStruct, HirTrait};
 use crate::ids::{DefId, ModuleId, TypeVarId};
 use crate::language_items::LanguageItems;

@@ -206,13 +206,14 @@ fn monomorphize_selected_index_and_index_mut_methods() {
             methods: HashMap::from([(method.name.clone(), method)]),
         };
 
-    mono.effective_trait_methods
+    mono.env
+        .effective_trait_methods
         .insert((index_impl_id, index_member_id), index_method_id);
-    mono.effective_trait_methods.insert(
+    mono.env.effective_trait_methods.insert(
         (index_mut_impl_id, index_mut_member_id),
         index_mut_method_id,
     );
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         index_trait_id,
         vec![indexed_impl(
             index_impl_id,
@@ -221,7 +222,7 @@ fn monomorphize_selected_index_and_index_mut_methods() {
             method(index_method_id, "read_at", false),
         )],
     );
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         index_mut_trait_id,
         vec![indexed_impl(
             index_mut_impl_id,
@@ -292,6 +293,7 @@ fn monomorphize_selected_index_and_index_mut_methods() {
     assert!(matches!(index_expr.kind, HirExprKind::Call(..)));
     assert!(matches!(index_mut_expr.kind, HirExprKind::Call(..)));
     let origins = mono
+        .state
         .instances
         .records()
         .map(|record| record.origin.clone())
@@ -314,7 +316,7 @@ fn selected_trait_impl_method_call_rejects_wrong_method_id() {
     let actual_method_id = DefId::new(CrateId(0), LocalDefId(712));
     let selected_method_id = DefId::new(CrateId(0), LocalDefId(713));
     let method = option_println_method(impl_id, actual_method_id);
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         trait_id,
         vec![HirImpl {
             id: impl_id,
@@ -359,7 +361,7 @@ fn selected_trait_impl_method_call_rejects_wrong_method_id() {
     let _ = mono.monomorphize_trait_method_call("println", &[recv], &mut expr);
 
     assert!(matches!(expr.kind, HirExprKind::MethodCall(..)));
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
 }
 
 #[test]
@@ -370,7 +372,8 @@ fn selected_trait_method_call_without_impl_id_specializes_matching_trait_impl_me
     let actual_method_id = DefId::new(CrateId(0), LocalDefId(722));
     let trait_method_id = DefId::new(CrateId(0), LocalDefId(723));
     let method = option_println_method(impl_id, actual_method_id);
-    mono.effective_trait_methods
+    mono.env
+        .effective_trait_methods
         .insert((impl_id, trait_method_id), actual_method_id);
     mono.set_impl_receiver_pattern_for_test(
         impl_id,
@@ -382,7 +385,7 @@ fn selected_trait_method_call_without_impl_id_specializes_matching_trait_impl_me
             })],
         )),
     );
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         trait_id,
         vec![HirImpl {
             id: impl_id,
@@ -434,6 +437,7 @@ fn selected_trait_method_call_without_impl_id_specializes_matching_trait_impl_me
         panic!("trait-bound method callee should target an instance");
     };
     let record = mono
+        .state
         .instances
         .record(instance_id)
         .expect("instance is recorded");

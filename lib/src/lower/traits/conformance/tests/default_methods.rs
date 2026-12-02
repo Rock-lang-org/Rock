@@ -544,7 +544,7 @@ fn generated_default_method_is_attached_to_exact_impl_owner_and_remaps_generics(
 
     let method = &lowerer.items.impl_def(impl_id).unwrap().methods["id"];
     assert_ne!(method.id, default_method_id);
-    assert!(lowerer.current_def_ids.contains(&method.id));
+    assert!(lowerer.env.current_def_ids.contains(&method.id));
     let remapped_method_generic = GenericParamId {
         owner: method.id,
         index: 0,

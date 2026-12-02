@@ -8,14 +8,14 @@ use super::Monomorphizer;
 
 impl Monomorphizer {
     pub(super) fn materialize_registered_body_edges(&mut self) {
-        while let Some(instance_id) = self.instances.next_pending_body() {
-            let Some(mut body) = self.instances.pre_mir_body(instance_id).cloned() else {
+        while let Some(instance_id) = self.state.instances.next_pending_body() {
+            let Some(mut body) = self.state.instances.pre_mir_body(instance_id).cloned() else {
                 continue;
             };
             let original_id = body.id;
             // Specialized payload ids are not source owners. Keep local spans
             // tied to the definition identified by the instance origin.
-            if let Some(record) = self.instances.record(instance_id) {
+            if let Some(record) = self.state.instances.record(instance_id) {
                 body.id = match record.origin {
                     super::InstanceOrigin::Function(id) => id,
                     super::InstanceOrigin::ImplMethod { method, .. }
@@ -24,26 +24,30 @@ impl Monomorphizer {
             }
             let mut processed_body = self.process_function(body);
             processed_body.id = original_id;
-            self.instances
+            self.state
+                .instances
                 .replace_pre_mir_body(instance_id, processed_body);
         }
     }
 
     pub(super) fn validate_materialized_body_edges(&mut self) {
         let bodies = self
+            .state
             .instances
             .records()
             .filter_map(|record| {
-                self.instances
+                self.state
+                    .instances
                     .pre_mir_body(record.id)
                     .cloned()
                     .map(|body| (record.symbols.source_name.clone(), body))
             })
             .collect::<Vec<_>>();
         let method_ids = self
+            .env
             .generic_impls
             .values()
-            .chain(self.trait_impls.values().flat_map(|impls| impls.iter()))
+            .chain(self.env.trait_impls.values().flat_map(|impls| impls.iter()))
             .flat_map(|imp| imp.methods.values().map(|method| method.id))
             .collect::<HashSet<_>>();
 
@@ -83,7 +87,7 @@ impl Monomorphizer {
                 for arg in args {
                     self.validate_materialized_expr(owner, arg, method_ids);
                 }
-                self.diagnostics.push(
+                self.state.diagnostics.push(
                     crate::diagnostic::Diagnostic::for_internal(
                     format!(
                         "post-monomorphization body '{owner}' retains unmaterialized method call '{name}'"
@@ -105,7 +109,7 @@ impl Monomorphizer {
                 let unresolved_field_call =
                     matches!(&callee.kind, HirExprKind::FieldAccess(_, _, None));
                 if unresolved_static || method_def_target || unresolved_field_call {
-                    self.diagnostics.push(
+                    self.state.diagnostics.push(
                         crate::diagnostic::Diagnostic::for_internal(format!(
                             "post-monomorphization body '{owner}' retains an unmaterialized method call edge"
                         ))
@@ -123,7 +127,7 @@ impl Monomorphizer {
                 if !matches!(branch_target, Some(HirCallTarget::Instance(_)))
                     || !matches!(from_residual_target, HirCallTarget::Instance(_))
                 {
-                    self.diagnostics.push(
+                    self.state.diagnostics.push(
                         crate::diagnostic::Diagnostic::for_internal(format!(
                             "post-monomorphization body '{owner}' retains an unmaterialized Try call edge"
                         ))
@@ -141,7 +145,7 @@ impl Monomorphizer {
                 }
                 if !matches!(base_ty, crate::types::Type::Struct { id, .. } if *id == location.owner)
                 {
-                    self.diagnostics.push(
+                    self.state.diagnostics.push(
                         crate::diagnostic::Diagnostic::new(
                             format!(
                                 "type `{base_ty}` has no field `{field}` (required by '{owner}' instantiated with this type)"
@@ -168,7 +172,7 @@ impl Monomorphizer {
             }
             HirExprKind::ArrayRepeat(value, len) => {
                 if !len.is_concrete() {
-                    self.diagnostics.push(
+                    self.state.diagnostics.push(
                         crate::diagnostic::Diagnostic::for_internal(format!(
                             "post-monomorphization body '{owner}' retains array repeat length {len:?}"
                         ))
@@ -228,7 +232,7 @@ impl Monomorphizer {
             HirExprKind::ResolvedVar(reference) => {
                 if matches!(reference.target, HirVarTarget::Function(id) if method_ids.contains(&id))
                 {
-                    self.diagnostics.push(
+                    self.state.diagnostics.push(
                         crate::diagnostic::Diagnostic::for_internal(format!(
                             "post-monomorphization body '{owner}' retains an unmaterialized static method value"
                         ))
@@ -237,7 +241,7 @@ impl Monomorphizer {
                 }
             }
             HirExprKind::ConstParam(param) => {
-                self.diagnostics.push(
+                self.state.diagnostics.push(
                     crate::diagnostic::Diagnostic::for_internal(format!(
                         "post-monomorphization body '{owner}' retains const generic parameter {param:?}"
                     ))

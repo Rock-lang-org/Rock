@@ -68,7 +68,7 @@ fn process_with_crates_uses_link_provider_for_object_backed_functions() {
     let instance = mono
         .demand_function(answer_id)
         .expect("referenced function should be available");
-    let record = mono.instances.record(instance).unwrap();
+    let record = mono.state.instances.record(instance).unwrap();
     assert_eq!(record.symbols.backend_symbol, "dep::answer");
     assert!(record.provided_by_object);
 }
@@ -106,7 +106,7 @@ fn process_with_crates_uses_artifact_backend_symbols_for_object_backed_functions
     let instance = mono
         .demand_function(answer_id)
         .expect("referenced function should be available");
-    let record = mono.instances.record(instance).unwrap();
+    let record = mono.state.instances.record(instance).unwrap();
     assert_eq!(record.symbols.source_name, "dep::answer");
     assert_eq!(record.symbols.backend_symbol, "artifact_dep_answer");
 }
@@ -183,7 +183,7 @@ fn test_load_external_generic_functions_keeps_concrete_object_backed_trait_impls
     let mut mono = Monomorphizer::new();
     mono.load_external_generic_functions(&ctx);
 
-    let show_impls = mono.trait_impls.get(&trait_id).unwrap();
+    let show_impls = mono.env.trait_impls.get(&trait_id).unwrap();
     assert!(show_impls.iter().any(|imp| imp.type_name == "&[U8]"));
 
     let recv = HirExpr {
@@ -260,10 +260,12 @@ fn load_external_generic_functions_keeps_generic_trait_impls_out_of_inherent_tab
     mono.load_external_generic_functions(&ctx);
 
     assert!(!mono
+        .env
         .generic_impls
         .values()
         .any(|imp| imp.type_name == "Box"));
     assert!(mono
+        .env
         .trait_impls
         .get(&DefId::new(CrateId(0), LocalDefId(99)))
         .is_some_and(|impls| impls.iter().any(|imp| imp.type_name == "Box")));
@@ -309,7 +311,7 @@ fn load_external_generic_functions_ignores_module_aliases_for_generic_functions(
 
     mono.load_external_generic_functions(&ctx);
 
-    assert!(mono.generic_functions.contains_key(&function_id));
+    assert!(mono.env.generic_functions.contains_key(&function_id));
 }
 
 #[test]
@@ -356,6 +358,7 @@ fn load_external_generic_functions_skips_concrete_object_backed_inherent_impls()
     mono.load_external_generic_functions(&ctx);
 
     assert!(!mono
+        .env
         .generic_impls
         .values()
         .any(|imp| imp.type_name == "String"));

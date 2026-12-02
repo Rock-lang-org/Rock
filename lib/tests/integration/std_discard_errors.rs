@@ -28,7 +28,7 @@ fn run_with_shim(source: &str, feature: &str, opt_level: u8) -> Output {
 
     let artifact = std_artifact_path();
     let products =
-        rock_lib::products::CompilerProducts::read_artifact_from_path(&artifact).unwrap();
+        rock_lib::artifact::CompilerProducts::read_artifact_from_path(&artifact).unwrap();
     let std_object = products.link.object_path.as_ref().unwrap();
     let std_object = if std_object.is_absolute() {
         std_object.clone()

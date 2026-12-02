@@ -40,7 +40,7 @@ impl Monomorphizer {
                 .filter(|binding| !matches!(binding.ty, Type::Generic(_) | Type::TypeVar(_)))
                 .map(|binding| self.intern_type(&binding.ty))
                 .collect::<Vec<_>>();
-            let instance_id = self.instances.records().find_map(|record| {
+            let instance_id = self.state.instances.records().find_map(|record| {
                 let matches_origin = matches!(
                     record.origin,
                     crate::mono::InstanceOrigin::ImplMethod {
@@ -61,7 +61,7 @@ impl Monomorphizer {
         }
         let exact_impl = selected_target.impl_id().and_then(|impl_id| {
             let method_id = selected_target.method_id()?;
-            self.generic_impls.values().find_map(|imp| {
+            self.env.generic_impls.values().find_map(|imp| {
                 (imp.id == impl_id).then(|| {
                     imp.methods
                         .iter()
@@ -154,14 +154,15 @@ impl Monomorphizer {
             let instance_key = crate::mono::InstanceKey::new(origin.clone(), substitution.clone());
             let backend_symbol = String::new();
 
-            if let Some(instance_id) = self.instances.get(&instance_key) {
+            if let Some(instance_id) = self.state.instances.get(&instance_key) {
                 if self.rewrite_to_existing_instance_call(expr, args, instance_id) {
                     return Ok(());
                 }
             }
 
             let instance_id =
-                self.instances
+                self.state
+                    .instances
                     .intern(instance_key, |id| crate::mono::InstanceRecord {
                         id,
                         origin: origin.clone(),
@@ -184,9 +185,11 @@ impl Monomorphizer {
                 imp.trait_id,
             );
             let concrete_ret_ty = specialized_func.ret_type.clone();
-            self.instances
+            self.state
+                .instances
                 .insert_pre_mir_body(instance_id, specialized_func.clone());
             let concrete_ret_ty = self
+                .state
                 .instances
                 .pre_mir_body(instance_id)
                 .map(|body| body.ret_type.clone())

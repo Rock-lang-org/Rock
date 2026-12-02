@@ -2,7 +2,7 @@ use super::*;
 
 impl Monomorphizer {
     pub(crate) fn register_test_dependency_identity(&mut self, crate_id: crate::ids::CrateId) {
-        self.identity_context.dependencies.insert(
+        self.env.identity_context.dependencies.insert(
             crate_id,
             ProductCrateIdentity::local("test-dependency".to_string()),
         );
@@ -10,7 +10,7 @@ impl Monomorphizer {
 }
 
 fn encoded_type(mono: &mut Monomorphizer, ty: Type) -> String {
-    let id = mono.type_context.intern_type(&ty);
+    let id = mono.state.type_context.intern_type(&ty);
     let mut output = String::new();
     mono.write_type_id(&mut output, id);
     output

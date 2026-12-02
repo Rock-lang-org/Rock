@@ -23,7 +23,7 @@ use crate::collect::item_index::{
     source_module_map_from_loaded_modules, IndexingIds, ItemIndex, ItemRecord, ItemSourceId,
 };
 use crate::collect::resolver::ResolverTables;
-use crate::crate_artifact::ArtifactExport;
+use crate::artifact::ArtifactExport;
 use crate::crate_system::CrateContext;
 use crate::ids::DefId;
 use crate::language_items::LanguageItems;

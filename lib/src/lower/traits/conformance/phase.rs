@@ -15,8 +15,9 @@ impl TraitConformancePhase {
         // Default bodies can call concrete trait implementations before defaults
         // are injected. Publish their exact member bindings, not name fallbacks.
         let mut output = TraitConformanceOutput::default();
-        collect_effective_trait_methods(&lowerer.items, lowerer.root_crate_id, &mut output);
+        collect_effective_trait_methods(&lowerer.items, lowerer.env.root_crate_id, &mut output);
         lowerer
+            .env
             .imported_effective_trait_methods
             .extend(output.effective_trait_methods);
         lowerer.diagnostics.extend(output.diagnostics);
@@ -25,16 +26,19 @@ impl TraitConformancePhase {
     fn annotate_callable_impl_patterns(lowerer: &mut Lowerer) {
         let callable_traits = [
             lowerer
+                .env
                 .language_items
                 .fn_once
                 .as_ref()
                 .map(|items| (items.trait_id, crate::types::CallableKind::FnOnce)),
             lowerer
+                .env
                 .language_items
                 .fn_mut
                 .as_ref()
                 .map(|items| (items.trait_id, crate::types::CallableKind::FnMut)),
             lowerer
+                .env
                 .language_items
                 .fn_trait
                 .as_ref()
@@ -75,6 +79,7 @@ impl TraitConformancePhase {
     /// Auto-implement the marked Sized trait for all structs and enums.
     pub(super) fn auto_impl_sized(lowerer: &mut Lowerer) {
         let Some(sized_trait_id) = lowerer
+            .env
             .language_items
             .sized
             .as_ref()
@@ -110,13 +115,13 @@ impl TraitConformancePhase {
                 .impl_defs_in_order()
                 .any(|(_, imp)| imp.type_name == name && imp.trait_id == Some(sized_trait_id));
             if !already_has {
-                if !lowerer.current_def_ids.contains(&owner_id) {
+                if !lowerer.env.current_def_ids.contains(&owner_id) {
                     continue;
                 }
 
                 if let Some(owner_path) = lowerer.try_canonical_owner_path(&name) {
-                    let id = DefId::new(lowerer.root_crate_id, lowerer.local_def_ids.fresh());
-                    lowerer.current_def_ids.insert(id);
+                    let id = DefId::new(lowerer.env.root_crate_id, lowerer.local_def_ids.fresh());
+                    lowerer.env.current_def_ids.insert(id);
                     let (owner_generics, is_struct) =
                         if let Some(structure) = lowerer.items.structure(owner_id) {
                             (structure.generic_params.clone(), true)
@@ -194,10 +199,11 @@ impl TraitConformancePhase {
         Self::annotate_callable_impl_patterns(lowerer);
         Self::auto_impl_sized(lowerer);
         let index_protocol_ids = lowerer
+            .env
             .language_items
             .index
             .as_ref()
-            .zip(lowerer.language_items.index_mut.as_ref())
+            .zip(lowerer.env.language_items.index_mut.as_ref())
             .map(|(index, index_mut)| IndexProtocolIds {
                 index_trait: index.trait_id,
                 index_output: index.output_id,
@@ -210,9 +216,9 @@ impl TraitConformancePhase {
                 engine: &mut lowerer.engine,
                 resolver: &lowerer.resolver,
                 dependency_resolvers: &lowerer.dependency_resolvers,
-                root_crate_id: lowerer.root_crate_id,
+                root_crate_id: lowerer.env.root_crate_id,
                 local_def_ids: &mut lowerer.local_def_ids,
-                current_def_ids: &mut lowerer.current_def_ids,
+                current_def_ids: &mut lowerer.env.current_def_ids,
                 source_map: &lowerer.source_map,
                 index_protocol_ids,
             });
@@ -220,6 +226,7 @@ impl TraitConformancePhase {
             service.finish()
         };
         lowerer
+            .env
             .imported_effective_trait_methods
             .extend(output.effective_trait_methods);
         lowerer.diagnostics.extend(output.diagnostics);

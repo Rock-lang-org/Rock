@@ -88,7 +88,8 @@ impl Lowerer {
                     let ast::TopLevel::Impl(imp) = top_level else {
                         continue;
                     };
-                    let Some(record) = lowerer.item_index.item_at_source(module_id, ordinal) else {
+                    let Some(record) = lowerer.env.item_index.item_at_source(module_id, ordinal)
+                    else {
                         lowerer.diagnostics.push_toolchain(
                             "missing indexed impl declaration while lowering bodies".to_string(),
                         );
@@ -108,7 +109,8 @@ impl Lowerer {
                     let ast::TopLevel::FunctionDecl(fd) = top_level else {
                         continue;
                     };
-                    let Some(record) = lowerer.item_index.item_at_source(module_id, ordinal) else {
+                    let Some(record) = lowerer.env.item_index.item_at_source(module_id, ordinal)
+                    else {
                         lowerer.diagnostics.push_toolchain(
                             "missing indexed function declaration while lowering bodies"
                                 .to_string(),
@@ -145,6 +147,7 @@ impl Lowerer {
                                 continue;
                             };
                             let Some(child_module_id) = lowerer
+                                .env
                                 .item_index
                                 .child_module_id(module_id, &module_name.name)
                             else {
@@ -161,8 +164,10 @@ impl Lowerer {
                             );
                         }
                         ast::TopLevel::Mod(ident, _) => {
-                            let Some(_child_module_id) =
-                                lowerer.item_index.child_module_id(module_id, &ident.name)
+                            let Some(_child_module_id) = lowerer
+                                .env
+                                .item_index
+                                .child_module_id(module_id, &ident.name)
                             else {
                                 lowerer.diagnostics.push_toolchain(format!(
                                     "missing indexed module '{}' while lowering bodies",

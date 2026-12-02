@@ -21,7 +21,7 @@ impl Lowerer {
             let ast::TopLevel::TraitDecl(td) = top_level else {
                 continue;
             };
-            let Some(record) = self.item_index.item_at_source(module_id, ordinal) else {
+            let Some(record) = self.env.item_index.item_at_source(module_id, ordinal) else {
                 self.diagnostics.push_toolchain(
                     "missing indexed trait declaration while lowering default bodies".to_string(),
                 );
@@ -44,6 +44,7 @@ impl Lowerer {
                     continue;
                 };
                 let Some(child_module_id) = self
+                    .env
                     .item_index
                     .child_module_id(module_id, &module_name.name)
                 else {
@@ -84,9 +85,12 @@ impl Lowerer {
             .map(|param| param.name.name.clone())
             .collect();
         params.push("Self".to_string());
-        let item_frame =
-            self.item_scope
-                .enter_trait(trait_context_name.clone(), trait_id, trait_def.id, params);
+        let item_frame = self.traversal.item_scope.enter_trait(
+            trait_context_name.clone(),
+            trait_id,
+            trait_def.id,
+            params,
+        );
 
         let mut methods = Vec::with_capacity(td.methods.len());
         for (ident, fd) in &td.methods {
@@ -263,7 +267,7 @@ impl Lowerer {
             *method = func;
         }
 
-        self.item_scope.leave(item_frame);
+        self.traversal.item_scope.leave(item_frame);
     }
 }
 

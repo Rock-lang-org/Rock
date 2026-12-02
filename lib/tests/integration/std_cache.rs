@@ -6,17 +6,17 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 fn write_minimal_std_artifact_for_cache_test(path: &Path) {
-    rock_lib::products::CompilerProducts {
-        crate_identity: rock_lib::products::ProductCrateIdentity::local("std".to_string()),
-        identity_table: rock_lib::products::ProductIdentityTable::default(),
-        interface: rock_lib::products::ProductInterface::default(),
-        bodies: rock_lib::products::ProductBodies::default(),
-        link: rock_lib::products::ProductLinkData {
+    rock_lib::artifact::CompilerProducts {
+        crate_identity: rock_lib::artifact::ProductCrateIdentity::local("std".to_string()),
+        identity_table: rock_lib::artifact::ProductIdentityTable::default(),
+        interface: rock_lib::artifact::ProductInterface::default(),
+        bodies: rock_lib::artifact::ProductBodies::default(),
+        link: rock_lib::artifact::ProductLinkData {
             object_path: Some(PathBuf::from("std.o")),
-            ..rock_lib::products::ProductLinkData::default()
+            ..rock_lib::artifact::ProductLinkData::default()
         },
         dependencies: Vec::new(),
-        source_fingerprint: rock_lib::products::ProductSourceFingerprint::default(),
+        source_fingerprint: rock_lib::artifact::ProductSourceFingerprint::default(),
         infix_precedence: std::collections::BTreeMap::new(),
         proc_macros: Vec::new(),
     }

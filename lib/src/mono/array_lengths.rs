@@ -16,20 +16,22 @@ impl Monomorphizer {
     /// runtime lengths are concrete; bound constructor parameters stay symbolic.
     pub(super) fn check_instance_array_lengths(&mut self) {
         let mut offenders = Vec::new();
-        for record in self.instances.records() {
+        for record in self.state.instances.records() {
             let mut limit_exceeded = false;
             // Observation must not change canonical TypeId allocation or artifacts.
             let mut observed_types = crate::type_context::TypeContext::new();
             let ids = [
-                self.instances.pre_mir_body(record.id),
+                self.state.instances.pre_mir_body(record.id),
                 record.declared.as_ref(),
             ]
             .into_iter()
             .flatten()
-            .map(|function| crate::type_context::collect_function_type_ids(function, &mut observed_types))
+            .map(|function| {
+                crate::type_context::collect_function_type_ids(function, &mut observed_types)
+            })
             .collect::<Vec<_>>();
             if ids.iter().flat_map(|ids| ids.iter()).any(|(location, id)| {
-                let Ok(ty) = TypeNormalizer::new(&self.normalization_env)
+                let Ok(ty) = TypeNormalizer::new(&self.env.normalization_env)
                     .normalize(&observed_types.type_for(id))
                 else {
                     return true;
@@ -40,19 +42,23 @@ impl Monomorphizer {
                 ) {
                     return !matches!(ty, Type::ConstValue(_));
                 }
-                let mut validator =
-                    LengthValidator::new(&self.nominal_field_types, &self.normalization_env);
+                let mut validator = LengthValidator::new(
+                    &self.env.nominal_field_types,
+                    &self.env.normalization_env,
+                );
                 visit_type(&ty, &mut validator);
                 limit_exceeded |= validator.limit_exceeded;
                 validator.invalid
             }) || record.substitution.iter().any(|id| {
-                let Ok(ty) = TypeNormalizer::new(&self.normalization_env)
-                    .normalize(&self.type_context.type_for(*id))
+                let Ok(ty) = TypeNormalizer::new(&self.env.normalization_env)
+                    .normalize(&self.state.type_context.type_for(*id))
                 else {
                     return true;
                 };
-                let mut validator =
-                    LengthValidator::new(&self.nominal_field_types, &self.normalization_env);
+                let mut validator = LengthValidator::new(
+                    &self.env.nominal_field_types,
+                    &self.env.normalization_env,
+                );
                 visit_type(&ty, &mut validator);
                 limit_exceeded |= validator.limit_exceeded;
                 validator.invalid
@@ -67,7 +73,7 @@ impl Monomorphizer {
         }
         for (id, name, limit_exceeded) in offenders {
             let message = format!("cannot determine the array length used by `{name}`");
-            let mut diagnostic = match self.source_map.definition_span(id) {
+            let mut diagnostic = match self.state.source_map.definition_span(id) {
                 Some(span) => Diagnostic::new(message, span.clone()),
                 None => Diagnostic::for_internal(message),
             }
@@ -79,7 +85,7 @@ impl Monomorphizer {
                         .to_string(),
                 );
             }
-            self.diagnostics.push(diagnostic);
+            self.state.diagnostics.push(diagnostic);
         }
     }
 }

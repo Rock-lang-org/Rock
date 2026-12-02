@@ -129,7 +129,7 @@ fn extract_type_args_uses_bound_impl_constructor_section() {
             ],
         }),
     };
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         trait_id,
         vec![HirImpl {
             id: impl_id,
@@ -210,7 +210,10 @@ fn monomorphize_call_returns_instance_id_for_new_specialization() {
             index: 0,
         }),
     );
-    mono.resolver.item_paths.insert("identity".to_string(), id);
+    mono.env
+        .resolver
+        .item_paths
+        .insert("identity".to_string(), id);
     let args = vec![HirExpr {
         kind: HirExprKind::IntLiteral(21),
         ty: Type::I64,
@@ -231,6 +234,7 @@ fn monomorphize_call_returns_instance_id_for_new_specialization() {
         )
     );
     let record = mono
+        .state
         .instances
         .record(instance_id)
         .expect("instance is recorded");
@@ -414,12 +418,12 @@ fn constructor_specialization_normalizes_nested_generic_application() {
     env.register_generic_kind(constructor_param, Kind::arrow(Kind::Type, Kind::Type));
     env.register_generic_kind(element_param, Kind::Type);
     let mut mono = Monomorphizer::new();
-    mono.normalization_env = env.into();
+    mono.env.normalization_env = env.into();
 
     let (instance, _, ret) = mono
         .monomorphize_call("lift", &generic, &[expr_with_type(concrete.clone())])
         .expect("constructor application should specialize");
-    let record = mono.instances.record(instance).unwrap();
+    let record = mono.state.instances.record(instance).unwrap();
 
     assert_eq!(
         mono.type_for(record.substitution[0]),
@@ -431,7 +435,7 @@ fn constructor_specialization_normalizes_nested_generic_application() {
     assert_eq!(mono.type_for(record.substitution[1]), Type::I64);
     assert_eq!(ret, concrete);
     assert_eq!(
-        mono.instances.pre_mir_body(instance).unwrap().params[0].ty,
+        mono.state.instances.pre_mir_body(instance).unwrap().params[0].ty,
         concrete
     );
 }
@@ -466,7 +470,7 @@ fn specialization_beta_reduces_result_section_after_error_substitution() {
     env.register_nominal(result_id, NominalTypeKind::Enum, 2);
     env.register_generic_kind(error_param, Kind::Type);
     let mut mono = Monomorphizer::new();
-    mono.normalization_env = env.into();
+    mono.env.normalization_env = env.into();
     let bool_id = mono.intern_type(&Type::Bool);
 
     assert_eq!(

@@ -250,8 +250,8 @@ fn seed_owner(mono: &mut Monomorphizer, name: &str) {
         _ => 0,
     };
     let def_id = crate::ids::DefId::new(crate::ids::CrateId(0), crate::ids::LocalDefId(local));
-    mono.resolver.item_paths.insert(name.to_string(), def_id);
-    mono.resolver
+    mono.env.resolver.item_paths.insert(name.to_string(), def_id);
+    mono.env.resolver
         .item_names_by_id
         .insert(def_id, name.to_string());
 }

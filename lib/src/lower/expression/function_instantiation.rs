@@ -12,6 +12,7 @@ impl Lowerer {
         if func.generic_params.is_empty()
             && self.should_instantiate_inferred_function(func.id)
             && self
+                .env
                 .function_type_vars
                 .get(&func.id)
                 .is_some_and(|vars| !vars.is_empty())
@@ -19,6 +20,7 @@ impl Lowerer {
             let mut representatives = HashMap::<TypeVarId, Type>::new();
             let mut substitution = HashMap::<TypeVarId, Type>::new();
             for variable in self
+                .env
                 .function_type_vars
                 .get(&func.id)
                 .into_iter()

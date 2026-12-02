@@ -6,7 +6,7 @@ use crate::crate_system::{load_extern_artifacts, validate_extern_artifact_names,
 use crate::diagnostic::{self, Diagnostics};
 use crate::fmt::debug_ast;
 use crate::target::Target;
-use crate::{analysis, collect, infer, lower, macro_expansion, products, source_loader};
+use crate::{analysis, artifact, collect, infer, lower, macro_expansion, source_loader};
 
 use super::{module_name_from_entry, Config, DebugPrint};
 
@@ -16,13 +16,13 @@ pub(super) struct FrontendOutput {
     pub(super) crate_ctx: CrateContext,
     pub(super) diagnostic_sources: diagnostic::DiagnosticSourceMap,
     pub(super) loaded_prelude_export_ids:
-        std::collections::HashMap<String, crate::crate_artifact::ArtifactExport>,
+        std::collections::HashMap<String, crate::artifact::ArtifactExport>,
     pub(super) infix_precedence: std::collections::HashMap<String, u8>,
     pub(super) infix_owners: std::collections::HashMap<String, String>,
     pub(super) fingerprint_source_files: Vec<PathBuf>,
     pub(super) source_db: source_loader::SourceDatabase,
     pub(super) effective_current_crate_name: String,
-    pub(super) exported_macros: Vec<products::ProductMacroExport>,
+    pub(super) exported_macros: Vec<artifact::ProductMacroExport>,
     pub(super) prelude_macros: BTreeMap<String, String>,
     pub(super) target: Target,
 }
@@ -293,7 +293,7 @@ fn collect_crate_exported_macros(
     root: &ast::Module,
     source_graph: &source_loader::ModuleGraph,
     current_crate_name: Option<&str>,
-) -> Vec<products::ProductMacroExport> {
+) -> Vec<artifact::ProductMacroExport> {
     let mut exported = Vec::new();
     macro_expansion::exports::collect_exported_macros(root, "", &mut exported);
     for loaded in source_graph.modules() {
@@ -315,7 +315,7 @@ fn collect_crate_exported_macros(
 fn collect_prelude_macro_aliases(
     source_graph: &source_loader::ModuleGraph,
     current_crate_name: Option<&str>,
-    exported: &[products::ProductMacroExport],
+    exported: &[artifact::ProductMacroExport],
 ) -> BTreeMap<String, String> {
     match current_crate_name {
         Some(name @ "std") => source_graph

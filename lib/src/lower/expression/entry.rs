@@ -13,7 +13,7 @@ impl Lowerer {
     // ============================================================
 
     pub(crate) fn op_precedence(&self, op: &str) -> Result<u8, String> {
-        self.infix_precedence.get(op).copied().ok_or_else(|| {
+        self.env.infix_precedence.get(op).copied().ok_or_else(|| {
             format!(
                 "Operator '{}' has no precedence declaration (use 'infix N {}')",
                 op, op
@@ -150,7 +150,8 @@ impl Lowerer {
             let mut operators = Vec::new();
             Self::flatten_owned_binop(&last_argument.arg, &mut operands, &mut operators);
             let Some(split_at) = operators.iter().position(|operator| {
-                self.infix_precedence
+                self.env
+                    .infix_precedence
                     .get(&operator.value)
                     .is_some_and(|precedence| *precedence <= APPLICATION_PRECEDENCE)
             }) else {
@@ -195,7 +196,7 @@ impl Lowerer {
                 return self.error_expression_at(range.span.clone());
             }
 
-            let Some(range_items) = self.language_items.range.clone() else {
+            let Some(range_items) = self.env.language_items.range.clone() else {
                 self.diagnostics.push_with_span(
                     "Cannot use range syntax because the Range language-item protocol is unavailable"
                         .to_string(),

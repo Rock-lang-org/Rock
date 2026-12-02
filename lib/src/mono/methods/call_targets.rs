@@ -34,7 +34,7 @@ impl Monomorphizer {
         let Some(mut substitution) = crate::selection::impl_receiver_pattern_substitution(
             imp,
             recv_ty,
-            self.trait_impls.values().flatten(),
+            self.env.trait_impls.values().flatten(),
         ) else {
             return false;
         };
@@ -151,8 +151,8 @@ impl Monomorphizer {
         args: &[HirExpr],
         instance_id: crate::mono::InstanceId,
     ) -> bool {
-        let body = self.instances.pre_mir_body(instance_id).cloned();
-        let Some(record) = self.instances.record(instance_id) else {
+        let body = self.state.instances.pre_mir_body(instance_id).cloned();
+        let Some(record) = self.state.instances.record(instance_id) else {
             return false;
         };
         let display_name = record.symbols.source_name.clone();
@@ -214,7 +214,7 @@ impl Monomorphizer {
         let mut substitution = crate::selection::impl_receiver_pattern_substitution(
             imp,
             recv_ty,
-            self.trait_impls.values().flatten(),
+            self.env.trait_impls.values().flatten(),
         )?;
         for (expected, actual) in imp.trait_arg_types.iter().zip(trait_args) {
             if !crate::selection::type_pattern_matches(expected, actual, &mut substitution) {

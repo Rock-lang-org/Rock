@@ -1,10 +1,10 @@
 pub use crate::lexer::Span;
 
 pub mod analysis;
+pub mod artifact;
 pub mod ast;
 pub(crate) mod codegen;
 pub(crate) mod collect;
-pub(crate) mod crate_artifact;
 pub(crate) mod crate_system;
 mod dead_code;
 pub mod diagnostic;
@@ -22,14 +22,12 @@ pub(crate) mod mir;
 pub(crate) mod mono;
 pub mod parser;
 mod pipeline;
-pub mod products;
 pub(crate) mod selection;
 pub mod source_loader;
 pub(crate) mod source_map;
 pub use rock_shared::sysroot;
 pub use rock_shared::target;
 pub(crate) mod timing;
-pub(crate) mod traits;
 pub(crate) mod type_context;
 pub(crate) mod type_lowering;
 pub(crate) mod type_services;

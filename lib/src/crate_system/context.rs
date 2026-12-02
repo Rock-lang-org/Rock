@@ -14,7 +14,7 @@ impl Default for CrateContext {
 }
 
 pub(crate) struct StagedProductCrateIds {
-    pending: BTreeMap<crate::products::ProductCrateIdentity, crate::ids::CrateId>,
+    pending: BTreeMap<crate::artifact::ProductCrateIdentity, crate::ids::CrateId>,
     next_product_crate_id: u32,
 }
 
@@ -23,7 +23,7 @@ impl StagedProductCrateIds {
         &'a self,
         ctx: &'a CrateContext,
         name: &str,
-    ) -> Option<&'a crate::products::ProductCrateIdentity> {
+    ) -> Option<&'a crate::artifact::ProductCrateIdentity> {
         ctx.product_crate_ids
             .keys()
             .chain(self.pending.keys())
@@ -33,7 +33,7 @@ impl StagedProductCrateIds {
     pub(crate) fn resolve_or_allocate(
         &mut self,
         ctx: &CrateContext,
-        identity: &crate::products::ProductCrateIdentity,
+        identity: &crate::artifact::ProductCrateIdentity,
     ) -> crate::ids::CrateId {
         if let Some(crate_id) = ctx
             .product_crate_ids

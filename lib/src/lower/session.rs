@@ -30,7 +30,7 @@ impl<'a> LoweringSessionServices<'a> {
             .configure_current_crate(self.current_crate_name, self.root_filepath);
         lowerer
             .modules
-            .associate_current_crate_module_ids(&lowerer.item_index);
+            .associate_current_crate_module_ids(&lowerer.env.item_index);
         self.capture_loaded_prelude_exports(lowerer);
         self.apply_loaded_prelude(lowerer);
     }
@@ -38,7 +38,7 @@ impl<'a> LoweringSessionServices<'a> {
     fn register_dependency_authority(&self, lowerer: &mut Lowerer) {
         for dependency in self.ctx.extern_crates() {
             let interface = dependency.metadata().interface();
-            lowerer.imported_effective_trait_methods.extend(
+            lowerer.env.imported_effective_trait_methods.extend(
                 interface
                     .effective_trait_methods
                     .iter()

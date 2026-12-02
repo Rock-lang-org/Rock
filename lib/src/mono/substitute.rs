@@ -34,7 +34,7 @@ impl HirMutVisitor<AcceptedHir> for MonoTypeSubstituter<'_> {
                 Some(Type::ConstValue(n)) => match i64::try_from(*n) {
                     Ok(value) => expr.kind = HirExprKind::IntLiteral(value),
                     Err(_) => {
-                        self.mono.diagnostics.push(
+                        self.mono.state.diagnostics.push(
                             Diagnostic::new(
                                 format!(
                                     "const generic value {n} does not fit in a signed 64-bit integer"
@@ -53,7 +53,7 @@ impl HirMutVisitor<AcceptedHir> for MonoTypeSubstituter<'_> {
                 // validation reports it if it survives.
                 Some(Type::Generic(_) | Type::TypeVar(_) | Type::Error) | None => {}
                 Some(other) => {
-                    self.mono.diagnostics.push(
+                    self.mono.state.diagnostics.push(
                         Diagnostic::for_internal(format!(
                             "const generic parameter {param:?} was substituted by non-const type {other:?}"
                         ))

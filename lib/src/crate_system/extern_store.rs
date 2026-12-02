@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use crate::artifact::import::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
+use crate::artifact::ProductMacroExport;
 use crate::collect::resolver::ResolverTables;
-use crate::crate_artifact::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
 use crate::hir::{
     function_is_object_provided_candidate, function_requires_downstream_specialization,
     hir_function_is_codegen_concrete, AcceptedHirFunction as HirFunction,
@@ -10,7 +11,6 @@ use crate::hir::{
 };
 use crate::ids::{CrateId, DefId};
 use crate::macro_expansion::proc_macro::ProcMacroArtifact;
-use crate::products::ProductMacroExport;
 use crate::types::Type;
 
 #[derive(Debug, Clone)]

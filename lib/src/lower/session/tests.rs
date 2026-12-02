@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::crate_artifact::{ArtifactCrateInterface, ArtifactExport};
+use crate::artifact::import::{ArtifactCrateInterface, ArtifactExport};
 use crate::crate_system::{
     ExternCrateBodies, ExternCrateLink, ExternCrateMetadata, ExternCrateRecord,
 };

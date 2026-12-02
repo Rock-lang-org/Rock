@@ -2,14 +2,14 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::CrateContext;
+use crate::artifact::ProductCrateIdentity;
 use crate::diagnostic::{self, Diagnostics};
-use crate::products::ProductCrateIdentity;
 use crate::Config;
 
 struct PendingExternArtifact {
     name: String,
     path: PathBuf,
-    header: crate::products::ProductArtifactHeader,
+    header: crate::artifact::ProductArtifactHeader,
     identity: ProductCrateIdentity,
     dependencies: Vec<ProductCrateIdentity>,
 }
@@ -23,7 +23,7 @@ pub(crate) fn load_extern_artifacts(
     let mut pending = Vec::new();
     for (name, path) in extern_artifacts {
         let header =
-            crate::products::ProductArtifactHeader::read_from_path_bounded(path).map_err(|e| {
+            crate::artifact::ProductArtifactHeader::read_from_path_bounded(path).map_err(|e| {
                 diagnostic::Diagnostic::for_artifact(
                     format!(
                         "Failed to read external artifact header '{}' from {}: {}",

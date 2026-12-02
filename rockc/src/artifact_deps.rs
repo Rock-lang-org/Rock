@@ -4,11 +4,11 @@ use std::{
 };
 
 use rock_lib::{
-    diagnostic::Diagnostics,
-    products::{
+    artifact::{
         ProductArtifactHeader, ProductCrateIdentity, ProductDependencyCapabilities,
         ProductDependencyIdentity, ProductDependencyLinkCapability,
     },
+    diagnostic::Diagnostics,
 };
 
 use super::artifact_validation::diagnostics_from_artifact_message;

@@ -79,7 +79,7 @@ fn const_param_substitutes_to_integer_literal() {
         kind,
         crate::mono::hir_types::HirExprKind::IntLiteral(7)
     ));
-    assert!(mono.diagnostics.return_if_err().is_ok());
+    assert!(mono.state.diagnostics.return_if_err().is_ok());
 }
 
 #[test]
@@ -87,6 +87,7 @@ fn const_param_value_above_i64_max_is_diagnosed_not_truncated() {
     let (kind, mono) = substitute_const_param(Type::ConstValue(i64::MAX as u64 + 1));
 
     assert!(mono
+        .state
         .diagnostics
         .contains("does not fit in a signed 64-bit integer"));
     assert!(!matches!(
@@ -99,7 +100,7 @@ fn const_param_value_above_i64_max_is_diagnosed_not_truncated() {
 fn const_param_substituted_by_non_const_type_is_diagnosed() {
     let (kind, mono) = substitute_const_param(Type::I64);
 
-    assert!(mono.diagnostics.contains("non-const type"));
+    assert!(mono.state.diagnostics.contains("non-const type"));
     assert!(matches!(
         kind,
         crate::mono::hir_types::HirExprKind::ConstParam(_)
@@ -118,5 +119,5 @@ fn const_param_substituted_by_generic_stays_symbolic_without_diagnostic() {
         kind,
         crate::mono::hir_types::HirExprKind::ConstParam(_)
     ));
-    assert!(mono.diagnostics.return_if_err().is_ok());
+    assert!(mono.state.diagnostics.return_if_err().is_ok());
 }

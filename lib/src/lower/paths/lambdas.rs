@@ -56,7 +56,8 @@ impl Lowerer {
         lambda: Option<&ast::LambdaDecl>,
     ) {
         let live = lambda.and_then(|lambda| {
-            self.body
+            self.traversal
+                .body
                 .capture_live_after
                 .get(&(lambda as *const _ as usize))
         });
@@ -68,6 +69,7 @@ impl Lowerer {
                 capture.kind = HirClosureCaptureKind::Move;
             } else if live.is_some_and(|live| live.contains(&capture.name))
                 || self
+                    .traversal
                     .body
                     .borrowed_capture_sources
                     .contains(&capture.local_id)
@@ -92,8 +94,9 @@ impl Lowerer {
         lambda: &ast::LambdaDecl,
         expected_params: Option<&[Type]>,
     ) -> HirExpr {
-        let enclosing_borrows = self.body.borrowed_capture_sources.clone();
+        let enclosing_borrows = self.traversal.body.borrowed_capture_sources.clone();
         if let Some(live) = self
+            .traversal
             .body
             .capture_live_after
             .get(&(lambda as *const _ as usize))
@@ -104,7 +107,7 @@ impl Lowerer {
                         &self.engine.resolve(&binding.ty),
                     ) {
                         if let Some(id) = binding.local_id {
-                            self.body.borrowed_capture_sources.insert(id);
+                            self.traversal.body.borrowed_capture_sources.insert(id);
                         }
                     }
                 }
@@ -113,7 +116,7 @@ impl Lowerer {
         if matches!(lambda.arrow_kind, ast::LambdaArrowKind::Curried) && lambda.parameters.len() > 1
         {
             let mut value = self.lower_curried_lambda(lambda, &lambda.span);
-            self.body.borrowed_capture_sources = enclosing_borrows;
+            self.traversal.body.borrowed_capture_sources = enclosing_borrows;
             if let HirExprKind::Lambda { captures, .. } = &mut value.kind {
                 self.choose_capture_storage(captures, Some(lambda));
                 if let Type::Function {
@@ -135,7 +138,7 @@ impl Lowerer {
         let mut params = Vec::new();
         let mut param_types = Vec::new();
 
-        self.body.enter_callable_scope(self.scope.depth());
+        self.traversal.body.enter_callable_scope(self.scope.depth());
         self.push_scope();
 
         for (index, param_pat) in lambda.parameters.iter().enumerate() {
@@ -163,7 +166,7 @@ impl Lowerer {
                     owner,
                     local_id,
                     span,
-                    self.body.current_source_scope(),
+                    self.traversal.body.current_source_scope(),
                 );
             }
             param_types.push(ty.clone());
@@ -177,13 +180,13 @@ impl Lowerer {
         }
 
         let lambda_return_ty = self.engine.fresh_type_var_at(lambda.span.clone());
-        let loop_stack = self.body.suspend_loops();
+        let loop_stack = self.traversal.body.suspend_loops();
         let return_checks = self.return_checks_mark();
         let return_owner = self.enter_return_owner(lambda.span.clone(), "closure".to_string());
         let mut body = self.with_body_return_type(lambda_return_ty.clone(), |lowerer| {
             lowerer.lower_lambda_body(lambda)
         });
-        self.body.resume_loops(loop_stack);
+        self.traversal.body.resume_loops(loop_stack);
         let span = lambda.span.clone();
         self.flush_return_checks_for_diverging_body(return_checks, &body.ty);
         let _ = self.engine.unify(&body.ty, &lambda_return_ty);
@@ -191,13 +194,13 @@ impl Lowerer {
         self.restore_return_owner(return_owner);
         let ret_type = self.engine.resolve(&lambda_return_ty);
         Self::type_diverging_body_as_return(&mut body, &ret_type);
-        self.body.borrowed_capture_sources = enclosing_borrows;
+        self.traversal.body.borrowed_capture_sources = enclosing_borrows;
         let mut captures = self.collect_lambda_captures(&body, &params);
         let body_effects = captures.clone();
         self.choose_capture_storage(&mut captures, Some(lambda));
 
         self.pop_scope();
-        self.body.leave_callable_scope();
+        self.traversal.body.leave_callable_scope();
 
         let mut func_type =
             Self::lambda_function_type(param_types, ret_type, FunctionSafety::Safe, &captures);
@@ -238,7 +241,7 @@ impl Lowerer {
         span: &crate::lexer::Span,
         expected_params: Option<&[Type]>,
     ) -> HirExpr {
-        self.body.enter_callable_scope(self.scope.depth());
+        self.traversal.body.enter_callable_scope(self.scope.depth());
         self.push_scope();
 
         let (name, inferred_ty, mutable, is_ref) =
@@ -256,7 +259,7 @@ impl Lowerer {
                 owner,
                 local_id,
                 param_span,
-                self.body.current_source_scope(),
+                self.traversal.body.current_source_scope(),
             );
         }
         let param = HirParam {
@@ -268,7 +271,7 @@ impl Lowerer {
         };
 
         let lambda_return_ty = self.engine.fresh_type_var_at(span.clone());
-        let loop_stack = self.body.suspend_loops();
+        let loop_stack = self.traversal.body.suspend_loops();
         let return_checks = self.return_checks_mark();
         let prelude = self.param_destructuring_prelude(&params[..1]);
         let mut body = if params.len() == 1 {
@@ -289,7 +292,7 @@ impl Lowerer {
             }
         };
         body.stmts.splice(0..0, prelude);
-        self.body.resume_loops(loop_stack);
+        self.traversal.body.resume_loops(loop_stack);
         self.flush_return_checks_for_diverging_body(return_checks, &body.ty);
         let _ = self.engine.unify(&body.ty, &lambda_return_ty);
         self.flush_return_checks(return_checks, Some(&body));
@@ -303,7 +306,7 @@ impl Lowerer {
         self.choose_capture_storage(&mut captures, None);
 
         self.pop_scope();
-        self.body.leave_callable_scope();
+        self.traversal.body.leave_callable_scope();
 
         let mut func_type =
             Self::lambda_function_type(vec![ty], body_ty, FunctionSafety::Safe, &captures);

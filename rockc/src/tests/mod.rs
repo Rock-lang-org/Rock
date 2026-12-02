@@ -5,7 +5,7 @@ use clap::Parser;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use rock_lib::products::{
+use rock_lib::artifact::{
     CompilerProducts, ProductCrateId, ProductCrateIdentity, ProductDependencyIdentity,
     ProductIdentityTable, ProductLinkData,
 };
@@ -27,7 +27,7 @@ fn product_artifact(
     CompilerProducts {
         crate_identity: ProductCrateIdentity::local(name.to_string()),
         identity_table,
-        interface: rock_lib::products::ProductInterface::default(),
+        interface: rock_lib::artifact::ProductInterface::default(),
         bodies: Default::default(),
         link: ProductLinkData {
             object_path: Some(PathBuf::from(format!("{}.o", name))),

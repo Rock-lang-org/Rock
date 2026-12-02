@@ -443,6 +443,9 @@ impl crate::lower::Lowerer {
             loops: Vec::new(),
         };
         block.visit(&mut liveness);
-        self.body.capture_live_after.extend(liveness.after);
+        self.traversal
+            .body
+            .capture_live_after
+            .extend(liveness.after);
     }
 }

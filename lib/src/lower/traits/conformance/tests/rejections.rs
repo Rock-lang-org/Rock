@@ -14,12 +14,12 @@ fn index_mut_pair_diagnostic_uses_index_mut_method_span() {
         end: 24,
     };
 
-    lowerer.language_items.index = Some(crate::language_items::IndexLanguageItems {
+    lowerer.env.language_items.index = Some(crate::language_items::IndexLanguageItems {
         trait_id: index_trait_id,
         output_id: AssocTypeId(1),
         method_id: def_id(45),
     });
-    lowerer.language_items.index_mut = Some(crate::language_items::IndexMutLanguageItems {
+    lowerer.env.language_items.index_mut = Some(crate::language_items::IndexMutLanguageItems {
         trait_id: index_mut_trait_id,
         output_id: AssocTypeId(2),
         method_id: index_mut_method_id,
@@ -82,9 +82,9 @@ fn index_mut_pair_diagnostic_uses_index_mut_method_span() {
             engine: &mut lowerer.engine,
             resolver: &lowerer.resolver,
             dependency_resolvers: &lowerer.dependency_resolvers,
-            root_crate_id: lowerer.root_crate_id,
+            root_crate_id: lowerer.env.root_crate_id,
             local_def_ids: &mut lowerer.local_def_ids,
-            current_def_ids: &mut lowerer.current_def_ids,
+            current_def_ids: &mut lowerer.env.current_def_ids,
             source_map: &lowerer.source_map,
             index_protocol_ids: Some(super::IndexProtocolIds {
                 index_trait: index_trait_id,
@@ -587,7 +587,7 @@ fn conformance_rejects_missing_supertrait_implementation() {
             methods: HashMap::new(),
         })
         .unwrap();
-    lowerer.current_def_ids.insert(impl_id);
+    lowerer.env.current_def_ids.insert(impl_id);
 
     lowerer.check_trait_conformance();
 

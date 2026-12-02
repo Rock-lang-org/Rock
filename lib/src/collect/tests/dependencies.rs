@@ -322,7 +322,7 @@ fn collect_accepts_artifact_dependency_without_registering_source_module_path() 
 fn collect_registers_artifact_dependency_from_extern_store() {
     let mut crate_ctx = CrateContext::new();
     let id = DefId::new(CrateId(7), LocalDefId(1));
-    let mut interface = crate::crate_artifact::ArtifactCrateInterface::default();
+    let mut interface = crate::artifact::ArtifactCrateInterface::default();
     let mut answer = hir_function("answer");
     answer.id = id;
     interface.insert_function("dep::answer".to_string(), answer);
@@ -366,7 +366,7 @@ fn collect_registers_artifact_dependency_from_extern_store() {
 #[test]
 fn collect_registers_artifact_dependency_through_provider_capabilities() {
     let mut crate_ctx = CrateContext::new();
-    let mut interface = crate::crate_artifact::ArtifactCrateInterface::default();
+    let mut interface = crate::artifact::ArtifactCrateInterface::default();
     let id = DefId::new(CrateId(7), LocalDefId(1));
     let mut answer = hir_function("answer");
     answer.id = id;

@@ -216,7 +216,7 @@ fn proc_macro_host_with_response(
     fs::write(host.with_extension("response"), response).unwrap();
 
     let artifact = rock_lib::macro_expansion::proc_macro::ProcMacroArtifact {
-        artifact_format_version: rock_lib::products::PRODUCT_ARTIFACT_FORMAT_VERSION,
+        artifact_format_version: rock_lib::artifact::PRODUCT_ARTIFACT_FORMAT_VERSION,
         crate_identity: "integration_macros".to_string(),
         protocol_version: rock_lib::macro_expansion::proc_macro::PROC_MACRO_PROTOCOL_VERSION,
         host_triple: "x86_64-unknown-linux-gnu".to_string(),

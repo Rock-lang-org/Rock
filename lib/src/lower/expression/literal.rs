@@ -165,7 +165,7 @@ impl Lowerer {
         match len {
             ast::ParseArrayLen::Literal(n) => ArrayLen::Value(*n),
             ast::ParseArrayLen::Param(ident) => {
-                let param = self.body.context().and_then(|context| {
+                let param = self.traversal.body.context().and_then(|context| {
                     let id = context.generic_param_id(&ident.name)?;
                     (context.generic_param_kind(id)
                         == Some(&crate::type_services::kind::Kind::Usize))

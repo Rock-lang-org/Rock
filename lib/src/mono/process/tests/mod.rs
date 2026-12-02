@@ -107,9 +107,10 @@ impl Monomorphizer {
         if let Some(impl_id) = target.impl_id() {
             let method_id = target.method_id()?;
             return self
+                .env
                 .generic_impls
                 .values()
-                .chain(self.trait_impls.values().flat_map(|impls| impls.iter()))
+                .chain(self.env.trait_impls.values().flat_map(|impls| impls.iter()))
                 .find(|imp| imp.id == impl_id)
                 .and_then(|imp| imp.methods.values().find(|method| method.id == method_id))
                 .and_then(|method| method.self_receiver);
@@ -117,7 +118,8 @@ impl Monomorphizer {
 
         let trait_id = target.trait_id()?;
         let member_id = target.method_id()?;
-        self.trait_impls
+        self.env
+            .trait_impls
             .values()
             .flat_map(|impls| impls.iter())
             .filter(|imp| imp.trait_id == Some(trait_id))

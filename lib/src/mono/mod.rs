@@ -71,15 +71,15 @@ pub fn monomorphize(
 ) -> Result<MonomorphizedProgram, Diagnostics> {
     let mut mono = Monomorphizer::new().with_source_map(source_map);
     let program = mono.process(program.into_program());
-    mono.diagnostics.return_if_err()?;
-    let (instances, pre_mir_instance_bodies) = mono.instances.into_parts();
+    mono.state.diagnostics.return_if_err()?;
+    let (instances, pre_mir_instance_bodies) = mono.state.instances.into_parts();
     Ok(MonomorphizedProgram {
         program,
         instances,
         pre_mir_instance_bodies,
-        generated_drop_instances: mono.generated_drop_instances,
-        type_context: mono.type_context,
-        source_map: mono.source_map,
+        generated_drop_instances: mono.state.generated_drop_instances,
+        type_context: mono.state.type_context,
+        source_map: mono.state.source_map,
     })
 }
 
@@ -111,27 +111,28 @@ pub(crate) fn monomorphize_with_crates(
         ..
     } = program;
     let mut mono = Monomorphizer::with_type_context(type_context);
-    mono.crate_kind = crate_kind;
-    mono.overflow_checks = overflow_checks;
-    mono.root_crate_id = root_crate_id;
-    mono.source_map = source_map;
-    mono.normalization_env = normalization_env.into();
-    mono.identity_context = identity_context;
-    mono.resolver = resolver;
+    mono.env.crate_kind = crate_kind;
+    mono.env.overflow_checks = overflow_checks;
+    mono.env.root_crate_id = root_crate_id;
+    mono.state.source_map = source_map;
+    mono.env.normalization_env = normalization_env.into();
+    mono.env.identity_context = identity_context;
+    mono.env.resolver = resolver;
     let program = mono.process_with_crates(program.into_program(), crate_ctx);
-    mono.diagnostics.return_if_err()?;
-    let (instances, pre_mir_instance_bodies) = mono.instances.into_parts();
+    mono.state.diagnostics.return_if_err()?;
+    let (instances, pre_mir_instance_bodies) = mono.state.instances.into_parts();
     Ok(MonomorphizedProgram {
         program,
         instances,
         pre_mir_instance_bodies,
-        generated_drop_instances: mono.generated_drop_instances,
-        type_context: mono.type_context,
-        source_map: mono.source_map,
+        generated_drop_instances: mono.state.generated_drop_instances,
+        type_context: mono.state.type_context,
+        source_map: mono.state.source_map,
     })
 }
 
-struct Monomorphizer {
+/// Read-only compilation environment and declaration tables seeded before specialization.
+struct MonoEnv {
     /// Production uses the explicit target kind; the standalone HIR API
     /// compiles a complete library without source visibility information.
     crate_kind: crate::CrateKind,
@@ -139,7 +140,6 @@ struct Monomorphizer {
     /// including bodies shipped by dependencies.
     overflow_checks: bool,
     root_crate_id: crate::ids::CrateId,
-    object_instances: HashMap<InstanceKey, demand::ObjectInstance>,
     language_items: crate::hir::HirLanguageItems,
     /// Concrete function payloads, selected exclusively by canonical identity.
     concrete_functions: HashMap<DefId, HirFunction>,
@@ -147,10 +147,6 @@ struct Monomorphizer {
     generic_functions: HashMap<DefId, HirFunction>,
     /// Source/display names for function symbols after their DefId has been selected.
     function_names_by_id: HashMap<DefId, String>,
-    /// Registry of concrete instances.
-    instances: InstanceRegistry,
-    /// Intern table for canonical type identities used at mono boundaries.
-    type_context: TypeContext,
     /// Canonicalization environment carried from inference into specialization.
     normalization_env: std::sync::Arc<TypeNormalizationEnv>,
     /// Stable product identities used for backend symbols and fingerprints.
@@ -159,8 +155,6 @@ struct Monomorphizer {
     resolver: ResolverTables,
     /// Resolver tables loaded from dependency crates.
     dependency_resolvers: Vec<ResolverTables>,
-    /// Counter for generating unique names
-    counter: u32,
     /// Trait implementations keyed by canonical trait identity.
     trait_impls: HashMap<DefId, Vec<HirImpl>>,
     /// Concrete implementation methods keyed by `(impl, trait member)`.
@@ -171,74 +165,95 @@ struct Monomorphizer {
     effective_trait_methods: HashMap<(DefId, DefId), DefId>,
     /// Standalone generic impls keyed by canonical impl identity.
     generic_impls: HashMap<DefId, HirImpl>,
-    /// Current local types keyed by canonical HIR local identity.
-    var_types: HashMap<HirLocalId, TypeId>,
     /// Nominal field types keyed by canonical struct/enum identity for recursive drop glue.
     nominal_field_types: HashMap<DefId, Vec<Type>>,
     /// Source spans for nominal fields used while materializing recursive drop glue.
     nominal_field_spans: HashMap<DefId, Vec<Option<crate::lexer::Span>>>,
-    /// Drop impl instance keys currently being specialized for automatic drop glue.
-    drop_monomorphization_in_progress: HashSet<(DefId, Vec<TypeId>)>,
-    /// Nominal types currently being expanded for field drop specialization.
-    drop_field_monomorphization_in_progress: HashSet<TypeId>,
     /// Canonical Drop trait identity from the effective language item registry.
     drop_trait_id: Option<DefId>,
     /// Canonical Drop member identity from the effective language item registry.
     drop_method_id: Option<DefId>,
+}
+
+/// Accumulated specialization outputs, interned types, diagnostics, and source spans.
+struct MonoState {
+    /// Registry of concrete instances.
+    instances: InstanceRegistry,
+    object_instances: HashMap<InstanceKey, demand::ObjectInstance>,
+    /// Intern table for canonical type identities used at mono boundaries.
+    type_context: TypeContext,
+    /// Counter for generating unique names
+    counter: u32,
     /// Exact Drop selections generated by mono, keyed by the concrete receiver type.
     generated_drop_instances: std::collections::BTreeMap<TypeId, GeneratedMethodInstance>,
     /// Selection failures discovered while monomorphizing generated method edges.
     diagnostics: Diagnostics,
     /// Session-only source locations consumed by MIR and diagnostics.
     source_map: SemanticSourceMap,
+}
+
+/// Transient per-body and recursive drop-glue traversal state.
+#[derive(Default)]
+struct MonoTraversal {
+    /// Current local types keyed by canonical HIR local identity.
+    var_types: HashMap<HirLocalId, TypeId>,
     current_function_owner: Option<DefId>,
+    /// Drop impl instance keys currently being specialized for automatic drop glue.
+    drop_monomorphization_in_progress: HashSet<(DefId, Vec<TypeId>)>,
+    /// Nominal types currently being expanded for field drop specialization.
+    drop_field_monomorphization_in_progress: HashSet<TypeId>,
+}
+
+struct Monomorphizer {
+    env: MonoEnv,
+    state: MonoState,
+    traversal: MonoTraversal,
 }
 
 impl Monomorphizer {
+    #[cfg(test)]
     fn new() -> Self {
-        Self {
-            crate_kind: crate::CrateKind::Lib,
-            overflow_checks: true,
-            root_crate_id: crate::ids::CrateId(0),
-            object_instances: HashMap::new(),
-            language_items: crate::hir::HirLanguageItems::default(),
-            concrete_functions: HashMap::new(),
-            generic_functions: HashMap::new(),
-            function_names_by_id: HashMap::new(),
-            var_types: HashMap::new(),
-            nominal_field_types: HashMap::new(),
-            nominal_field_spans: HashMap::new(),
-            instances: InstanceRegistry::new(),
-            type_context: TypeContext::new(),
-            normalization_env: Default::default(),
-            identity_context: CompilationIdentityContext::local_default(),
-            resolver: ResolverTables::default(),
-            dependency_resolvers: Vec::new(),
-            counter: 0,
-            trait_impls: HashMap::new(),
-            effective_trait_methods: HashMap::new(),
-            generic_impls: HashMap::new(),
-            drop_monomorphization_in_progress: HashSet::new(),
-            drop_field_monomorphization_in_progress: HashSet::new(),
-            drop_trait_id: None,
-            drop_method_id: None,
-            generated_drop_instances: std::collections::BTreeMap::new(),
-            diagnostics: Diagnostics::default(),
-            source_map: SemanticSourceMap::default(),
-            current_function_owner: None,
-        }
+        Self::with_type_context(TypeContext::new())
     }
 
     #[cfg(test)]
     fn with_source_map(mut self, source_map: SemanticSourceMap) -> Self {
-        self.source_map = source_map;
+        self.state.source_map = source_map;
         self
     }
 
     fn with_type_context(type_context: TypeContext) -> Self {
         Self {
-            type_context,
-            ..Self::new()
+            env: MonoEnv {
+                crate_kind: crate::CrateKind::Lib,
+                overflow_checks: true,
+                root_crate_id: crate::ids::CrateId(0),
+                language_items: crate::hir::HirLanguageItems::default(),
+                concrete_functions: HashMap::new(),
+                generic_functions: HashMap::new(),
+                function_names_by_id: HashMap::new(),
+                normalization_env: Default::default(),
+                identity_context: CompilationIdentityContext::local_default(),
+                resolver: ResolverTables::default(),
+                dependency_resolvers: Vec::new(),
+                trait_impls: HashMap::new(),
+                effective_trait_methods: HashMap::new(),
+                generic_impls: HashMap::new(),
+                nominal_field_types: HashMap::new(),
+                nominal_field_spans: HashMap::new(),
+                drop_trait_id: None,
+                drop_method_id: None,
+            },
+            state: MonoState {
+                instances: InstanceRegistry::new(),
+                object_instances: HashMap::new(),
+                type_context,
+                counter: 0,
+                generated_drop_instances: std::collections::BTreeMap::new(),
+                diagnostics: Diagnostics::default(),
+                source_map: SemanticSourceMap::default(),
+            },
+            traversal: MonoTraversal::default(),
         }
     }
 }

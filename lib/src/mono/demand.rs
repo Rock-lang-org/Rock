@@ -15,19 +15,23 @@ pub(super) struct ObjectInstance {
 
 impl Monomorphizer {
     pub(super) fn demand_object(&mut self, key: &InstanceKey) -> Option<InstanceId> {
-        if let Some(id) = self.instances.get(key) {
+        if let Some(id) = self.state.instances.get(key) {
             return Some(id);
         }
-        let object = self.object_instances.remove(key)?;
-        Some(self.instances.intern(key.clone(), |id| InstanceRecord {
-            id,
-            origin: key.origin.clone(),
-            substitution: key.substitution.clone(),
-            symbols: object.symbols,
-            declared: Some(object.declaration),
-            provided_by_object: true,
-            is_specialization: false,
-        }))
+        let object = self.state.object_instances.remove(key)?;
+        Some(
+            self.state
+                .instances
+                .intern(key.clone(), |id| InstanceRecord {
+                    id,
+                    origin: key.origin.clone(),
+                    substitution: key.substitution.clone(),
+                    symbols: object.symbols,
+                    declared: Some(object.declaration),
+                    provided_by_object: true,
+                    is_specialization: false,
+                }),
+        )
     }
 
     pub(super) fn demand_function(&mut self, id: DefId) -> Option<InstanceId> {
@@ -35,20 +39,22 @@ impl Monomorphizer {
         if let Some(instance) = self.demand_object(&key) {
             return Some(instance);
         }
-        let function = self.concrete_functions.get(&id)?.clone();
-        let name = self.function_names_by_id.get(&id)?.clone();
+        let function = self.env.concrete_functions.get(&id)?.clone();
+        let name = self.env.function_names_by_id.get(&id)?.clone();
         Some(self.register_function_instance(&name, &function))
     }
 
     pub(super) fn seed_function_roots(&mut self) {
         let mut roots = self
+            .env
             .concrete_functions
             .keys()
             .copied()
             .filter(|id| {
-                id.crate_id == self.root_crate_id
-                    && (self.crate_kind == CrateKind::Lib
+                id.crate_id == self.env.root_crate_id
+                    && (self.env.crate_kind == CrateKind::Lib
                         || self
+                            .env
                             .function_names_by_id
                             .get(id)
                             .is_some_and(|name| name == "main"))
@@ -61,14 +67,14 @@ impl Monomorphizer {
     }
 
     pub(super) fn seed_method_roots(&mut self, program: &HirProgram) {
-        if self.crate_kind != CrateKind::Lib {
+        if self.env.crate_kind != CrateKind::Lib {
             return;
         }
         let mut methods = program
             .impls
             .values()
             .filter(|imp| {
-                imp.id.crate_id == self.root_crate_id
+                imp.id.crate_id == self.env.root_crate_id
                     && imp.type_generics.is_empty()
                     && imp
                         .trait_arg_types
@@ -88,7 +94,7 @@ impl Monomorphizer {
         let mut defaults = program
             .traits
             .values()
-            .filter(|tr| tr.id.crate_id == self.root_crate_id)
+            .filter(|tr| tr.id.crate_id == self.env.root_crate_id)
             .flat_map(|tr| {
                 tr.methods.iter().filter_map(move |(name, method)| {
                     Self::should_register_method_instance(method).then_some((tr, name, method))
@@ -105,17 +111,17 @@ impl Monomorphizer {
     pub(super) fn finish_demanded_functions(&mut self, program: &mut HirProgram) {
         program.functions.clear();
         program.names.functions_by_name.clear();
-        for record in self.instances.records() {
+        for record in self.state.instances.records() {
             if record.provided_by_object || !record.substitution.is_empty() {
                 continue;
             }
             let InstanceOrigin::Function(id) = record.origin else {
                 continue;
             };
-            if !self.concrete_functions.contains_key(&id) {
+            if !self.env.concrete_functions.contains_key(&id) {
                 continue;
             }
-            if let Some(body) = self.instances.pre_mir_body(record.id) {
+            if let Some(body) = self.state.instances.pre_mir_body(record.id) {
                 program.functions.insert(id, body.clone());
                 program
                     .names
