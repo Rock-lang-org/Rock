@@ -10,9 +10,9 @@ use crate::{
         exe_name, ENV_FILE_NAME, ROCKC_BIN_NAME, ROCK_BIN_NAME, ROCK_LSP_BIN_NAME,
         SHELL_INIT_END_MARKER, SHELL_INIT_START_MARKER,
     },
-    fsutil::make_executable,
     home::{default_rockup_home, home_dir, RockupHome},
 };
+use rock_shared::fs::make_executable;
 
 pub(crate) fn ensure_shims(home: &RockupHome) -> Result<(), String> {
     fs::create_dir_all(home.bin_dir()).map_err(|e| {

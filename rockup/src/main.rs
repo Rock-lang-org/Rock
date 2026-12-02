@@ -2,7 +2,6 @@ mod cli;
 mod constants;
 mod dev;
 mod download;
-mod fsutil;
 mod home;
 mod layout;
 mod progress;
@@ -27,7 +26,7 @@ fn main() {
         let result = home::RockupHome::resolve()
             .and_then(|home| toolchain::proxy_toolchain_command(&home, binary, &arguments));
         match result {
-            Ok(status) => std::process::exit(fsutil::exit_code(status)),
+            Ok(status) => std::process::exit(rock_shared::process::exit_code(status)),
             Err(error) => {
                 eprintln!("Error: {}", error);
                 std::process::exit(1);

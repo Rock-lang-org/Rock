@@ -881,6 +881,7 @@ dependencies = [
  "dunce",
  "rock",
  "rock-lib",
+ "rock-shared",
  "tokio",
  "tower-lsp",
 ]
@@ -900,6 +901,7 @@ dependencies = [
  "clap",
  "dunce",
  "rock-lib",
+ "rock-shared",
 ]
 
 [[package]]

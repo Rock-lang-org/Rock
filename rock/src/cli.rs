@@ -148,24 +148,23 @@ pub(crate) struct LintArgs {
 
 /// `-A/-W/-D` occurrences as rockc arguments, in command-line order.
 pub(crate) fn ordered_lint_args(matches: &clap::ArgMatches) -> Vec<String> {
-    let mut ordered = Vec::new();
-    for (id, flag) in [("allow", "-A"), ("warn", "-W"), ("deny", "-D")] {
-        let (Some(indices), Some(values)) =
-            (matches.indices_of(id), matches.get_many::<String>(id))
-        else {
-            continue;
-        };
-        ordered.extend(
-            indices
-                .zip(values)
-                .map(|(index, name)| (index, flag, name.clone())),
-        );
-    }
-    ordered.sort_by_key(|(index, _, _)| *index);
-    ordered
-        .into_iter()
-        .flat_map(|(_, flag, name)| [flag.to_string(), name])
-        .collect()
+    rock_shared::cli::ordered_lint_entries(
+        &[("allow", "-A"), ("warn", "-W"), ("deny", "-D")],
+        |id| {
+            matches
+                .indices_of(id)
+                .zip(matches.get_many::<String>(id))
+                .into_iter()
+                .flat_map(|(indices, values)| {
+                    indices
+                        .zip(values)
+                        .map(|(index, name)| (index, name.clone()))
+                })
+        },
+    )
+    .into_iter()
+    .flat_map(|(flag, name)| [flag.to_string(), name])
+    .collect()
 }
 
 #[derive(Args, Debug)]

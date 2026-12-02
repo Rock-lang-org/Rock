@@ -1,3 +1,5 @@
+pub mod cli;
+
 #[cfg(feature = "manifest")]
 pub mod manifest;
 

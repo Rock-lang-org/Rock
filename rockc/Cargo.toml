@@ -8,5 +8,6 @@ homepage.workspace = true
 [dependencies]
 dunce = "1.0"
 rock-lib = { path = "../lib" }
+rock-shared = { path = "../rock-shared", default-features = false }
 
 clap = { workspace = true }

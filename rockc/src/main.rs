@@ -203,28 +203,24 @@ impl Config {
     {
         let matches = Config::command().try_get_matches_from(args)?;
         let mut config = Config::from_arg_matches(&matches)?;
-        let mut overrides = Vec::new();
-        for (id, level) in [
-            ("allow", LintLevel::Allow),
-            ("warn", LintLevel::Warn),
-            ("deny", LintLevel::Deny),
-        ] {
-            let (Some(indices), Some(values)) =
-                (matches.indices_of(id), matches.get_many::<String>(id))
-            else {
-                continue;
-            };
-            overrides.extend(
-                indices
-                    .zip(values)
-                    .map(|(index, name)| (index, level, name.clone())),
-            );
-        }
-        overrides.sort_by_key(|(index, _, _)| *index);
-        config.lint_overrides = overrides
-            .into_iter()
-            .map(|(_, level, name)| (level, name))
-            .collect();
+        config.lint_overrides = rock_shared::cli::ordered_lint_entries(
+            &[
+                ("allow", LintLevel::Allow),
+                ("warn", LintLevel::Warn),
+                ("deny", LintLevel::Deny),
+            ],
+            |id| {
+                matches
+                    .indices_of(id)
+                    .zip(matches.get_many::<String>(id))
+                    .into_iter()
+                    .flat_map(|(indices, values)| {
+                        indices
+                            .zip(values)
+                            .map(|(index, name)| (index, name.clone()))
+                    })
+            },
+        );
         Ok(config)
     }
 
@@ -303,20 +299,12 @@ fn diagnostics_from_message(message: impl Into<String>) -> Diagnostics {
 }
 
 fn parse_name_path(input: &str, flag: &str) -> Result<(String, PathBuf), Diagnostics> {
-    let Some((name, path)) = input.split_once('=') else {
-        return Err(diagnostics_from_message(format!(
+    rock_shared::cli::parse_name_path(input).map_err(|_| {
+        diagnostics_from_message(format!(
             "Invalid --{} format: '{}'. Expected name=path",
             flag, input
-        )));
-    };
-    if name.is_empty() || path.is_empty() {
-        return Err(diagnostics_from_message(format!(
-            "Invalid --{} format: '{}'. Expected name=path",
-            flag, input
-        )));
-    }
-
-    Ok((name.to_string(), PathBuf::from(path)))
+        ))
+    })
 }
 
 #[cfg(test)]

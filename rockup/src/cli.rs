@@ -2,9 +2,10 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
+use rock_shared::process::exit_code;
+
 use crate::{
     dev::package_dev_std,
-    fsutil::exit_code,
     home::{home_dir, RockupHome},
     shell::{
         ensure_shell_setup, ensure_shims, print_current_shell_activation_hint, render_env_script,
