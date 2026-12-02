@@ -5,12 +5,12 @@
 
 use std::time::Instant;
 
-pub(crate) struct PhaseTimer {
+pub struct PhaseTimer {
     last: Option<Instant>,
 }
 
 impl PhaseTimer {
-    pub(crate) fn from_env() -> Self {
+    pub fn from_env() -> Self {
         let enabled = std::env::var_os("ROCK_TIME_PHASES").is_some_and(|value| value != "0");
         Self {
             last: enabled.then(Instant::now),
@@ -18,7 +18,7 @@ impl PhaseTimer {
     }
 
     /// Reports the time spent since the previous lap under `phase`.
-    pub(crate) fn lap(&mut self, phase: &str) {
+    pub fn lap(&mut self, phase: &str) {
         let Some(last) = self.last else {
             return;
         };

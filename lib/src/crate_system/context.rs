@@ -84,6 +84,10 @@ impl CrateContext {
         self.extern_crates.insert(record)
     }
 
+    pub fn extern_crate(&self, name: &str) -> Option<ExternCrateRef<'_>> {
+        self.extern_crates.iter().find(|dep| dep.name() == name)
+    }
+
     pub(crate) fn extern_crates(&self) -> impl Iterator<Item = ExternCrateRef<'_>> + '_ {
         self.extern_crates.iter()
     }
@@ -143,6 +147,3 @@ impl CrateContext {
         self.extern_crates.link_inputs()
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -277,19 +277,6 @@ fn validate_artifact_expr(products: &CompilerProducts, expr: &mut HirExpr) -> Re
 }
 
 impl CrateContext {
-    pub(crate) fn load_product_artifact_from_path_as(
-        &mut self,
-        expected_name: &str,
-        artifact_path: PathBuf,
-    ) -> Result<(), String> {
-        let mut context = crate::type_context::TypeContext::new();
-        self.load_product_artifact_from_path_as_with_type_context(
-            expected_name,
-            artifact_path,
-            &mut context,
-        )
-    }
-
     pub(crate) fn load_product_artifact_from_path_as_with_type_context(
         &mut self,
         expected_name: &str,

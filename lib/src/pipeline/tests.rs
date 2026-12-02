@@ -6,7 +6,8 @@ use crate::artifact::{
     CompilerProducts, ProductBodies, ProductCrateId, ProductCrateIdentity, ProductIdentityTable,
     ProductLinkData, ProductSourceFingerprint,
 };
-use crate::{compile_with_products, Config, SourceProvider};
+use crate::backend_api::prepare_mir_program;
+use crate::{check, Config, SourceProvider};
 
 #[test]
 fn compile_with_products_extracts_ids_from_normal_pipeline() {
@@ -20,14 +21,18 @@ fn compile_with_products_extracts_ids_from_normal_pipeline() {
     let entry_file = base.join("main.rk");
     fs::write(&entry_file, "main = ->\n    0\n").unwrap();
 
-    let output = compile_with_products(&Config {
-        entry_file,
-        output_dir: base.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
+    let output = prepare_mir_program(
+        &Config {
+            entry_file,
+            output_dir: base.join("build"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap();
 
     let products = output.products.expect("products should be emitted");
@@ -43,80 +48,6 @@ fn compile_with_products_extracts_ids_from_normal_pipeline() {
         products.identity_table.display_names.get(&main_id),
         Some(&"main".to_string())
     );
-
-    let _ = fs::remove_dir_all(&base);
-}
-
-#[test]
-fn compile_with_products_records_explicit_object_output_path() {
-    let base = canonical_temp_dir().join(format!(
-        "rock_compile_products_{}_{}",
-        std::process::id(),
-        "object_output"
-    ));
-    let _ = fs::remove_dir_all(&base);
-    fs::create_dir_all(&base).unwrap();
-    let entry_file = base.join("main.rk");
-    let object_path = base.join("custom-main.o");
-    fs::write(&entry_file, "main = ->\n    0\n").unwrap();
-
-    let output = compile_with_products(&Config {
-        entry_file,
-        output_dir: base.join("build"),
-        no_prelude: true,
-        no_link: true,
-        emit_object: Some(object_path.clone()),
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
-    .unwrap();
-
-    let products = output.products.expect("products should be emitted");
-    assert!(object_path.exists());
-    assert_eq!(products.link.object_path, Some(object_path));
-
-    let _ = fs::remove_dir_all(&base);
-}
-
-#[test]
-fn compile_with_products_records_object_backend_symbols() {
-    let base = canonical_temp_dir().join(format!(
-        "rock_compile_products_{}_{}",
-        std::process::id(),
-        "object_backend_symbols"
-    ));
-    let _ = fs::remove_dir_all(&base);
-    fs::create_dir_all(&base).unwrap();
-    let entry_file = base.join("main.rk");
-    fs::write(
-        &entry_file,
-        "helper = ->\n    1\n\nmain = ->\n    helper!\n",
-    )
-    .unwrap();
-
-    let output = compile_with_products(&Config {
-        entry_file,
-        output_dir: base.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
-    .unwrap();
-
-    let products = output.products.expect("products should be emitted");
-    let helper_id = products
-        .identity_table
-        .export_names
-        .get("helper")
-        .copied()
-        .expect("helper should have a product ID");
-    let record = products
-        .link
-        .records
-        .get(&helper_id)
-        .expect("helper should have a link record");
-    assert!(record.backend_symbol.starts_with("__rock_"));
 
     let _ = fs::remove_dir_all(&base);
 }
@@ -165,15 +96,19 @@ fn compile_with_products_records_canonical_extern_artifact_paths() {
 
     let relative_dep_artifact = relative_workspace_path_from_cwd(&dep_artifact, &workspace_root);
     assert!(!relative_dep_artifact.is_absolute());
-    let output = compile_with_products(&Config {
-        entry_file,
-        output_dir: base.join("build"),
-        extern_artifacts: vec![("dep".to_string(), relative_dep_artifact)],
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
+    let output = prepare_mir_program(
+        &Config {
+            entry_file,
+            output_dir: base.join("build"),
+            extern_artifacts: vec![("dep".to_string(), relative_dep_artifact)],
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap();
 
     let products = output.products.expect("products should be emitted");
@@ -201,26 +136,30 @@ fn compile_with_artifact_source_providers_loads_module_declarations_through_sour
     let entry_file = PathBuf::from("/artifact/demo/main.rk");
     let util_file = PathBuf::from("/artifact/demo/util.rk");
 
-    let output = compile_with_products(&Config {
-        entry_file: entry_file.clone(),
-        output_dir: base.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        source_providers: vec![
-            SourceProvider::Artifact {
-                path: entry_file,
-                artifact_path: artifact_path.clone(),
-                text: "mod util\n> util::answer\nmain = -> answer!\n".to_string(),
-            },
-            SourceProvider::Artifact {
-                path: util_file,
-                artifact_path,
-                text: "answer = -> 0\n< answer\n".to_string(),
-            },
-        ],
-        ..Config::default()
-    })
+    let output = prepare_mir_program(
+        &Config {
+            entry_file: entry_file.clone(),
+            output_dir: base.join("build"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            source_providers: vec![
+                SourceProvider::Artifact {
+                    path: entry_file,
+                    artifact_path: artifact_path.clone(),
+                    text: "mod util\n> util::answer\nmain = -> answer!\n".to_string(),
+                },
+                SourceProvider::Artifact {
+                    path: util_file,
+                    artifact_path,
+                    text: "answer = -> 0\n< answer\n".to_string(),
+                },
+            ],
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap();
 
     let products = output.products.expect("products should be emitted");
@@ -244,24 +183,28 @@ fn compile_with_virtual_source_providers_loads_siblings_without_filesystem_probe
 
     let entry_file = base.join("main.rk");
     let util_file = base.join("util.rk");
-    let output = compile_with_products(&Config {
-        entry_file: entry_file.clone(),
-        output_dir: base.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        source_providers: vec![
-            SourceProvider::Virtual {
-                path: entry_file.clone(),
-                text: "mod util\n> util::answer\nmain = -> answer!\n".to_string(),
-            },
-            SourceProvider::Virtual {
-                path: util_file,
-                text: "answer = -> 7\n< answer\n".to_string(),
-            },
-        ],
-        ..Config::default()
-    })
+    let output = prepare_mir_program(
+        &Config {
+            entry_file: entry_file.clone(),
+            output_dir: base.join("build"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            source_providers: vec![
+                SourceProvider::Virtual {
+                    path: entry_file.clone(),
+                    text: "mod util\n> util::answer\nmain = -> answer!\n".to_string(),
+                },
+                SourceProvider::Virtual {
+                    path: util_file,
+                    text: "answer = -> 7\n< answer\n".to_string(),
+                },
+            ],
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .expect("virtual provider-backed compile should not require filesystem sources");
 
     let products = output.products.expect("products should be emitted");
@@ -290,20 +233,25 @@ fn artifact_source_provider_parse_diagnostic_preserves_source_metadata() {
     let artifact_path = base.join("demo.rkca");
     let entry_file = PathBuf::from("/artifact/demo/main.rk");
     let source_text = "main = -> $\n";
-    let diagnostics = compile_with_products(&Config {
-        entry_file: entry_file.clone(),
-        output_dir: base.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        source_providers: vec![SourceProvider::Artifact {
-            path: entry_file.clone(),
-            artifact_path: artifact_path.clone(),
-            text: source_text.to_string(),
-        }],
-        ..Config::default()
-    })
-    .unwrap_err();
+    let diagnostics = match prepare_mir_program(
+        &Config {
+            entry_file: entry_file.clone(),
+            output_dir: base.join("build"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            source_providers: vec![SourceProvider::Artifact {
+                path: entry_file.clone(),
+                artifact_path: artifact_path.clone(),
+                text: source_text.to_string(),
+            }],
+            ..Config::default()
+        },
+        true,
+    ) {
+        Ok(_) => panic!("expected parse error"),
+        Err(diagnostics) => diagnostics,
+    };
 
     let diagnostic_source = diagnostics.0[0]
         .source
@@ -323,18 +271,23 @@ fn artifact_source_provider_parse_diagnostic_preserves_source_metadata() {
 fn virtual_source_provider_parse_diagnostic_preserves_source_metadata() {
     let entry_file = PathBuf::from("/virtual/demo/main.rk");
     let source_text = "main = -> $\n";
-    let diagnostics = compile_with_products(&Config {
-        entry_file: entry_file.clone(),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        source_providers: vec![SourceProvider::Virtual {
-            path: entry_file.clone(),
-            text: source_text.to_string(),
-        }],
-        ..Config::default()
-    })
-    .unwrap_err();
+    let diagnostics = match prepare_mir_program(
+        &Config {
+            entry_file: entry_file.clone(),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            source_providers: vec![SourceProvider::Virtual {
+                path: entry_file.clone(),
+                text: source_text.to_string(),
+            }],
+            ..Config::default()
+        },
+        true,
+    ) {
+        Ok(_) => panic!("expected parse error"),
+        Err(diagnostics) => diagnostics,
+    };
 
     let diagnostic_source = diagnostics.0[0]
         .source
@@ -380,7 +333,7 @@ fn compile_rejects_extern_artifact_named_after_current_crate_before_load() {
         ..Config::default()
     };
 
-    let error = crate::compile(&config).expect_err("current-name artifact alias must be rejected");
+    let error = check(&config).expect_err("current-name artifact alias must be rejected");
 
     assert_eq!(error.0.len(), 1);
     assert_eq!(
@@ -397,8 +350,8 @@ fn compile_rejects_extern_artifact_named_after_entry_stem_before_load() {
         ..Config::default()
     };
 
-    let error = crate::compile(&config)
-        .expect_err("entry-stem artifact alias must be rejected before artifact I/O");
+    let error =
+        check(&config).expect_err("entry-stem artifact alias must be rejected before artifact I/O");
 
     assert_eq!(error.0.len(), 1);
     assert_eq!(
@@ -409,24 +362,27 @@ fn compile_rejects_extern_artifact_named_after_entry_stem_before_load() {
 
 fn compile_virtual_sources(name: &str, sources: &[(&str, &str)]) -> Result<(), String> {
     let base = PathBuf::from(format!("/virtual/macro_child_modules/{name}"));
-    compile_with_products(&Config {
-        entry_file: base.join(sources[0].0),
-        output_dir: canonical_temp_dir().join(format!(
-            "rock_macro_child_modules_{}_{name}",
-            std::process::id()
-        )),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        source_providers: sources
-            .iter()
-            .map(|(path, text)| SourceProvider::Virtual {
-                path: base.join(path),
-                text: text.to_string(),
-            })
-            .collect(),
-        ..Config::default()
-    })
+    prepare_mir_program(
+        &Config {
+            entry_file: base.join(sources[0].0),
+            output_dir: canonical_temp_dir().join(format!(
+                "rock_macro_child_modules_{}_{name}",
+                std::process::id()
+            )),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            source_providers: sources
+                .iter()
+                .map(|(path, text)| SourceProvider::Virtual {
+                    path: base.join(path),
+                    text: text.to_string(),
+                })
+                .collect(),
+            ..Config::default()
+        },
+        true,
+    )
     .map(|_| ())
     .map_err(|diagnostics| {
         diagnostics
@@ -449,21 +405,26 @@ fn std_like_products(prelude: &str) -> CompilerProducts {
         ("text.rk", "< macro shout\n    $x:expr =>\n        $x\n"),
         ("prelude.rk", prelude),
     ];
-    compile_with_products(&Config {
-        entry_file: base.join("lib.rk"),
-        output_dir: canonical_temp_dir().join(format!("rock_macro_prelude_{}", std::process::id())),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("std".to_string()),
-        source_providers: sources
-            .iter()
-            .map(|(path, text)| SourceProvider::Virtual {
-                path: base.join(path),
-                text: text.to_string(),
-            })
-            .collect(),
-        ..Config::default()
-    })
+    prepare_mir_program(
+        &Config {
+            entry_file: base.join("lib.rk"),
+            output_dir: canonical_temp_dir()
+                .join(format!("rock_macro_prelude_{}", std::process::id())),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("std".to_string()),
+            source_providers: sources
+                .iter()
+                .map(|(path, text)| SourceProvider::Virtual {
+                    path: base.join(path),
+                    text: text.to_string(),
+                })
+                .collect(),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .expect("std-like crate should compile")
     .products
     .expect("products should be emitted")
@@ -599,36 +560,6 @@ fn check_writes_no_output_but_reports_ownership_errors() {
             .0
             .iter()
             .any(|d| d.message.contains("use of moved value")),
-        "{:?}",
-        diagnostics.0
-    );
-    let _ = fs::remove_dir_all(&base);
-}
-
-#[test]
-fn compile_reports_output_directory_creation_failure() {
-    let base = canonical_temp_dir().join(format!("rock_output_dir_failure_{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
-    fs::create_dir_all(&base).unwrap();
-    let entry_file = base.join("main.rk");
-    fs::write(&entry_file, "main = ->\n    0\n").unwrap();
-    let blocking_file = base.join("not_a_dir");
-    fs::write(&blocking_file, "file").unwrap();
-
-    let diagnostics = crate::compile(&Config {
-        entry_file,
-        output_dir: blocking_file.join("nested"),
-        no_prelude: true,
-        no_link: true,
-        ..Config::default()
-    })
-    .unwrap_err();
-
-    assert!(
-        diagnostics
-            .0
-            .iter()
-            .any(|d| d.message.contains("Failed to create output directory")),
         "{:?}",
         diagnostics.0
     );

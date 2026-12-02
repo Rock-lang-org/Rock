@@ -116,6 +116,21 @@ impl CrateContext {
         self.load_product_artifact_from_header_inner(None, artifact_path, &header, Some(context))
     }
 
+    pub fn load_product_artifact_from_path_as(
+        &mut self,
+        expected_name: &str,
+        artifact_path: PathBuf,
+    ) -> Result<(), String> {
+        let mut context = crate::type_context::TypeContext::new();
+        let header = ProductArtifactHeader::read_from_path_bounded(&artifact_path)?;
+        self.load_product_artifact_from_header_as_with_type_context(
+            expected_name,
+            artifact_path,
+            &header,
+            Some(&mut context),
+        )
+    }
+
     pub(crate) fn load_product_artifact_from_header_as_with_type_context(
         &mut self,
         expected_name: &str,

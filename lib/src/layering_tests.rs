@@ -144,7 +144,17 @@ fn artifact_does_not_depend_on_pipeline() {
 }
 
 #[test]
-fn check_pipeline_does_not_depend_on_llvm_or_codegen() {
+fn rock_lib_has_no_llvm_or_codegen_dependency() {
+    let manifest_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let manifest = fs::read_to_string(&manifest_path).expect("Cargo.toml must be readable");
+    assert!(
+        !manifest.contains("inkwell"),
+        "lib/Cargo.toml must not depend on inkwell"
+    );
+    assert!(
+        !manifest.contains("llvm-sys"),
+        "lib/Cargo.toml must not depend on llvm-sys"
+    );
     let mir_prep_path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("src")
         .join("pipeline")

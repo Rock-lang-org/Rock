@@ -14,10 +14,10 @@ use crate::artifact::ProductCrateIdentity;
 pub(crate) use context::StagedProductCrateIds;
 pub(crate) use extern_artifacts::{load_extern_artifacts, validate_extern_artifact_names};
 
-pub(crate) use extern_store::{
-    DependencyLinkInputs, ExternCrateBodies, ExternCrateLink, ExternCrateMetadata,
-    ExternCrateRecord, ExternCrateRef, ExternCrateStore,
+pub use extern_store::{
+    DependencyLinkInputs, ExternBodyProviders, ExternCrateLink, ExternCrateMetadata, ExternCrateRef,
 };
+pub(crate) use extern_store::{ExternCrateBodies, ExternCrateRecord, ExternCrateStore};
 
 /// Context for managing loaded external crate artifacts.
 #[derive(Debug, Clone)]

@@ -17,20 +17,20 @@ use crate::{analysis, mir, mono};
 use super::frontend::{compile_frontend, FrontendOutput};
 use super::{CompileOutput, Config, DebugPrint};
 
-pub(crate) struct PreparedMirProgram {
-    pub(crate) ast: Program,
-    pub(crate) mir_program: mir::MirProgram,
-    pub(crate) products: Option<CompilerProducts>,
-    pub(crate) product_id_remap: Option<ProductIdRemap>,
-    pub(crate) diagnostic_sources: DiagnosticSourceMap,
-    pub(crate) link_inputs: DependencyLinkInputs,
-    pub(crate) target: Target,
-    pub(crate) warnings: Diagnostics,
+pub struct PreparedMirProgram {
+    pub ast: Program,
+    pub mir_program: mir::MirProgram,
+    pub products: Option<CompilerProducts>,
+    pub product_id_remap: Option<ProductIdRemap>,
+    pub diagnostic_sources: DiagnosticSourceMap,
+    pub link_inputs: DependencyLinkInputs,
+    pub target: Target,
+    pub warnings: Diagnostics,
 }
 
 /// Runs frontend, monomorphization, MIR building, borrow checking, and MIR
 /// contract validation without touching LLVM.
-pub(crate) fn prepare_mir_program(
+pub fn prepare_mir_program(
     config: &Config,
     emit_products: bool,
 ) -> Result<PreparedMirProgram, Diagnostics> {

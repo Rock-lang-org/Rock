@@ -15,6 +15,7 @@ members = [
   "rockc",
   "rock",
   "rock-workspace",
+  "rock-codegen-llvm",
   "lib",
   "rockup",
   "rock-shared",

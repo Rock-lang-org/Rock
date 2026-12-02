@@ -14,7 +14,7 @@ use crate::macro_expansion::proc_macro::ProcMacroArtifact;
 use crate::types::Type;
 
 #[derive(Debug, Clone)]
-pub(crate) struct ExternCrateMetadata {
+pub struct ExternCrateMetadata {
     interface: ArtifactCrateInterface,
     resolver: ResolverTables,
     prelude_export_ids: BTreeMap<String, ArtifactExport>,
@@ -71,11 +71,11 @@ impl ExternCrateMetadata {
         self
     }
 
-    pub(crate) fn interface(&self) -> &ArtifactCrateInterface {
+    pub fn interface(&self) -> &ArtifactCrateInterface {
         &self.interface
     }
 
-    pub(crate) fn resolver(&self) -> &ResolverTables {
+    pub fn resolver(&self) -> &ResolverTables {
         &self.resolver
     }
 
@@ -87,7 +87,7 @@ impl ExternCrateMetadata {
         &self.proc_macros
     }
 
-    pub(crate) fn language_items(&self) -> &HirLanguageItems {
+    pub fn language_items(&self) -> &HirLanguageItems {
         &self.language_items
     }
 }
@@ -98,7 +98,7 @@ pub(crate) struct ExternCrateBodies {
 }
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct ExternBodyProviders {
+pub struct ExternBodyProviders {
     generic_functions_by_id: BTreeMap<DefId, HirFunction>,
     traits_with_defaults_by_id: BTreeMap<DefId, HirTrait>,
     generic_impls_by_id: BTreeMap<DefId, HirImpl>,
@@ -155,7 +155,7 @@ impl ExternBodyProviders {
         self.generic_functions_by_id.get(&id)
     }
 
-    pub(crate) fn traits_with_defaults(&self) -> &BTreeMap<DefId, HirTrait> {
+    pub fn traits_with_defaults(&self) -> &BTreeMap<DefId, HirTrait> {
         &self.traits_with_defaults_by_id
     }
 
@@ -171,7 +171,7 @@ pub(crate) enum ExternCrateLinkage {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct ExternCrateLink {
+pub struct ExternCrateLink {
     linkage: ExternCrateLinkage,
     backend_symbols: BTreeMap<DefId, String>,
 }
@@ -202,7 +202,7 @@ impl ExternCrateLink {
         }
     }
 
-    pub(crate) fn backend_symbol(&self, id: DefId) -> Option<&str> {
+    pub fn backend_symbol(&self, id: DefId) -> Option<&str> {
         self.backend_symbols.get(&id).map(String::as_str)
     }
 
@@ -298,7 +298,7 @@ impl ExternCrateRecord {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct ExternCrateRef<'a> {
+pub struct ExternCrateRef<'a> {
     crate_id: CrateId,
     name: &'a str,
     record: &'a ExternCrateRecord,
@@ -313,31 +313,31 @@ impl<'a> ExternCrateRef<'a> {
         }
     }
 
-    pub(crate) fn crate_id(&self) -> CrateId {
+    pub fn crate_id(&self) -> CrateId {
         self.crate_id
     }
 
-    pub(crate) fn name(&self) -> &'a str {
+    pub fn name(&self) -> &'a str {
         self.name
     }
 
-    pub(crate) fn metadata(&self) -> &'a ExternCrateMetadata {
+    pub fn metadata(&self) -> &'a ExternCrateMetadata {
         self.record.metadata()
     }
 
-    pub(crate) fn root_exports(&self) -> &'a BTreeMap<String, ArtifactExport> {
+    pub fn root_exports(&self) -> &'a BTreeMap<String, ArtifactExport> {
         &self.record.metadata().interface().root_export_ids
     }
 
-    pub(crate) fn prelude_exports(&self) -> &'a BTreeMap<String, ArtifactExport> {
+    pub fn prelude_exports(&self) -> &'a BTreeMap<String, ArtifactExport> {
         self.record.metadata().prelude_export_ids()
     }
 
-    pub(crate) fn body_providers(&self) -> &'a ExternBodyProviders {
+    pub fn body_providers(&self) -> &'a ExternBodyProviders {
         self.record.bodies().providers()
     }
 
-    pub(crate) fn link(&self) -> &'a ExternCrateLink {
+    pub fn link(&self) -> &'a ExternCrateLink {
         self.record.link()
     }
 
@@ -393,7 +393,7 @@ impl<'a> ExternCrateRef<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct DependencyLinkInputs {
+pub struct DependencyLinkInputs {
     pub object_crate_names: Vec<String>,
     pub object_paths: Vec<PathBuf>,
 }
