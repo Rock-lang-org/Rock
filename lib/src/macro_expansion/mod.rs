@@ -57,11 +57,11 @@ fn expand_macros_in_scope(
 ) -> Result<Program, Diagnostics> {
     let mut depth = 0;
     let mut module = program.module;
+    let mut registry = module_registry(&module, context, scope);
 
     while module.has_macro_invoc() {
         let mut decls = HashMap::new();
         let mut proc_macros = HashMap::new();
-        let registry = module_registry(&module, context, scope);
 
         for (i, top_level) in module.top_levels.iter().enumerate() {
             if let TopLevel::MacroInvoc(invocation) = &top_level {
@@ -90,7 +90,11 @@ fn expand_macros_in_scope(
                 }
             }
         }
-        module = expand_macros_once(module, &decls, &proc_macros, context)?;
+        let registry_changed;
+        (module, registry_changed) = expand_macros_once(module, &decls, &proc_macros, context)?;
+        if registry_changed {
+            registry = module_registry(&module, context, scope);
+        }
 
         depth += 1;
 
@@ -108,7 +112,6 @@ fn expand_macros_in_scope(
         }
     }
 
-    let registry = module_registry(&module, context, scope);
     expression::expand_module_expressions(&mut module, &registry, context)?;
 
     // Macro imports are fully consumed by expansion; later passes
@@ -189,7 +192,8 @@ fn expand_macros_once(
     decls: &HashMap<usize, (MacroDecl, Vec<Token>, Span)>,
     proc_macros: &HashMap<usize, (ProcMacroRegistryEntry, Vec<Token>, Span)>,
     context: &MacroExpansionContext<'_>,
-) -> Result<Module, Diagnostics> {
+) -> Result<(Module, bool), Diagnostics> {
+    let mut registry_changed = false;
     let results = module
         .top_levels
         .into_iter()
@@ -197,26 +201,36 @@ fn expand_macros_once(
         .map(|(i, top_level)| match top_level {
             TopLevel::MacroInvoc(_) => {
                 if let Some((decl, args, invoc_span)) = decls.get(&i) {
-                    return expand_top_level(decl, args.clone(), invoc_span.clone(), context);
+                    return expand_top_level(decl, args.clone(), invoc_span.clone(), context)
+                        .map(|items| (items, true));
                 }
 
                 let Some((entry, args, invoc_span)) = proc_macros.get(&i) else {
-                    return Ok(vec![top_level]);
+                    return Ok((vec![top_level], false));
                 };
 
                 expand_proc_macro_top_level(entry, args, invoc_span.clone(), context)
+                    .map(|items| (items, true))
             }
-            _ => Ok(vec![top_level]),
+            _ => Ok((vec![top_level], false)),
         })
         .collect::<Vec<_>>();
 
     module.top_levels = vec![];
 
     for result in results {
-        module.top_levels.extend(result?);
+        let (items, was_expanded) = result?;
+        if was_expanded
+            && items
+                .iter()
+                .any(|item| matches!(item, TopLevel::MacroDecl(_) | TopLevel::Import(_)))
+        {
+            registry_changed = true;
+        }
+        module.top_levels.extend(items);
     }
 
-    Ok(module)
+    Ok((module, registry_changed))
 }
 
 fn expand_top_level(
@@ -229,12 +243,7 @@ fn expand_top_level(
     let (body, expansion_id) =
         expand_declarative_tokens(macro_decl, &args, invoc_span, parent, context)?;
 
-    let top_levels = parse_generated_top_levels(body, context, Some(expansion_id))?;
-    if top_levels.is_empty() {
-        return Err(Diagnostics::default());
-    }
-
-    Ok(top_levels)
+    parse_generated_top_levels(body, context, Some(expansion_id))
 }
 
 /// Records one expansion of `macro_decl`, matches `args` against its arms in
@@ -391,6 +400,10 @@ fn parse_generated_top_levels(
         .iter()
         .rev()
         .find(|token| !matches!(token.token_type, TokenType::Eol | TokenType::Indent(_)));
+
+    if last_content_token.is_none() {
+        return Ok(Vec::new());
+    }
 
     if matches!(
         last_content_token.map(|token| &token.token_type),

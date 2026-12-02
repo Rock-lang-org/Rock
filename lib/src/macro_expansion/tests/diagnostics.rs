@@ -247,3 +247,53 @@ fn expression_macro_depth_limit_stops_runaway_expansion() {
 
     assert!(diagnostics.contains("depth exceeded"));
 }
+
+#[test]
+fn empty_top_level_declarative_expansion_succeeds_without_silent_error() {
+    let input = r#"macro gen_fns
+    $($name:ident)* =>
+        $($name = -> 1)*
+%gen_fns
+main = -> 0"#;
+    let expected = r#"macro gen_fns
+    $($name:ident)* =>
+        $($name = -> 1)*
+main = -> 0"#;
+
+    assert_expands_to(input, expected);
+}
+
+#[test]
+fn macro_generating_macro_import_refreshes_registry_for_later_iterations() {
+    let config = test_config();
+    let imported_macro = match parse_string("macro answer\n    =>\n        main = -> 42\n", &config)
+        .unwrap()
+        .module
+        .top_levels
+        .remove(0)
+    {
+        TopLevel::MacroDecl(decl) => decl,
+        other => panic!("expected macro decl, got {other:?}"),
+    };
+    let context = MacroExpansionContext::new(&config).with_importable_macro(
+        MacroKey {
+            origin: MacroOrigin::Dependency("dep".to_string()),
+            path: vec!["answer".to_string()],
+        },
+        imported_macro,
+    );
+    let input = r#"macro bring_in
+    =>
+        > dep::answer
+%bring_in
+%answer"#;
+    let program = parse_string(input, &config).unwrap();
+
+    let expanded = expand_macros_with_context(program, &context)
+        .expect("macro-generated macro import should refresh registry and expand");
+
+    assert!(expanded.module.top_levels.iter().any(|item| matches!(
+        item,
+        TopLevel::FunctionDecl(func) if func.name.name == "main"
+    )));
+}
