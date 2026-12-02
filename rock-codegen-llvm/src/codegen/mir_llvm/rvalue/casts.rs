@@ -2,13 +2,14 @@ use inkwell::values::BasicValueEnum;
 use inkwell::AddressSpace;
 
 use crate::codegen::{CodeGen, CodegenError};
-use crate::types::Type;
+use crate::ids::TypeId;
+use crate::type_context::Ty;
 
 impl<'ctx> CodeGen<'ctx> {
     fn validate_unicode_scalar(
         &self,
         value: inkwell::values::IntValue<'ctx>,
-        from_ty: &Type,
+        from_signed: bool,
     ) -> Result<(), CodegenError> {
         use inkwell::IntPredicate;
 
@@ -16,7 +17,7 @@ impl<'ctx> CodeGen<'ctx> {
         // Check before narrowing so large integers cannot wrap into valid scalars.
         let wide = self.context.i64_type();
         let value = if value.get_type().get_bit_width() < 64 {
-            if from_ty.is_signed_integer() {
+            if from_signed {
                 self.builder
                     .build_int_s_extend(value, wide, "char_value")
                     .map_err(error)?
@@ -86,15 +87,29 @@ impl<'ctx> CodeGen<'ctx> {
     pub(super) fn compile_mir_cast_value(
         &mut self,
         value: BasicValueEnum<'ctx>,
-        from_ty: &Type,
-        target_ty: &Type,
+        from_ty: TypeId,
+        target_ty: TypeId,
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
-        let to_llvm = self.llvm_type(target_ty)?;
-        let from_is_fat_pointer = self.is_fat_pointer_type(from_ty);
-        let target_is_fat_pointer = self.is_fat_pointer_type(target_ty);
+        let from_ty = self.normalize_projection_type_id(from_ty);
+        let target_ty = self.normalize_projection_type_id(target_ty);
+        let to_llvm = self.llvm_type_id(target_ty)?;
+        let from_is_fat_pointer = self.is_fat_pointer_type_id(from_ty);
+        let target_is_fat_pointer = self.is_fat_pointer_type_id(target_ty);
 
-        if from_ty.is_integer() && target_ty.is_float() {
-            if from_ty.is_signed_integer() {
+        let view = self.type_view();
+        let from_is_int = view.is_integer(from_ty);
+        let from_is_signed = view.is_signed_integer(from_ty);
+        let from_is_float = view.is_float(from_ty);
+        let from_is_char = view.is_char(from_ty);
+        let target_is_int = view.is_integer(target_ty);
+        let target_is_signed = view.is_signed_integer(target_ty);
+        let target_is_float = view.is_float(target_ty);
+        let target_is_char = view.is_char(target_ty);
+        let from_shape = view.ty(from_ty).clone();
+        let target_shape = view.ty(target_ty).clone();
+
+        if from_is_int && target_is_float {
+            if from_is_signed {
                 return Ok(self
                     .builder
                     .build_signed_int_to_float(
@@ -116,8 +131,8 @@ impl<'ctx> CodeGen<'ctx> {
                 .into());
         }
 
-        if from_ty.is_float() && target_ty.is_integer() {
-            if target_ty.is_signed_integer() {
+        if from_is_float && target_is_int {
+            if target_is_signed {
                 return Ok(self
                     .builder
                     .build_float_to_signed_int(
@@ -139,7 +154,7 @@ impl<'ctx> CodeGen<'ctx> {
                 .into());
         }
 
-        if matches!(from_ty, Type::Char) && target_ty.is_integer() {
+        if from_is_char && target_is_int {
             let from_width = value.into_int_value().get_type().get_bit_width();
             let to_width = to_llvm.into_int_type().get_bit_width();
             if from_width < to_width {
@@ -159,8 +174,8 @@ impl<'ctx> CodeGen<'ctx> {
             return Ok(value);
         }
 
-        if from_ty.is_integer() && matches!(target_ty, Type::Char) {
-            self.validate_unicode_scalar(value.into_int_value(), from_ty)?;
+        if from_is_int && target_is_char {
+            self.validate_unicode_scalar(value.into_int_value(), from_is_signed)?;
             let from_width = value.into_int_value().get_type().get_bit_width();
             let to_width = to_llvm.into_int_type().get_bit_width();
             if from_width < to_width {
@@ -180,11 +195,11 @@ impl<'ctx> CodeGen<'ctx> {
             return Ok(value);
         }
 
-        if from_ty.is_integer() && target_ty.is_integer() {
+        if from_is_int && target_is_int {
             let from_width = value.into_int_value().get_type().get_bit_width();
             let to_width = to_llvm.into_int_type().get_bit_width();
             if from_width < to_width {
-                if from_ty.is_signed_integer() {
+                if from_is_signed {
                     return Ok(self
                         .builder
                         .build_int_s_extend(value.into_int_value(), to_llvm.into_int_type(), "sext")
@@ -207,16 +222,16 @@ impl<'ctx> CodeGen<'ctx> {
             return Ok(value);
         }
 
-        if from_ty.is_float() && target_ty.is_float() {
+        if from_is_float && target_is_float {
             let from_value = value.into_float_value();
-            if matches!(from_ty, Type::F32) && matches!(target_ty, Type::F64) {
+            if matches!(from_shape, Ty::F32) && matches!(target_shape, Ty::F64) {
                 return Ok(self
                     .builder
                     .build_float_ext(from_value, self.context.f64_type(), "fpext")
                     .map_err(|e| CodegenError::from(format!("{}", e)))?
                     .into());
             }
-            if matches!(from_ty, Type::F64) && matches!(target_ty, Type::F32) {
+            if matches!(from_shape, Ty::F64) && matches!(target_shape, Ty::F32) {
                 return Ok(self
                     .builder
                     .build_float_trunc(from_value, self.context.f32_type(), "fptrunc")
@@ -230,26 +245,26 @@ impl<'ctx> CodeGen<'ctx> {
             if !matches!(value, BasicValueEnum::StructValue(_)) {
                 return Err(CodegenError::from(format!(
                     "MIR fat pointer cast expected slice-layout value from {} to {}",
-                    self.display_type_for_diagnostic(from_ty),
-                    self.display_type_for_diagnostic(target_ty)
+                    self.display_type_id_for_diagnostic(from_ty),
+                    self.display_type_id_for_diagnostic(target_ty)
                 )));
             }
             return Ok(value);
         }
 
-        if matches!(from_ty, Type::Pointer(_)) && matches!(target_ty, Type::Pointer(_)) {
+        if matches!(from_shape, Ty::Pointer(_)) && matches!(target_shape, Ty::Pointer(_)) {
             if from_is_fat_pointer || target_is_fat_pointer {
                 return Err(CodegenError::source_operation(format!(
                     "Cannot cast between thin and fat MIR pointers from {} to {}",
-                    self.display_type_for_diagnostic(from_ty),
-                    self.display_type_for_diagnostic(target_ty)
+                    self.display_type_id_for_diagnostic(from_ty),
+                    self.display_type_id_for_diagnostic(target_ty)
                 )));
             }
             let BasicValueEnum::PointerValue(pointer) = value else {
                 return Err(CodegenError::from(format!(
                     "MIR pointer-to-pointer cast expected pointer value from {} to {}",
-                    self.display_type_for_diagnostic(from_ty),
-                    self.display_type_for_diagnostic(target_ty)
+                    self.display_type_id_for_diagnostic(from_ty),
+                    self.display_type_id_for_diagnostic(target_ty)
                 )));
             };
             return Ok(self
@@ -263,19 +278,19 @@ impl<'ctx> CodeGen<'ctx> {
                 .into());
         }
 
-        if matches!(from_ty, Type::Pointer(_)) && target_ty.is_integer() {
+        if matches!(from_shape, Ty::Pointer(_)) && target_is_int {
             if from_is_fat_pointer {
                 return Err(CodegenError::source_operation(format!(
                     "Cannot cast fat MIR pointer {} to integer {}",
-                    self.display_type_for_diagnostic(from_ty),
-                    self.display_type_for_diagnostic(target_ty)
+                    self.display_type_id_for_diagnostic(from_ty),
+                    self.display_type_id_for_diagnostic(target_ty)
                 )));
             }
             let BasicValueEnum::PointerValue(pointer) = value else {
                 return Err(CodegenError::from(format!(
                     "MIR pointer-to-integer cast expected pointer value from {} to {}",
-                    self.display_type_for_diagnostic(from_ty),
-                    self.display_type_for_diagnostic(target_ty)
+                    self.display_type_id_for_diagnostic(from_ty),
+                    self.display_type_id_for_diagnostic(target_ty)
                 )));
             };
             return Ok(self
@@ -285,19 +300,19 @@ impl<'ctx> CodeGen<'ctx> {
                 .into());
         }
 
-        if from_ty.is_integer() && matches!(target_ty, Type::Pointer(_)) {
+        if from_is_int && matches!(target_shape, Ty::Pointer(_)) {
             if target_is_fat_pointer {
                 return Err(CodegenError::source_operation(format!(
                     "Cannot cast integer to fat MIR pointer {} from {}",
-                    self.display_type_for_diagnostic(target_ty),
-                    self.display_type_for_diagnostic(from_ty)
+                    self.display_type_id_for_diagnostic(target_ty),
+                    self.display_type_id_for_diagnostic(from_ty)
                 )));
             }
             let BasicValueEnum::IntValue(integer) = value else {
                 return Err(CodegenError::from(format!(
                     "MIR integer-to-pointer cast expected integer value from {} to {}",
-                    self.display_type_for_diagnostic(from_ty),
-                    self.display_type_for_diagnostic(target_ty)
+                    self.display_type_id_for_diagnostic(from_ty),
+                    self.display_type_id_for_diagnostic(target_ty)
                 )));
             };
             return Ok(self
@@ -311,24 +326,24 @@ impl<'ctx> CodeGen<'ctx> {
                 .into());
         }
 
-        if matches!(from_ty, Type::Reference { .. }) && target_is_fat_pointer {
-            let (data_ptr, len) = self.slice_parts_from_value(value, from_ty)?;
+        if matches!(from_shape, Ty::Reference { .. }) && target_is_fat_pointer {
+            let (data_ptr, len) = self.slice_parts_from_value_id(value, from_ty)?;
             return self.make_fat_slice_value(data_ptr, len);
         }
 
-        if matches!(from_ty, Type::Reference { .. }) && matches!(target_ty, Type::Pointer(_)) {
+        if matches!(from_shape, Ty::Reference { .. }) && matches!(target_shape, Ty::Pointer(_)) {
             if from_is_fat_pointer || target_is_fat_pointer {
                 return Err(CodegenError::source_operation(format!(
                     "Cannot cast fat MIR pointer {} to thin pointer {}",
-                    self.display_type_for_diagnostic(from_ty),
-                    self.display_type_for_diagnostic(target_ty)
+                    self.display_type_id_for_diagnostic(from_ty),
+                    self.display_type_id_for_diagnostic(target_ty)
                 )));
             }
             if !matches!(value, BasicValueEnum::PointerValue(_)) {
                 return Err(CodegenError::from(format!(
                     "MIR reference-to-pointer cast expected pointer value from {} to {}",
-                    self.display_type_for_diagnostic(from_ty),
-                    self.display_type_for_diagnostic(target_ty)
+                    self.display_type_id_for_diagnostic(from_ty),
+                    self.display_type_id_for_diagnostic(target_ty)
                 )));
             }
             return Ok(value);
@@ -340,8 +355,8 @@ impl<'ctx> CodeGen<'ctx> {
 
         Err(CodegenError::source_operation(format!(
             "Unsupported cast from {} to {}",
-            self.display_type_for_diagnostic(from_ty),
-            self.display_type_for_diagnostic(target_ty)
+            self.display_type_id_for_diagnostic(from_ty),
+            self.display_type_id_for_diagnostic(target_ty)
         )))
     }
 }

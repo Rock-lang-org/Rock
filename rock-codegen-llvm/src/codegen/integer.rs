@@ -5,7 +5,6 @@ use inkwell::values::{BasicValueEnum, IntValue};
 use inkwell::IntPredicate;
 
 use crate::intrinsics::{IntegerIntrinsic, IntegerMode, IntegerOp};
-use crate::types::Type;
 
 use super::{CodeGen, CodegenError};
 
@@ -23,17 +22,9 @@ impl<'ctx> CodeGen<'ctx> {
         } else {
             self.coerce_uint_widths(a, b)?
         };
-        let ty = match (a.get_type().get_bit_width(), signed) {
-            (8, true) => Type::I8,
-            (16, true) => Type::I16,
-            (32, true) => Type::I32,
-            (64, true) => Type::I64,
-            (8, false) => Type::U8,
-            (16, false) => Type::U16,
-            (32, false) => Type::U32,
-            (64, false) => Type::U64,
-            _ => return Err(CodegenError::internal("unsupported integer width")),
-        };
+        if !matches!(a.get_type().get_bit_width(), 8 | 16 | 32 | 64) {
+            return Err(CodegenError::internal("unsupported integer width"));
+        }
         self.compile_integer_intrinsic(
             IntegerIntrinsic {
                 op,
@@ -44,7 +35,7 @@ impl<'ctx> CodeGen<'ctx> {
                 },
             },
             &[a.into(), b.into()],
-            &[ty.clone(), ty],
+            signed,
         )
     }
 
@@ -81,18 +72,12 @@ impl<'ctx> CodeGen<'ctx> {
         &mut self,
         intrinsic: IntegerIntrinsic,
         args: &[BasicValueEnum<'ctx>],
-        types: &[Type],
+        signed: bool,
     ) -> Result<Option<BasicValueEnum<'ctx>>, CodegenError> {
         use IntegerOp::*;
         let err = |error: inkwell::builder::BuilderError| CodegenError::from(error.to_string());
-        if args.len() != intrinsic.arity() || types.len() != args.len() {
+        if args.len() != intrinsic.arity() {
             return Err(CodegenError::internal("invalid integer intrinsic arity"));
-        }
-        let signed = matches!(types[0], Type::I8 | Type::I16 | Type::I32 | Type::I64);
-        if !signed && !matches!(types[0], Type::U8 | Type::U16 | Type::U32 | Type::U64) {
-            return Err(CodegenError::internal(
-                "non-integer arithmetic intrinsic operand",
-            ));
         }
         let a = args[0].into_int_value();
         let ty = a.get_type();

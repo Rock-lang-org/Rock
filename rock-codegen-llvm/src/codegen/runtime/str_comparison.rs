@@ -2,21 +2,21 @@ use inkwell::values::BasicValueEnum;
 use inkwell::IntPredicate;
 
 use crate::codegen::{CodeGen, CodegenError};
-use crate::types::Type;
+use crate::ids::TypeId;
 
 impl<'ctx> CodeGen<'ctx> {
     pub(super) fn compile_str_comparison(
         &mut self,
         lhs: BasicValueEnum<'ctx>,
         rhs: BasicValueEnum<'ctx>,
-        lhs_ty: &Type,
+        lhs_ty: TypeId,
         negate: bool,
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
         let function = self
             .current_function
             .ok_or_else(|| CodegenError::from("No current function for string comparison"))?;
-        let (lhs_ptr, lhs_len) = self.slice_parts_from_value(lhs, lhs_ty)?;
-        let (rhs_ptr, rhs_len) = self.slice_parts_from_value(rhs, &Type::Str)?;
+        let (lhs_ptr, lhs_len) = self.slice_parts_from_value_id(lhs, lhs_ty)?;
+        let (rhs_ptr, rhs_len) = self.slice_parts_from_struct(rhs, "slice")?;
         let bool_ty = self.context.bool_type();
         let i8_ty = self.context.i8_type();
         let i64_ty = self.context.i64_type();

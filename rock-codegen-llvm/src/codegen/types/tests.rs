@@ -1,6 +1,11 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::types::Type;
+
+fn intern_test_type(codegen: &mut CodeGen<'_>, ty: &Type) -> TypeId {
+    codegen.type_context.intern_canonical_type(ty)
+}
 
 #[test]
 fn h3_layout_errors_propagate_for_symbolic_array_lengths() {
@@ -19,34 +24,29 @@ fn h3_layout_errors_propagate_for_symbolic_array_lengths() {
         let array = Type::Array(Box::new(Type::I64), len);
         let mut types = crate::type_context::TypeContext::new();
         let id = types.intern_canonical_type(&array);
+        let tuple_id = types.intern_canonical_type(&Type::Tuple(vec![array.clone()]));
+        let unit_id = types.intern_canonical_type(&Type::Unit);
+        let owner = DefId::new(CrateId(0), LocalDefId(2));
+        let struct_id = types.intern_canonical_type(&Type::Struct {
+            id: owner,
+            args: Vec::new(),
+        });
         codegen.set_type_context(types);
-        for result in [
-            codegen.llvm_type(&array),
-            codegen.llvm_type_id(id),
-            codegen.llvm_type(&Type::Tuple(vec![array.clone()])),
-        ] {
+        for result in [codegen.llvm_type_id(id), codegen.llvm_type_id(tuple_id)] {
             assert!(result.unwrap_err().message.contains("not concrete"));
         }
-        assert!(codegen
-            .callable_code_type(&[array.clone()], &Type::Unit)
-            .is_err());
-        assert!(codegen.callable_code_type(&[], &array).is_err());
+        assert!(codegen.callable_code_type_ids(&[id], unit_id).is_err());
+        assert!(codegen.callable_code_type_ids(&[], id).is_err());
         assert!(codegen
             .llvm_param_type(&crate::mir::MirParamAbi {
                 semantic_ty: id,
                 pass_mode: crate::mir::MirPassMode::Direct
             })
             .is_err());
-        let owner = DefId::new(CrateId(0), LocalDefId(2));
         codegen
             .nominal_layouts
             .register_struct(owner, vec![("items".to_string(), id)], Vec::new());
-        assert!(codegen
-            .llvm_type(&Type::Struct {
-                id: owner,
-                args: Vec::new()
-            })
-            .is_err());
+        assert!(codegen.llvm_type_id(struct_id).is_err());
         codegen.nominal_layouts.register_enum(
             owner,
             vec![crate::mir::MirEnumVariantLayout {
@@ -58,18 +58,24 @@ fn h3_layout_errors_propagate_for_symbolic_array_lengths() {
         assert!(codegen.enum_layout_types_by_id(owner, &[]).is_err());
     }
     for len in [0, 3] {
+        let valid_array_id = intern_test_type(
+            &mut codegen,
+            &Type::Array(Box::new(Type::I64), ArrayLen::Value(len)),
+        );
         assert_eq!(
             codegen
-                .llvm_type(&Type::Array(Box::new(Type::I64), ArrayLen::Value(len)))
+                .llvm_type_id(valid_array_id)
                 .unwrap()
                 .into_array_type()
                 .len(),
             len as u32
         );
     }
-    assert!(codegen
-        .llvm_type(&Type::Array(Box::new(Type::I64), ArrayLen::Value(u64::MAX)))
-        .is_err());
+    let overflow_array_id = intern_test_type(
+        &mut codegen,
+        &Type::Array(Box::new(Type::I64), ArrayLen::Value(u64::MAX)),
+    );
+    assert!(codegen.llvm_type_id(overflow_array_id).is_err());
 }
 
 use crate::ids::{AssocTypeId, CrateId, DefId, LocalDefId};
@@ -185,9 +191,12 @@ fn enum_payload_type_uses_codegen_type_id_layout() {
     };
     codegen.compile_program_from_mir(&mir).unwrap();
 
+    let i64_id = intern_test_type(&mut codegen, &Type::I64);
     assert_eq!(
-        codegen.enum_variant_payload_type_by_id(enum_id, &[Type::I64], 0),
-        Some(Type::I64),
+        codegen
+            .enum_variant_payload_type_id_by_id(enum_id, &[i64_id], 0)
+            .unwrap(),
+        Some(i64_id),
     );
 }
 
@@ -217,21 +226,27 @@ fn struct_substitution_by_id_uses_contract_generic_param_ids() {
     };
     codegen.compile_program_from_mir(&mir).unwrap();
 
-    let subst = codegen.struct_substitution_by_id(owner, &[Type::I64, Type::Bool]);
+    let subst = codegen
+        .nominal_layouts
+        .struct_substitution(owner, &[i64_id, bool_id]);
 
-    assert_eq!(subst.get(&first), Some(&Type::I64));
-    assert_eq!(subst.get(&second), Some(&Type::Bool));
+    assert_eq!(subst.get(&first), Some(&i64_id));
+    assert_eq!(subst.get(&second), Some(&bool_id));
 }
 
 #[test]
 fn test_llvm_type_for_slice_reference_is_fat() {
     let context = Context::create();
-    let codegen = CodeGen::new(&context, "test");
+    let mut codegen = CodeGen::new(&context, "test");
 
-    let ty = codegen.llvm_type(&Type::Reference {
-        mutable: false,
-        inner: Box::new(Type::Slice(Box::new(Type::I64))),
-    });
+    let ty_id = intern_test_type(
+        &mut codegen,
+        &Type::Reference {
+            mutable: false,
+            inner: Box::new(Type::Slice(Box::new(Type::I64))),
+        },
+    );
+    let ty = codegen.llvm_type_id(ty_id);
 
     assert!(matches!(ty.unwrap(), BasicTypeEnum::StructType(_)));
 }
@@ -239,24 +254,31 @@ fn test_llvm_type_for_slice_reference_is_fat() {
 #[test]
 fn test_llvm_type_for_str_reference_is_fat() {
     let context = inkwell::context::Context::create();
-    let codegen = CodeGen::new(&context, "test");
-    let ty = Type::Reference {
-        mutable: false,
-        inner: Box::new(Type::Str),
-    };
+    let mut codegen = CodeGen::new(&context, "test");
+    let ty_id = intern_test_type(
+        &mut codegen,
+        &Type::Reference {
+            mutable: false,
+            inner: Box::new(Type::Str),
+        },
+    );
 
-    assert!(codegen.llvm_type(&ty).unwrap().is_struct_type());
+    assert!(codegen.llvm_type_id(ty_id).unwrap().is_struct_type());
 }
 
 #[test]
 fn test_llvm_type_for_sized_reference_stays_thin() {
     let context = Context::create();
-    let codegen = CodeGen::new(&context, "test");
+    let mut codegen = CodeGen::new(&context, "test");
 
-    let ty = codegen.llvm_type(&Type::Reference {
-        mutable: false,
-        inner: Box::new(Type::I64),
-    });
+    let ty_id = intern_test_type(
+        &mut codegen,
+        &Type::Reference {
+            mutable: false,
+            inner: Box::new(Type::I64),
+        },
+    );
+    let ty = codegen.llvm_type_id(ty_id);
 
     assert!(matches!(ty.unwrap(), BasicTypeEnum::PointerType(_)));
 }
@@ -267,12 +289,14 @@ fn test_unknown_nominal_struct_id_fails_explicitly() {
     let mut codegen = CodeGen::new(&context, "test");
     codegen.set_type_context(crate::type_context::TypeContext::new());
 
-    let error = codegen
-        .llvm_type(&Type::Struct {
+    let struct_id = intern_test_type(
+        &mut codegen,
+        &Type::Struct {
             id: crate::ids::DefId::new(crate::ids::CrateId(99), crate::ids::LocalDefId(0)),
             args: Vec::new(),
-        })
-        .unwrap_err();
+        },
+    );
+    let error = codegen.llvm_type_id(struct_id).unwrap_err();
     assert!(error.message.contains("unknown nominal struct DefId"));
 }
 
@@ -280,11 +304,20 @@ fn test_unknown_nominal_struct_id_fails_explicitly() {
 fn resolve_projection_type_uses_contract_output_for_array_projection() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
-    let type_context = crate::type_context::TypeContext::new();
+    let mut type_context = crate::type_context::TypeContext::new();
     let trait_id = DefId::new(CrateId(1), LocalDefId(1));
     let assoc_type_id = AssocTypeId(0);
     let base_ty = Type::Array(Box::new(Type::I64), crate::types::ArrayLen::Value(3));
     let trait_args = vec![Type::I64];
+    let projection_id = type_context.intern_type(&Type::Projection {
+        ty: Box::new(base_ty.clone()),
+        trait_id,
+        assoc_type: AssociatedTypeKey {
+            owner: trait_id,
+            assoc_type_id,
+        },
+        trait_args: trait_args.clone(),
+    });
 
     load_projection_contract(
         &mut codegen,
@@ -296,21 +329,11 @@ fn resolve_projection_type_uses_contract_output_for_array_projection() {
         &Type::Bool,
     );
 
-    let projection = Type::Projection {
-        ty: Box::new(base_ty),
-        trait_id,
-        assoc_type: AssociatedTypeKey {
-            owner: trait_id,
-            assoc_type_id,
-        },
-        trait_args,
-    };
-
-    assert_eq!(codegen.resolve_projection_type(&projection), Type::Bool);
+    let resolved = codegen.normalize_projection_type_id(projection_id);
+    assert!(matches!(codegen.type_view().ty(resolved), Ty::Bool));
 }
 
 #[test]
-#[should_panic(expected = "missing MIR projection output")]
 fn resolve_projection_type_requires_contract_output_for_array_projection() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
@@ -318,27 +341,31 @@ fn resolve_projection_type_requires_contract_output_for_array_projection() {
     let local_trait_id = DefId::new(CrateId(1), LocalDefId(10));
     let assoc_type_id = AssocTypeId(0);
 
-    let projection = Type::Projection {
-        ty: Box::new(Type::Array(
-            Box::new(Type::I64),
-            crate::types::ArrayLen::Value(3),
-        )),
-        trait_id: local_trait_id,
-        assoc_type: AssociatedTypeKey {
-            owner: local_trait_id,
-            assoc_type_id,
+    let projection_id = intern_test_type(
+        &mut codegen,
+        &Type::Projection {
+            ty: Box::new(Type::Array(
+                Box::new(Type::I64),
+                crate::types::ArrayLen::Value(3),
+            )),
+            trait_id: local_trait_id,
+            assoc_type: AssociatedTypeKey {
+                owner: local_trait_id,
+                assoc_type_id,
+            },
+            trait_args: vec![Type::I64],
         },
-        trait_args: vec![Type::I64],
-    };
+    );
 
-    let _ = codegen.resolve_projection_type(&projection);
+    let err = codegen.llvm_type_id(projection_id).unwrap_err();
+    assert!(err.message.contains("backend-forbidden type"));
 }
 
 #[test]
 fn resolve_projection_type_uses_contract_output_without_projection_impls() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
-    let type_context = crate::type_context::TypeContext::new();
+    let mut type_context = crate::type_context::TypeContext::new();
     let trait_id = DefId::new(CrateId(1), LocalDefId(10));
     let assoc_type_id = AssocTypeId(0);
     let base_ty = Type::Struct {
@@ -346,6 +373,15 @@ fn resolve_projection_type_uses_contract_output_without_projection_impls() {
         args: vec![Type::I64],
     };
     let trait_args = vec![Type::Bool];
+    let projection_id = type_context.intern_type(&Type::Projection {
+        ty: Box::new(base_ty.clone()),
+        trait_id,
+        assoc_type: AssociatedTypeKey {
+            owner: trait_id,
+            assoc_type_id,
+        },
+        trait_args: trait_args.clone(),
+    });
 
     load_projection_contract(
         &mut codegen,
@@ -357,21 +393,11 @@ fn resolve_projection_type_uses_contract_output_without_projection_impls() {
         &Type::U8,
     );
 
-    let projection = Type::Projection {
-        ty: Box::new(base_ty),
-        trait_id,
-        assoc_type: AssociatedTypeKey {
-            owner: trait_id,
-            assoc_type_id,
-        },
-        trait_args,
-    };
-
-    assert_eq!(codegen.resolve_projection_type(&projection), Type::U8);
+    let resolved = codegen.normalize_projection_type_id(projection_id);
+    assert!(matches!(codegen.type_view().ty(resolved), Ty::U8));
 }
 
 #[test]
-#[should_panic(expected = "missing MIR projection output")]
 fn resolve_projection_type_requires_contract_output_for_named_projection() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
@@ -383,17 +409,21 @@ fn resolve_projection_type_requires_contract_output_for_named_projection() {
         args: vec![Type::I64],
     };
 
-    let projection = Type::Projection {
-        ty: Box::new(base_ty),
-        trait_id,
-        assoc_type: AssociatedTypeKey {
-            owner: trait_id,
-            assoc_type_id,
+    let projection_id = intern_test_type(
+        &mut codegen,
+        &Type::Projection {
+            ty: Box::new(base_ty),
+            trait_id,
+            assoc_type: AssociatedTypeKey {
+                owner: trait_id,
+                assoc_type_id,
+            },
+            trait_args: Vec::new(),
         },
-        trait_args: Vec::new(),
-    };
+    );
 
-    let _ = codegen.resolve_projection_type(&projection);
+    let err = codegen.llvm_type_id(projection_id).unwrap_err();
+    assert!(err.message.contains("backend-forbidden type"));
 }
 
 #[test]
@@ -409,18 +439,129 @@ fn resolve_projection_type_rejects_assoc_type_owned_by_different_trait() {
         args: Vec::new(),
     };
 
-    let projection = Type::Projection {
-        ty: Box::new(base_ty),
-        trait_id,
-        assoc_type: AssociatedTypeKey {
-            owner: other_trait_id,
-            assoc_type_id,
+    let projection_id = intern_test_type(
+        &mut codegen,
+        &Type::Projection {
+            ty: Box::new(base_ty),
+            trait_id,
+            assoc_type: AssociatedTypeKey {
+                owner: other_trait_id,
+                assoc_type_id,
+            },
+            trait_args: vec![],
         },
-        trait_args: vec![],
-    };
+    );
 
     assert!(matches!(
-        codegen.resolve_projection_type(&projection),
-        Type::Projection { .. }
+        codegen
+            .type_view()
+            .ty(codegen.normalize_projection_type_id(projection_id)),
+        Ty::Projection { .. }
     ));
+}
+
+#[test]
+fn llvm_type_id_lowers_nested_generic_structs_and_projections_without_structural_roundtrip() {
+    let context = Context::create();
+    let mut type_context = crate::type_context::TypeContext::new();
+    let inner_id = DefId::new(CrateId(1), LocalDefId(1));
+    let outer_id = DefId::new(CrateId(1), LocalDefId(2));
+    let trait_id = DefId::new(CrateId(1), LocalDefId(3));
+    let assoc_type_id = AssocTypeId(0);
+
+    let inner_param = GenericParamId {
+        owner: inner_id,
+        index: 0,
+    };
+    let outer_param = GenericParamId {
+        owner: outer_id,
+        index: 0,
+    };
+
+    let bool_id = type_context.intern_ty(Ty::Bool);
+    let u8_id = type_context.intern_ty(Ty::U8);
+    let i32_id = type_context.intern_ty(Ty::I32);
+    let inner_param_id = type_context.intern_ty(Ty::Generic(inner_param));
+    let outer_param_id = type_context.intern_ty(Ty::Generic(outer_param));
+
+    // Inner[U] { value: U }
+    // Outer[T] { nested: Inner[(T, U8)], projected: T::Item }
+    let tuple_t_u8 = type_context.intern_ty(Ty::Tuple(vec![outer_param_id, u8_id]));
+    let nested_inner = type_context.intern_ty(Ty::Struct {
+        id: inner_id,
+        args: vec![tuple_t_u8],
+    });
+    let outer_proj = type_context.intern_ty(Ty::Projection {
+        ty: outer_param_id,
+        trait_id,
+        assoc_type: AssociatedTypeKey {
+            owner: trait_id,
+            assoc_type_id,
+        },
+        trait_args: Vec::new(),
+    });
+    let concrete_outer = type_context.intern_ty(Ty::Struct {
+        id: outer_id,
+        args: vec![bool_id],
+    });
+
+    let mut backend_contract = MirBackendContract::default();
+    backend_contract.nominal_layouts.insert(
+        inner_id,
+        MirNominalLayout::Struct {
+            id: inner_id,
+            fields: vec![("value".to_string(), inner_param_id)],
+            generic_params: vec![inner_param],
+        },
+    );
+    backend_contract.nominal_layouts.insert(
+        outer_id,
+        MirNominalLayout::Struct {
+            id: outer_id,
+            fields: vec![
+                ("nested".to_string(), nested_inner),
+                ("projected".to_string(), outer_proj),
+            ],
+            generic_params: vec![outer_param],
+        },
+    );
+    backend_contract.projection_traits.insert(trait_id);
+    backend_contract.projection_outputs.insert(
+        MirProjectionKey {
+            base: bool_id,
+            trait_id,
+            assoc_type_id,
+            trait_args: Vec::new(),
+        },
+        i32_id,
+    );
+
+    let mut codegen = CodeGen::new(&context, "nested_scoped_generics");
+    let mir = MirProgram {
+        functions: BTreeMap::new(),
+        type_context,
+        backend_contract,
+    };
+    codegen.compile_program_from_mir(&mir).unwrap();
+
+    let lowered = codegen.llvm_type_id(concrete_outer).unwrap();
+    let struct_ty = lowered.into_struct_type();
+    let fields = struct_ty.get_field_types();
+    assert_eq!(fields.len(), 2);
+    // Field 0: Inner[(Bool, U8)] -> struct { struct { i1, i8 } }
+    let nested_struct = fields[0].into_struct_type().get_field_types()[0].into_struct_type();
+    assert_eq!(
+        nested_struct.get_field_types()[0]
+            .into_int_type()
+            .get_bit_width(),
+        1
+    );
+    assert_eq!(
+        nested_struct.get_field_types()[1]
+            .into_int_type()
+            .get_bit_width(),
+        8
+    );
+    // Field 1: Bool::Item -> I32 -> i32
+    assert_eq!(fields[1].into_int_type().get_bit_width(), 32);
 }

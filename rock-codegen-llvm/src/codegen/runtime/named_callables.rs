@@ -3,14 +3,15 @@ use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum};
 use inkwell::AddressSpace;
 
 use crate::codegen::{CodeGen, CodegenError};
+use crate::ids::TypeId;
 use crate::mir::{MirCallableSignature, MirParamAbi, MirPassMode};
-use crate::types::Type;
+use crate::type_context::Ty;
 
 impl<'ctx> CodeGen<'ctx> {
     pub(crate) fn materialize_named_callable(
         &mut self,
         name: &str,
-        ty: &Type,
+        ty: TypeId,
         signature: Option<&MirCallableSignature>,
     ) -> Result<Option<BasicValueEnum<'ctx>>, CodegenError> {
         let func = self
@@ -19,12 +20,13 @@ impl<'ctx> CodeGen<'ctx> {
             .copied()
             .ok_or_else(|| CodegenError::from(format!("Unknown function: {}", name)))?;
 
-        let (param_types, ret_type) = match ty {
-            Type::Function { params, ret, .. } => (params.clone(), ret.as_ref().clone()),
+        let (param_types, ret_type) = match self.type_view().ty(ty) {
+            Ty::Function { params, ret, .. } => (params.clone(), *ret),
             _ => {
                 return Err(CodegenError::from(format!(
                     "Expected function type for '{}', got {}",
-                    name, ty
+                    name,
+                    self.display_type_id_for_diagnostic(ty)
                 )))
             }
         };
@@ -41,11 +43,7 @@ impl<'ctx> CodeGen<'ctx> {
             }
         }
 
-        let wrapper_key = (
-            name.to_string(),
-            self.intern_structural_type(ty),
-            signature.clone(),
-        );
+        let wrapper_key = (name.to_string(), ty, signature.clone());
 
         let wrapper = if let Some(wrapper) = self.function_value_wrappers.get(&wrapper_key).copied()
         {
@@ -58,7 +56,7 @@ impl<'ctx> CodeGen<'ctx> {
             );
             let wrapper_fn = self.module.add_function(
                 &wrapper_name,
-                self.callable_code_type(&param_types, &ret_type)?,
+                self.callable_code_type_ids(&param_types, ret_type)?,
                 None,
             );
             wrapper_fn.set_linkage(Linkage::Internal);
@@ -88,24 +86,21 @@ impl<'ctx> CodeGen<'ctx> {
                 .build_call(func, &call_args, "named_callable")
                 .map_err(|e| CodegenError::from(format!("Failed to build wrapper call: {}", e)))?;
 
-            match ret_type {
-                Type::Unit => {
-                    self.builder.build_return(None).map_err(|e| {
-                        CodegenError::from(format!("Failed to return wrapper unit: {}", e))
-                    })?;
-                }
-                _ => {
-                    let ret = result
-                        .try_as_basic_value()
-                        .left()
-                        .ok_or(CodegenError::from(
-                            "Wrapper expected a return value but got void",
-                        ))?;
-                    let ret = self.coerce_value(ret, self.llvm_type(&ret_type)?)?;
-                    self.builder.build_return(Some(&ret)).map_err(|e| {
-                        CodegenError::from(format!("Failed to return wrapper value: {}", e))
-                    })?;
-                }
+            if self.type_view().is_unit(ret_type) {
+                self.builder.build_return(None).map_err(|e| {
+                    CodegenError::from(format!("Failed to return wrapper unit: {}", e))
+                })?;
+            } else {
+                let ret = result
+                    .try_as_basic_value()
+                    .left()
+                    .ok_or(CodegenError::from(
+                        "Wrapper expected a return value but got void",
+                    ))?;
+                let ret = self.coerce_value(ret, self.llvm_type_id(ret_type)?)?;
+                self.builder.build_return(Some(&ret)).map_err(|e| {
+                    CodegenError::from(format!("Failed to return wrapper value: {}", e))
+                })?;
             }
 
             self.current_function = saved_function;

@@ -1,31 +1,43 @@
 use inkwell::values::BasicValueEnum;
 
 use crate::codegen::{CodeGen, CodegenError};
-use crate::types::Type;
+use crate::ids::TypeId;
+use crate::type_context::Ty;
 
 impl<'ctx> CodeGen<'ctx> {
     pub(super) fn compile_array_unpack(
         &mut self,
         values: &[BasicValueEnum<'ctx>],
-        types: &[Type],
-        result: &Type,
+        arg_type_ids: &[TypeId],
+        result: TypeId,
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
-        let ([value], [Type::Array(element, length)], Type::Tuple(fields)) =
-            (values, types, result)
+        let ([value], [arg_ty]) = (values, arg_type_ids) else {
+            return Err(CodegenError::from(
+                "ArrayUnpack requires one array and a tuple result",
+            ));
+        };
+        let (
+            Ty::Array {
+                inner: element,
+                len: length,
+            },
+            Ty::Tuple(fields),
+        ) = (self.type_view().ty(*arg_ty), self.type_view().ty(result))
         else {
             return Err(CodegenError::from(
                 "ArrayUnpack requires one array and a tuple result",
             ));
         };
         if length.concrete() != Some(fields.len() as u64)
-            || fields.iter().any(|field| field != element.as_ref())
+            || fields.iter().any(|field| field != element)
         {
             return Err(CodegenError::from(
                 "ArrayUnpack result must contain every array element exactly once",
             ));
         }
-        let mut tuple = self.llvm_type(result)?.into_struct_type().get_undef();
-        for index in 0..fields.len() {
+        let field_count = fields.len();
+        let mut tuple = self.llvm_type_id(result)?.into_struct_type().get_undef();
+        for index in 0..field_count {
             let field = self
                 .builder
                 .build_extract_value(value.into_array_value(), index as u32, "unpack_element")

@@ -516,18 +516,9 @@ impl<'ctx> CodeGen<'ctx> {
                 }
                 let value = match rvalue {
                     Rvalue::Use(Operand::Constant(Constant::Callable(callable))) => {
-                        let structural = self.structural_type_for(ty);
-                        self.compile_mir_callable_constant(function, callable, &structural)?
+                        self.compile_mir_callable_constant(function, callable, ty)?
                     }
-                    _ => {
-                        let structural = self.structural_type_for(ty);
-                        self.compile_mir_rvalue_with_expected(
-                            function,
-                            context,
-                            rvalue,
-                            &structural,
-                        )?
-                    }
+                    _ => self.compile_mir_rvalue_with_expected(function, context, rvalue, ty)?,
                 };
                 let coerced = self.coerce_value(value, self.llvm_type_id(ty)?)?;
                 self.builder
@@ -567,8 +558,11 @@ impl<'ctx> CodeGen<'ctx> {
             return Ok(false);
         }
 
-        let array_ty = self.structural_type_for(destination_ty);
-        let crate::types::Type::Array(element_ty, len) = &array_ty else {
+        let crate::type_context::Ty::Array {
+            inner: element_ty,
+            len,
+        } = *self.type_view().ty(destination_ty)
+        else {
             return Ok(false);
         };
         if len
@@ -579,10 +573,10 @@ impl<'ctx> CodeGen<'ctx> {
             return Ok(false);
         }
 
-        let element_llvm_ty = self.llvm_type(element_ty)?;
+        let element_llvm_ty = self.llvm_type_id(element_ty)?;
         let element = self.compile_mir_operand(function, context, &operands[0])?;
         let element = self.coerce_value(element, element_llvm_ty)?;
-        let array_llvm_ty = self.llvm_type(&array_ty)?;
+        let array_llvm_ty = self.llvm_type_id(destination_ty)?;
         let index_ty = self.context.i64_type();
         let index = self
             .builder

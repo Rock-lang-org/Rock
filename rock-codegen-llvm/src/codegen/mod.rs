@@ -31,7 +31,6 @@ use inkwell::values::FunctionValue;
 
 use crate::ids::{DefId, TypeId};
 use crate::mir::{MirCallableKey, MirCallableSignature, MirFunctionId, MirProjectionKey};
-use crate::types::Type;
 
 use callable_symbols::CallableSymbols;
 use nominal_layouts::NominalLayouts;
@@ -107,17 +106,10 @@ impl<'ctx> CodeGen<'ctx> {
         crate::type_context::TypeView::new(self.type_context())
     }
 
-    pub(crate) fn structural_type_for(&self, ty: TypeId) -> Type {
-        self.type_context().type_for(ty)
-    }
-
-    pub(crate) fn display_type_for_diagnostic(&self, ty: &Type) -> String {
+    pub(crate) fn display_type_id_for_diagnostic(&self, ty: TypeId) -> String {
+        let structural = self.type_context().type_for(ty);
         let context = crate::type_services::display::TypeDisplayContext::default();
-        crate::type_services::display::display_type_with_context(ty, &context).to_string()
-    }
-
-    pub(crate) fn intern_structural_type(&mut self, ty: &Type) -> TypeId {
-        self.type_context.intern_type(ty)
+        crate::type_services::display::display_type_with_context(&structural, &context).to_string()
     }
 
     #[cfg(test)]

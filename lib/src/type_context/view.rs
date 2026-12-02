@@ -38,6 +38,10 @@ impl<'a> TypeView<'a> {
         self.context.id_for_type(ty)
     }
 
+    pub fn find_ty(&self, ty: &Ty) -> Option<TypeId> {
+        self.context.find_ty(ty)
+    }
+
     #[cfg(test)]
     pub fn callable_kind(&self, id: TypeId) -> Option<CallableKind> {
         match self.ty(id) {
@@ -59,7 +63,6 @@ impl<'a> TypeView<'a> {
         matches!(self.ty(id), Ty::Slice(_))
     }
 
-    #[cfg(test)]
     pub fn is_fat_pointer_shape(&self, id: TypeId) -> bool {
         match self.ty(id) {
             Ty::Reference { inner, .. } | Ty::Pointer(inner) => {
@@ -67,6 +70,37 @@ impl<'a> TypeView<'a> {
             }
             _ => false,
         }
+    }
+
+    pub fn is_unit(&self, id: TypeId) -> bool {
+        matches!(self.ty(id), Ty::Unit)
+    }
+
+    pub fn is_integer(&self, id: TypeId) -> bool {
+        matches!(
+            self.ty(id),
+            Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64 | Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64
+        )
+    }
+
+    pub fn is_signed_integer(&self, id: TypeId) -> bool {
+        matches!(self.ty(id), Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64)
+    }
+
+    pub fn is_float(&self, id: TypeId) -> bool {
+        matches!(self.ty(id), Ty::F32 | Ty::F64)
+    }
+
+    pub fn is_bool(&self, id: TypeId) -> bool {
+        matches!(self.ty(id), Ty::Bool)
+    }
+
+    pub fn is_char(&self, id: TypeId) -> bool {
+        matches!(self.ty(id), Ty::Char)
+    }
+
+    pub fn is_function(&self, id: TypeId) -> bool {
+        matches!(self.ty(id), Ty::Function { .. })
     }
 
     pub fn is_copy(&self, id: TypeId) -> bool {

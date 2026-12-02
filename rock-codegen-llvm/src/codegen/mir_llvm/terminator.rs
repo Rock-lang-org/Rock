@@ -4,11 +4,12 @@ use inkwell::AddressSpace;
 use inkwell::IntPredicate;
 
 use crate::codegen::{CodeGen, CodegenError};
+use crate::ids::TypeId;
 use crate::mir::{
     BasicBlockId, Constant, MirCallable, MirCallableKey, MirFunction, MirIntrinsicId, MirParamAbi,
     MirPassMode, Operand, Place, Terminator,
 };
-use crate::types::Type;
+use crate::type_context::Ty;
 
 use super::MirFunctionContext;
 
@@ -106,7 +107,7 @@ impl<'ctx> CodeGen<'ctx> {
         }
 
         let (_, place_ty) = self.compile_mir_place_local_id(ctx, place)?;
-        if matches!(self.structural_type_for(place_ty), Type::Function { .. }) {
+        if self.type_view().is_function(place_ty) {
             return self.compile_mir_closure_env_drop(ctx, place, target);
         }
         if !Self::mir_place_is_projected_return_place(function, place)
@@ -166,7 +167,7 @@ impl<'ctx> CodeGen<'ctx> {
         target: BasicBlockId,
     ) -> Result<(), CodegenError> {
         let ptr_ty = self.context.ptr_type(inkwell::AddressSpace::default());
-        let (place_ptr, _) = self.compile_mir_place_local(ctx, place)?;
+        let (place_ptr, _) = self.compile_mir_place_local_id(ctx, place)?;
         let callable = self
             .builder
             .build_load(self.callable_type(), place_ptr, "mir_drop_callable")
@@ -257,10 +258,10 @@ impl<'ctx> CodeGen<'ctx> {
         destination: &Place,
         target: BasicBlockId,
     ) -> Result<(), CodegenError> {
-        let (destination_ptr, destination_ty) = self.compile_mir_place_local(ctx, destination)?;
+        let (destination_ptr, destination_ty) =
+            self.compile_mir_place_local_id(ctx, destination)?;
         let result = if let Operand::Constant(Constant::Callable(callable)) = func {
             if let Some(intrinsic) = Self::mir_callable_intrinsic(callable) {
-                let (_, destination_ty_id) = self.compile_mir_place_local_id(ctx, destination)?;
                 let arg_type_ids = args
                     .iter()
                     .map(|arg| self.mir_operand_ty_id(ctx, arg))
@@ -280,16 +281,16 @@ impl<'ctx> CodeGen<'ctx> {
                     intrinsic.clone(),
                     &compiled_args,
                     &arg_type_ids,
-                    destination_ty_id,
+                    destination_ty,
                 )?;
-                if !matches!(destination_ty, Type::Unit) {
+                if !self.type_view().is_unit(destination_ty) {
                     let value = value.ok_or_else(|| {
                         CodegenError::from(format!(
                             "MIR intrinsic '{}' returned no value",
                             intrinsic
                         ))
                     })?;
-                    let coerced = self.coerce_value(value, self.llvm_type(&destination_ty)?)?;
+                    let coerced = self.coerce_value(value, self.llvm_type_id(destination_ty)?)?;
                     self.builder
                         .build_store(destination_ptr, coerced)
                         .map_err(|e| {
@@ -325,35 +326,30 @@ impl<'ctx> CodeGen<'ctx> {
                     .map_err(|e| CodegenError::from(format!("Failed to build MIR call: {}", e)))?
             }
         } else {
-            let callable_ty = self.mir_operand_ty(ctx, func)?;
-            let Type::Function {
+            let callable_ty = self.mir_operand_ty_id(ctx, func)?;
+            let Ty::Function {
                 params: param_types,
                 ret: ret_ty,
                 callable_kind,
                 ..
-            } = callable_ty
+            } = self.type_view().ty(callable_ty).clone()
             else {
                 return Err(CodegenError::layout(format!(
                     "MIR call expected function operand, got {}",
-                    self.display_type_for_diagnostic(&callable_ty)
+                    self.display_type_id_for_diagnostic(callable_ty)
                 )));
             };
             let callable_val = self.compile_mir_operand(function, ctx, func)?;
-            let expected_param_ids = param_types
+            let expected_params = param_types
                 .iter()
-                .map(|ty| self.type_context().id_for_type(ty))
-                .collect::<Option<Vec<_>>>();
-            let expected_params = expected_param_ids.as_ref().map(|ids| {
-                ids.iter()
-                    .copied()
-                    .map(|semantic_ty| MirParamAbi {
-                        semantic_ty,
-                        pass_mode: MirPassMode::Direct,
-                    })
-                    .collect::<Vec<_>>()
-            });
+                .copied()
+                .map(|semantic_ty| MirParamAbi {
+                    semantic_ty,
+                    pass_mode: MirPassMode::Direct,
+                })
+                .collect::<Vec<_>>();
             let compiled_args =
-                self.compile_mir_call_args(function, ctx, args, expected_params.as_deref())?;
+                self.compile_mir_call_args(function, ctx, args, Some(&expected_params))?;
             let ptr_ty = self.context.ptr_type(AddressSpace::default());
             let (code_ptr, env_ptr) = if callable_val.is_struct_value() {
                 let callable = callable_val.into_struct_value();
@@ -382,7 +378,7 @@ impl<'ctx> CodeGen<'ctx> {
             let call = self
                 .builder
                 .build_indirect_call(
-                    self.callable_code_type(&param_types, &ret_ty)?,
+                    self.callable_code_type_ids(&param_types, ret_ty)?,
                     code_ptr,
                     &all_args,
                     "mir_indirect_call",
@@ -398,13 +394,16 @@ impl<'ctx> CodeGen<'ctx> {
             call
         };
 
-        let destination_is_unit = matches!(&destination_ty, Type::Unit)
-            || matches!(&destination_ty, Type::Tuple(elements) if elements.is_empty());
+        let destination_is_unit = match self.type_view().ty(destination_ty) {
+            Ty::Unit => true,
+            Ty::Tuple(elements) if elements.is_empty() => true,
+            _ => false,
+        };
         if !destination_is_unit {
             let value = result.try_as_basic_value().left().ok_or_else(|| {
                 CodegenError::from("MIR call expected a return value but got void")
             })?;
-            let coerced = self.coerce_value(value, self.llvm_type(&destination_ty)?)?;
+            let coerced = self.coerce_value(value, self.llvm_type_id(destination_ty)?)?;
             self.builder
                 .build_store(destination_ptr, coerced)
                 .map_err(|e| {
@@ -429,15 +428,15 @@ impl<'ctx> CodeGen<'ctx> {
             .enumerate()
             .map(|(index, arg)| {
                 let expected_param = expected_params.and_then(|params| params.get(index));
-                let expected_ty =
-                    expected_param.map(|param| self.structural_type_for(param.semantic_ty));
-                let value = match (arg, expected_ty.as_ref()) {
-                    (
-                        Operand::Constant(Constant::Callable(callable)),
-                        Some(expected_ty @ Type::Function { .. }),
-                    ) => self.compile_mir_callable_constant(function, callable, expected_ty)?,
+                let expected_ty = expected_param.map(|param| param.semantic_ty);
+                let value = match (arg, expected_ty) {
+                    (Operand::Constant(Constant::Callable(callable)), Some(expected_ty))
+                        if self.type_view().is_function(expected_ty) =>
+                    {
+                        self.compile_mir_callable_constant(function, callable, expected_ty)?
+                    }
                     _ => {
-                        if let Some(ref expected_ty) = expected_ty {
+                        if let Some(expected_ty) = expected_ty {
                             if let Some(value) = self.compile_mir_array_ref_to_slice_arg(
                                 function,
                                 ctx,
@@ -528,39 +527,52 @@ impl<'ctx> CodeGen<'ctx> {
         function: &MirFunction,
         ctx: &MirFunctionContext<'ctx>,
         arg: &Operand,
-        expected_ty: &Type,
+        expected_ty: TypeId,
     ) -> Result<Option<BasicValueEnum<'ctx>>, CodegenError> {
-        let Type::Slice(expected_elem) = self.resolve_projection_type(expected_ty) else {
+        let resolved_expected = self.normalize_projection_type_id(expected_ty);
+        let Ty::Slice(expected_elem) = *self.type_view().ty(resolved_expected) else {
             return Ok(None);
         };
+        let expected_elem = self.normalize_projection_type_id(expected_elem);
 
-        let actual_ty = self.mir_operand_ty(ctx, arg)?;
-        let (array_elem, len, array_ptr) = match self.resolve_projection_type(&actual_ty) {
-            Type::Reference { inner, .. } => {
-                let Type::Array(array_elem, len) = inner.as_ref() else {
+        let actual_ty = self.mir_operand_ty_id(ctx, arg)?;
+        let resolved_actual = self.normalize_projection_type_id(actual_ty);
+        let (array_ty_id, array_elem, len, array_ptr) = match *self.type_view().ty(resolved_actual)
+        {
+            Ty::Reference { inner, .. } => {
+                let resolved_inner = self.normalize_projection_type_id(inner);
+                let Ty::Array {
+                    inner: array_elem,
+                    len,
+                } = *self.type_view().ty(resolved_inner)
+                else {
                     return Ok(None);
                 };
                 let array_ptr = self
                     .compile_mir_operand(function, ctx, arg)?
                     .into_pointer_value();
-                (array_elem.clone(), *len, array_ptr)
+                (resolved_inner, array_elem, len, array_ptr)
             }
-            Type::Array(array_elem, len) => {
+            Ty::Array {
+                inner: array_elem,
+                len,
+            } => {
                 let (Operand::Copy(place) | Operand::Move(place)) = arg else {
                     return Ok(None);
                 };
                 let array_ptr = self.compile_mir_place_address(ctx, place)?;
-                (array_elem, len, array_ptr)
+                (resolved_actual, array_elem, len, array_ptr)
             }
             _ => return Ok(None),
         };
 
-        if array_elem.as_ref() != expected_elem.as_ref() {
+        let array_elem = self.normalize_projection_type_id(array_elem);
+        if array_elem != expected_elem {
             return Ok(None);
         }
 
         let zero = self.context.i64_type().const_int(0, false);
-        let array_ty = self.llvm_type(&Type::Array(array_elem, len))?;
+        let array_ty = self.llvm_type_id(array_ty_id)?;
         let data_ptr = unsafe {
             self.builder
                 .build_gep(array_ty, array_ptr, &[zero, zero], "mir_array_slice_arg")

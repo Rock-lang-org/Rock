@@ -2,15 +2,16 @@ use inkwell::values::BasicValueEnum;
 use inkwell::{AtomicOrdering, AtomicRMWBinOp, FloatPredicate, IntPredicate};
 
 use crate::codegen::{CodeGen, CodegenError};
+use crate::ids::TypeId;
 use crate::mir::MirIntrinsicId;
-use crate::types::Type;
+use crate::type_context::Ty;
 
 impl<'ctx> CodeGen<'ctx> {
     pub(crate) fn compile_intrinsic_values(
         &mut self,
         intrinsic: MirIntrinsicId,
         compiled_args: &[BasicValueEnum<'ctx>],
-        ret_ty: &Type,
+        ret_ty: TypeId,
     ) -> Result<Option<BasicValueEnum<'ctx>>, CodegenError> {
         match intrinsic {
             MirIntrinsicId::I8Add
@@ -351,9 +352,15 @@ impl<'ctx> CodeGen<'ctx> {
                         "PtrFromParts requires a pointer and length",
                     ));
                 };
-                if len.get_type().get_bit_width() != 64
-                    || !matches!(ret_ty, Type::Pointer(inner) if matches!(inner.as_ref(), Type::Slice(_) | Type::Str))
-                {
+                let is_wide_ptr = matches!(
+                    self.type_view().ty(ret_ty),
+                    Ty::Pointer(inner)
+                        if matches!(
+                            self.type_view().ty(self.normalize_projection_type_id(*inner)),
+                            Ty::Slice(_) | Ty::Str
+                        )
+                );
+                if len.get_type().get_bit_width() != 64 || !is_wide_ptr {
                     return Err(CodegenError::backend_contract(
                         "invalid raw wide-pointer signature",
                     ));
