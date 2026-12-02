@@ -22,14 +22,14 @@ where
         let (tokens, _) = match self.precedent.process(tokens) {
             Ok(result) => result,
             Err(e) => {
-                super::track_error(&e);
+                tokens.track_error(&e);
                 return Err(e);
             }
         };
         match self.parser.process(tokens) {
             Ok(result) => Ok(result),
             Err(e) => {
-                super::track_error(&e);
+                tokens.track_error(&e);
                 Err(e)
             }
         }

@@ -34,11 +34,11 @@ pub fn make_ctx(input: &str) -> ParseCtx<'static> {
 pub fn ident_parser() -> impl FnMut(ParseCtx) -> IResult<TokenType> {
     |ctx: ParseCtx| {
         let (ctx, token) = ctx.consume()?;
-        match token.token_type {
-            TokenType::Ident(_) => Ok((ctx, token.token_type)),
+        match &token.token_type {
+            TokenType::Ident(_) => Ok((ctx, token.token_type.clone())),
             _ => Err(crate::parser::engine::ParseError::UnexpectedToken(
                 "Ident".to_string(),
-                token,
+                token.clone(),
             )),
         }
     }
@@ -48,11 +48,11 @@ pub fn ident_parser() -> impl FnMut(ParseCtx) -> IResult<TokenType> {
 pub fn number_parser() -> impl FnMut(ParseCtx) -> IResult<TokenType> {
     |ctx: ParseCtx| {
         let (ctx, token) = ctx.consume()?;
-        match token.token_type {
-            TokenType::Number(_) => Ok((ctx, token.token_type)),
+        match &token.token_type {
+            TokenType::Number(_) => Ok((ctx, token.token_type.clone())),
             _ => Err(crate::parser::engine::ParseError::UnexpectedToken(
                 "Number".to_string(),
-                token,
+                token.clone(),
             )),
         }
     }
@@ -62,11 +62,11 @@ pub fn number_parser() -> impl FnMut(ParseCtx) -> IResult<TokenType> {
 pub fn string_parser() -> impl FnMut(ParseCtx) -> IResult<TokenType> {
     |ctx: ParseCtx| {
         let (ctx, token) = ctx.consume()?;
-        match token.token_type {
-            TokenType::String(_) => Ok((ctx, token.token_type)),
+        match &token.token_type {
+            TokenType::String(_) => Ok((ctx, token.token_type.clone())),
             _ => Err(crate::parser::engine::ParseError::UnexpectedToken(
                 "String".to_string(),
-                token,
+                token.clone(),
             )),
         }
     }

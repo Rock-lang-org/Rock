@@ -88,7 +88,7 @@ pub fn r#impl(stream: Input) -> IResult<Impl> {
     if implementation.for_.is_some() && !matches!(implementation.name, ParseType::Type(_)) {
         return Err(ParseError::UnexpectedToken(
             "trait name before 'for'".to_string(),
-            start.seek()?,
+            start.seek()?.clone(),
         ));
     }
     Ok((rest, implementation))

@@ -73,7 +73,7 @@ pub fn lambda_decl(stream: Input) -> IResult<LambdaDecl> {
 }
 
 fn parameters(stream: Input) -> IResult<Vec<Pattern>> {
-    if stream.inside_inline_argument_list {
+    if stream.expr_ctx.arg_list.is_inline() {
         // At a call site, commas separate arguments rather than extending a
         // bare lambda's parameter list: `visit values, value !-> ...`.
         // Parenthesized lambdas reset this context and can have many parameters.
@@ -270,8 +270,8 @@ pub fn function_sig(stream: Input) -> IResult<FunctionSig> {
 /// ordinary function signature.
 pub fn extern_sig(stream: Input) -> IResult<FunctionSig> {
     let (rest, link_name) = match stream.consume() {
-        Ok((rest, token)) => match token.token_type {
-            TokenType::String(symbol) => (rest, Some(symbol)),
+        Ok((rest, token)) => match &token.token_type {
+            TokenType::String(symbol) => (rest, Some(symbol.clone())),
             _ => (stream, None),
         },
         Err(_) => (stream, None),

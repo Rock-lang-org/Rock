@@ -82,7 +82,7 @@ fn enum_item(stream: Input) -> IResult<(EnumVariant, Option<LanguageItemMarker>)
         if matches!(stream.seek()?.token_type, TokenType::Ident(ref name) if name == "lang") {
             return Err(ParseError::HardError(
                 "language item marker must apply to exactly one member".to_string(),
-                stream.seek()?.span,
+                stream.seek()?.span.clone(),
             ));
         }
         stream

@@ -61,7 +61,7 @@ impl Parser for TokenType {
         } else {
             Err(ParseError::UnexpectedToken(
                 token_type_description(self),
-                token,
+                token.clone(),
             ))
         }
     }

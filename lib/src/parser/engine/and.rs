@@ -22,14 +22,14 @@ where
         let (tokens, output1) = match self.parser1.process(tokens) {
             Ok(result) => result,
             Err(e) => {
-                super::track_error(&e);
+                tokens.track_error(&e);
                 return Err(e);
             }
         };
         let (tokens, output2) = match self.parser2.process(tokens) {
             Ok(result) => result,
             Err(e) => {
-                super::track_error(&e);
+                tokens.track_error(&e);
                 return Err(e);
             }
         };

@@ -32,7 +32,7 @@ pub fn macro_entry(stream: Input) -> IResult<MacroEntry> {
         .process(stream)?;
     let boundary_span = stream
         .seek()
-        .map(|token| token.span)
+        .map(|token| token.span.clone())
         .unwrap_or_else(|_| stream.eof_span());
     body.push(MacroFragment::Token(Token {
         token_type: TokenType::Eof,

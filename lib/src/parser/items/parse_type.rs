@@ -47,14 +47,14 @@ fn parse_type_after_arrow(stream: Input) -> IResult<ParseType> {
     ) {
         return Err(ParseError::UnexpectedToken(
             "type expression after '->'".to_string(),
-            token,
+            token.clone(),
         ));
     }
     parse_type(stream)
 }
 
 fn parse_type_application(stream: Input) -> IResult<ParseType> {
-    let restrict_literals = stream.no_literal_type_args;
+    let initial_mode = stream.type_arg_mode;
     let (mut stream, constructor) = parse_type_atom(stream)?;
     let mut args = Vec::new();
     let constructor_span = type_span(&constructor);
@@ -67,7 +67,7 @@ fn parse_type_application(stream: Input) -> IResult<ParseType> {
 
         let (mut next_stream, arg) = parse_type_atom(stream)?;
         // A literal allowed after a comma does not lift the restriction for what follows.
-        next_stream.no_literal_type_args = restrict_literals;
+        next_stream.type_arg_mode = initial_mode;
         end_span = type_span(&arg);
         args.push(arg);
         stream = next_stream;
@@ -78,11 +78,10 @@ fn parse_type_application(stream: Input) -> IResult<ParseType> {
             let (mut after_comma, _) = TokenType::Coma.process(stream)?;
             // Where numbers are normally expression arguments, one after a comma can only be a
             // literal type argument: `(Buf I64, 3)::new`.
-            let literal_after_comma = after_comma.no_literal_type_args
-                && after_comma.literal_type_arg_after_comma
-                && matches!(peek_token(&after_comma), Some(TokenType::Number(_)));
-            if literal_after_comma {
-                after_comma.no_literal_type_args = false;
+            if after_comma.type_arg_mode == LiteralTypeArgMode::OnlyAfterComma
+                && matches!(peek_token(&after_comma), Some(TokenType::Number(_)))
+            {
+                after_comma.type_arg_mode = LiteralTypeArgMode::Allow;
             }
             if starts_type_atom(&after_comma) && !starts_where_subject(&after_comma) {
                 stream = after_comma;
@@ -110,7 +109,7 @@ fn parse_type_atom(stream: Input) -> IResult<ParseType> {
     let token = stream.seek()?;
     match &token.token_type {
         TokenType::Type(_) => parse_named_type(stream),
-        TokenType::Number(_) if !stream.no_literal_type_args => {
+        TokenType::Number(_) if stream.type_arg_mode.allows_literal() => {
             let (stream, token) = stream.consume()?;
             let TokenType::Number(text) = &token.token_type else {
                 unreachable!()
@@ -122,32 +121,43 @@ fn parse_type_atom(stream: Input) -> IResult<ParseType> {
                 stream,
                 ParseType::ConstValue {
                     value,
-                    span: token.span,
+                    span: token.span.clone(),
                 },
             ))
         }
         TokenType::Underscore => {
             let (stream, token) = stream.consume()?;
-            Ok((stream, ParseType::Hole(TypeHole { span: token.span })))
+            Ok((
+                stream,
+                ParseType::Hole(TypeHole {
+                    span: token.span.clone(),
+                }),
+            ))
         }
         TokenType::TypeLambda => parse_type_lambda(stream),
         TokenType::OpenParen => parse_parenthesized_type(stream),
         TokenType::OpenBracket => parse_array_type(stream),
         TokenType::Ampersand => parse_reference_type(stream),
         TokenType::StuckOperator(op) if op == "*" => parse_pointer_type(stream),
-        _ => Err(ParseError::UnexpectedToken("type".to_string(), token)),
+        _ => Err(ParseError::UnexpectedToken(
+            "type".to_string(),
+            token.clone(),
+        )),
     }
 }
 
 fn parse_named_type(stream: Input) -> IResult<ParseType> {
     let (stream, token) = stream.consume()?;
     let TokenType::Type(name) = &token.token_type else {
-        return Err(ParseError::UnexpectedToken("type".to_string(), token));
+        return Err(ParseError::UnexpectedToken(
+            "type".to_string(),
+            token.clone(),
+        ));
     };
     let inner = ParseTypeInner {
         name: name.clone(),
         generics: Vec::new(),
-        span: token.span,
+        span: token.span.clone(),
     };
 
     if matches!(peek_token(&stream), Some(TokenType::DoubleColon)) {
@@ -223,7 +233,10 @@ fn type_token_with_span(stream: Input) -> IResult<crate::ast::Ident> {
                 span,
             },
         )),
-        _ => Err(ParseError::UnexpectedToken("type".to_string(), token)),
+        _ => Err(ParseError::UnexpectedToken(
+            "type".to_string(),
+            token.clone(),
+        )),
     }
 }
 
@@ -312,11 +325,11 @@ pub(super) fn parse_array_len(stream: Input) -> IResult<ParseArrayLen> {
 
 fn is_semicolon(stream: &Input) -> bool {
     matches!(
-        stream.seek().map(|token| token.token_type),
-        Ok(TokenType::Operator(ref op)) if op == ";"
+        stream.seek().map(|token| &token.token_type),
+        Ok(TokenType::Operator(op)) if op == ";"
     ) || matches!(
-        stream.seek().map(|token| token.token_type),
-        Ok(TokenType::StuckOperator(ref op)) if op == ";"
+        stream.seek().map(|token| &token.token_type),
+        Ok(TokenType::StuckOperator(op)) if op == ";"
     )
 }
 
@@ -343,7 +356,7 @@ fn parse_type_lambda(stream: Input) -> IResult<ParseType> {
     ) {
         return Err(ParseError::UnexpectedToken(
             "type lambda body".to_string(),
-            body_start,
+            body_start.clone(),
         ));
     }
     let (stream, body) = parse_type(stream)?;
@@ -395,7 +408,7 @@ pub fn parse_generic_param_list(mut stream: Input) -> IResult<Vec<GenericParamDe
 }
 
 pub(super) fn parse_default_generic_param(stream: Input) -> IResult<GenericParamDecl> {
-    let start = stream.seek()?.span;
+    let start = stream.seek()?.span.clone();
     let (stream, _) = TokenType::OpenBrace.process(stream)?;
     let (stream, mut param) = if matches!(stream.seek()?.token_type, TokenType::OpenParen) {
         parse_parenthesized_constructor_param(stream)?
@@ -405,7 +418,7 @@ pub(super) fn parse_default_generic_param(stream: Input) -> IResult<GenericParam
     };
     let (stream, _) = TokenType::Equal.process(stream)?;
     let (stream, default) = parse_type(stream)?;
-    let end = stream.seek()?.span;
+    let end = stream.seek()?.span.clone();
     let (stream, _) = TokenType::CloseBrace.process(stream)?;
     param.default = Some(Box::new(default));
     param.span = join_spans(&start, &end);
@@ -431,7 +444,7 @@ fn parse_constructor_param_inner(
     let TokenType::Type(name) = &name_token.token_type else {
         return Err(ParseError::UnexpectedToken(
             "type binder".to_string(),
-            name_token,
+            name_token.clone(),
         ));
     };
     let name = crate::ast::Ident {
@@ -442,7 +455,7 @@ fn parse_constructor_param_inner(
         if !require_parenthesized {
             return Err(ParseError::UnexpectedToken(
                 "parenthesized explicit kind binder".to_string(),
-                stream.seek()?,
+                stream.seek()?.clone(),
             ));
         }
         if let Some((stream, kind)) = parse_usize_kind(&stream) {
@@ -463,7 +476,7 @@ fn parse_constructor_param_inner(
         if !is_explicit_kind_syntax(&kind) {
             return Err(ParseError::UnexpectedToken(
                 "kind expression containing only 'Type' and '->'".to_string(),
-                kind_start,
+                kind_start.clone(),
             ));
         }
         let span = join_spans(&name.span, &type_span(&kind));
@@ -485,7 +498,7 @@ fn parse_constructor_param_inner(
     if !matches!(stream.seek()?.token_type, TokenType::Underscore) {
         return Err(ParseError::UnexpectedToken(
             "'_' after constructor binder".to_string(),
-            stream.seek()?,
+            stream.seek()?.clone(),
         ));
     }
 
@@ -494,7 +507,7 @@ fn parse_constructor_param_inner(
         if !matches!(&hole, ParseType::Hole(_)) {
             return Err(ParseError::UnexpectedToken(
                 "type hole in constructor binder".to_string(),
-                stream.seek()?,
+                stream.seek()?.clone(),
             ));
         }
         args.push(hole);
@@ -507,7 +520,7 @@ fn parse_constructor_param_inner(
         if !matches!(stream.seek()?.token_type, TokenType::Underscore) {
             return Err(ParseError::UnexpectedToken(
                 "type hole after constructor binder comma".to_string(),
-                stream.seek()?,
+                stream.seek()?.clone(),
             ));
         }
     }
@@ -553,7 +566,7 @@ pub fn parse_plain_generic_param(stream: Input) -> IResult<GenericParamDecl> {
     let TokenType::Type(name) = &token.token_type else {
         return Err(ParseError::UnexpectedToken(
             "type binder".to_string(),
-            token,
+            token.clone(),
         ));
     };
     let name = crate::ast::Ident {
@@ -596,7 +609,7 @@ fn parse_usize_kind<'a>(stream: &Input<'a>) -> Option<(Input<'a>, TypeApplicatio
     }
     let (stream, _) = TokenType::Colon.process(stream.clone()).ok()?;
     let (stream, token) = stream.consume().ok()?;
-    let span = token.span;
+    let span = token.span.clone();
     Some((
         stream,
         TypeApplication {
@@ -613,20 +626,20 @@ fn parse_usize_kind<'a>(stream: &Input<'a>) -> Option<(Input<'a>, TypeApplicatio
 
 fn starts_generic_param(stream: &Input) -> bool {
     matches!(
-        stream.seek().map(|token| token.token_type),
+        stream.seek().map(|token| &token.token_type),
         Ok(TokenType::Type(_)) | Ok(TokenType::OpenParen) | Ok(TokenType::OpenBrace)
     )
 }
 
 fn starts_type_atom(stream: &Input) -> bool {
-    match stream.seek().map(|token| token.token_type) {
+    match stream.seek().map(|token| &token.token_type) {
         Ok(TokenType::Type(_))
         | Ok(TokenType::Underscore)
         | Ok(TokenType::TypeLambda)
         | Ok(TokenType::OpenParen)
         | Ok(TokenType::OpenBracket)
         | Ok(TokenType::Ampersand) => true,
-        Ok(TokenType::Number(_)) => !stream.no_literal_type_args,
+        Ok(TokenType::Number(_)) => stream.type_arg_mode.allows_literal(),
         Ok(TokenType::StuckOperator(op)) => op == "*",
         _ => false,
     }
@@ -689,8 +702,8 @@ fn join_spans(first: &Span, last: &Span) -> Span {
     }
 }
 
-fn peek_token(stream: &Input) -> Option<TokenType> {
-    stream.seek().ok().map(|token| token.token_type)
+fn peek_token<'a>(stream: &Input<'a>) -> Option<&'a TokenType> {
+    stream.seek().ok().map(|token| &token.token_type)
 }
 
 fn peek_nth(stream: &Input, index: usize) -> Option<TokenType> {

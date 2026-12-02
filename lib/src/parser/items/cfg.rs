@@ -82,7 +82,7 @@ pub(crate) fn source_item(stream: Input) -> IResult<SourceItem> {
             let (rest, item) = top_level(stream)?;
             let (start, _) = empty_lines(stream)?;
             let (start, _) = indent(start)?;
-            let span = start.seek()?.span;
+            let span = start.seek()?.span.clone();
             Ok((
                 rest,
                 SourceItem {
@@ -130,13 +130,13 @@ fn hard(message: impl Into<String>, span: Span) -> ParseError {
     ParseError::HardError(message.into(), span)
 }
 
-fn expect<'a>(stream: Input<'a>, expected: TokenType, what: &str) -> IResult<'a, Token> {
+fn expect<'a>(stream: Input<'a>, expected: TokenType, what: &str) -> IResult<'a, &'a Token> {
     let (rest, token) = stream.consume()?;
     if token.token_type == expected {
         Ok((rest, token))
     } else {
         let message = format!("expected {} in cfg predicate", what);
-        Err(hard(message, token.span))
+        Err(hard(message, token.span.clone()))
     }
 }
 
@@ -166,7 +166,7 @@ fn cfg_block(stream: Input) -> IResult<SourceItem> {
     if groups.is_empty() {
         return Err(hard(
             "a cfg block needs at least one indented module item",
-            head.span,
+            head.span.clone(),
         ));
     }
     let (stream, _) = empty_lines(stream)?;
@@ -174,7 +174,7 @@ fn cfg_block(stream: Input) -> IResult<SourceItem> {
     Ok((
         stream,
         SourceItem {
-            span: head.span,
+            span: head.span.clone(),
             kind: SourceItemKind::Cfg(predicate, groups),
         },
     ))
@@ -182,22 +182,31 @@ fn cfg_block(stream: Input) -> IResult<SourceItem> {
 
 fn predicate(stream: Input) -> IResult<CfgPredicate> {
     let (stream, name) = stream.consume()?;
-    let TokenType::Ident(key) = name.token_type else {
+    let TokenType::Ident(key) = &name.token_type else {
         return Err(hard(
             "expected a cfg key or all(...), any(...), not(...)",
-            name.span,
+            name.span.clone(),
         ));
     };
 
     let (after, next) = stream.consume()?;
-    match next.token_type {
+    match &next.token_type {
         TokenType::Equal => {
             let (after, value) = after.consume()?;
-            let TokenType::String(value) = value.token_type else {
-                return Err(hard("expected a string value in cfg predicate", value.span));
+            let TokenType::String(value) = &value.token_type else {
+                return Err(hard(
+                    "expected a string value in cfg predicate",
+                    value.span.clone(),
+                ));
             };
-            validate_cfg_pair(&key, &value).map_err(|message| hard(message, name.span))?;
-            Ok((after, CfgPredicate::Pair { key, value }))
+            validate_cfg_pair(key, value).map_err(|message| hard(message, name.span.clone()))?;
+            Ok((
+                after,
+                CfgPredicate::Pair {
+                    key: key.clone(),
+                    value: value.clone(),
+                },
+            ))
         }
         TokenType::OpenParen => {
             let (after, operands) = operand_list(after)?;
@@ -205,7 +214,7 @@ fn predicate(stream: Input) -> IResult<CfgPredicate> {
                 "all" | "any" if operands.is_empty() => {
                     return Err(hard(
                         format!("{}(...) needs at least one operand", key),
-                        name.span,
+                        name.span.clone(),
                     ));
                 }
                 "all" => CfgPredicate::All(operands),
@@ -213,18 +222,23 @@ fn predicate(stream: Input) -> IResult<CfgPredicate> {
                 "not" if operands.len() == 1 => {
                     CfgPredicate::Not(Box::new(operands.into_iter().next().expect("one operand")))
                 }
-                "not" => return Err(hard("not(...) takes exactly one operand", name.span)),
+                "not" => {
+                    return Err(hard(
+                        "not(...) takes exactly one operand",
+                        name.span.clone(),
+                    ));
+                }
                 _ => {
                     let message =
                         format!("unknown cfg combinator '{}'; expected all, any or not", key);
-                    return Err(hard(message, name.span));
+                    return Err(hard(message, name.span.clone()));
                 }
             };
             Ok((after, predicate))
         }
         _ => Err(hard(
             format!("expected '= \"value\"' after cfg key '{}'", key),
-            next.span,
+            next.span.clone(),
         )),
     }
 }
@@ -242,7 +256,12 @@ fn operand_list(mut stream: Input) -> IResult<Vec<CfgPredicate>> {
         match token.token_type {
             TokenType::Coma => stream = rest,
             TokenType::CloseParen => return Ok((rest, operands)),
-            _ => return Err(hard("expected ',' or ')' in cfg predicate", token.span)),
+            _ => {
+                return Err(hard(
+                    "expected ',' or ')' in cfg predicate",
+                    token.span.clone(),
+                ));
+            }
         }
     }
 }

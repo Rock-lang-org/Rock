@@ -77,7 +77,7 @@ pub(crate) fn language_item_marker(stream: Input) -> IResult<LanguageItemMarker>
     if !matches!(lang_token.token_type, TokenType::Ident(ref name) if name == "lang") {
         return Err(ParseError::UnexpectedToken(
             "language item marker 'lang'".to_string(),
-            lang_token,
+            lang_token.clone(),
         ));
     }
 
@@ -88,7 +88,7 @@ pub(crate) fn language_item_marker(stream: Input) -> IResult<LanguageItemMarker>
         _ => {
             return Err(ParseError::HardError(
                 "expected a language item role".to_string(),
-                role_token.span,
+                role_token.span.clone(),
             ));
         }
     };
@@ -101,13 +101,13 @@ pub(crate) fn language_item_marker(stream: Input) -> IResult<LanguageItemMarker>
             stream,
             LanguageItemMarker {
                 role,
-                span: lang_token.span,
+                span: lang_token.span.clone(),
             },
         )),
-        TokenType::Eof => Err(ParseError::UnexpectedEOF(eol.span)),
+        TokenType::Eof => Err(ParseError::UnexpectedEOF(eol.span.clone())),
         _ => Err(ParseError::HardError(
             "expected a newline after a language item marker".to_string(),
-            eol.span,
+            eol.span.clone(),
         )),
     }
 }
@@ -116,7 +116,7 @@ fn language_item_top_level(stream: Input) -> IResult<TopLevel> {
     let (stream, marker) = language_item_marker(stream)?;
     let (stream, _) = empty_lines(stream)?;
     if matches!(stream.seek()?.token_type, TokenType::Eof) {
-        return Err(ParseError::UnexpectedEOF(stream.seek()?.span));
+        return Err(ParseError::UnexpectedEOF(stream.seek()?.span.clone()));
     }
     let (stream, _) = indent(stream)?;
 
@@ -200,10 +200,10 @@ fn language_item_top_level(stream: Input) -> IResult<TopLevel> {
             decl.language_items.root = Some(marker);
             Ok((stream, TopLevel::EnumDecl(decl)))
         }
-        TokenType::Eof => Err(ParseError::UnexpectedEOF(target.span)),
+        TokenType::Eof => Err(ParseError::UnexpectedEOF(target.span.clone())),
         _ => Err(ParseError::HardError(
             "language item marker must apply to a trait or enum declaration".to_string(),
-            target.span,
+            target.span.clone(),
         )),
     }
 }

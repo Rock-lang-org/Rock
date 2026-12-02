@@ -22,7 +22,7 @@ where
         let (tokens, res) = match self.parser.process(tokens) {
             Ok(result) => result,
             Err(e) => {
-                super::track_error(&e);
+                tokens.track_error(&e);
                 return Err(e);
             }
         };
@@ -30,7 +30,7 @@ where
         let (tokens, _) = match self.next.process(tokens) {
             Ok(result) => result,
             Err(e) => {
-                super::track_error(&e);
+                tokens.track_error(&e);
                 return Err(e);
             }
         };

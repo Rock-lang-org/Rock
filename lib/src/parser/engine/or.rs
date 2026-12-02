@@ -24,13 +24,13 @@ where
             Err(ParseError::HardError(msg, span)) => Err(ParseError::HardError(msg, span)),
             Err(err1) => {
                 // Track the error from the first parser
-                super::track_error(&err1);
+                tokens.track_error(&err1);
 
                 match self.parser2.process(tokens) {
                     Ok((tokens, output)) => Ok((tokens, output)),
                     Err(err2) => {
                         // Track the error from the second parser
-                        super::track_error(&err2);
+                        tokens.track_error(&err2);
 
                         // Return the better of the two errors
                         Err(err1.choose_better(err2))

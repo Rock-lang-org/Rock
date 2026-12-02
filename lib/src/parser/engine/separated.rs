@@ -33,7 +33,7 @@ where
                 Ok((new_remaining_tokens, item)) => (new_remaining_tokens, item),
                 Err(e) => {
                     // Track the error
-                    super::track_error(&e);
+                    remaining_tokens.track_error(&e);
                     if !self.trailing_delimiter {
                         remaining_tokens = remaining_tokens_with_delim;
                     }
@@ -58,7 +58,7 @@ where
         if self.at_least_one_result && items.is_empty() {
             let span = remaining_tokens
                 .seek()
-                .map(|token| token.span)
+                .map(|token| token.span.clone())
                 .unwrap_or_else(|_| remaining_tokens.eof_span());
             return Err(super::ParseError::ExpectedOneOrMore(span));
         }
