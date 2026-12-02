@@ -154,7 +154,7 @@ main = !->
 fn test_concrete_subject_where_clause_is_assumed_in_body_and_specialized_per_call() {
     let output = compile_and_run(
         r#"
-show: T -> () where String: From T
+show: T -> () where String: From T, T: Copy
 show = value !->
     text = String::from value
     text.println!
@@ -173,7 +173,7 @@ main = !->
 fn test_concrete_subject_where_clause_is_checked_at_call_sites() {
     compile_should_fail(
         r#"
-show: T -> () where String: From T
+show: T -> () where String: From T, T: Copy
 show = value !-> ()
 
 struct Opaque

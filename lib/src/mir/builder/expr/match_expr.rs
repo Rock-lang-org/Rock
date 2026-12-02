@@ -97,19 +97,20 @@ impl<'a> MirBuilder<'a> {
         };
         // `true => ..` and `false => ..` cover every Bool: the last arm needs no
         // check, so no unmatched path reaches the merge without a value.
-        let bool_patterns_exhaustive = matches!(scrutinee.ty, Type::Bool) && {
-            let covered: HashSet<bool> = arms
-                .iter()
-                .filter(|arm| arm.guard.is_none())
-                .filter_map(|arm| match &arm.pattern {
-                    crate::hir::HirPattern::Literal(crate::hir::HirLiteralPattern::Bool(value)) => {
-                        Some(*value)
-                    }
-                    _ => None,
-                })
-                .collect();
-            covered.len() == 2
-        };
+        let bool_patterns_exhaustive =
+            (matches!(scrutinee.ty, Type::Bool) || self.polymorphic_mode) && {
+                let covered: HashSet<bool> = arms
+                    .iter()
+                    .filter(|arm| arm.guard.is_none())
+                    .filter_map(|arm| match &arm.pattern {
+                        crate::hir::HirPattern::Literal(crate::hir::HirLiteralPattern::Bool(
+                            value,
+                        )) => Some(*value),
+                        _ => None,
+                    })
+                    .collect();
+                covered.len() == 2
+            };
         if let Some(current) = self.current_block {
             let target = check_blocks.first().copied().unwrap_or(merge_block);
             self.blocks[current.0].terminator = Some(Terminator::goto(

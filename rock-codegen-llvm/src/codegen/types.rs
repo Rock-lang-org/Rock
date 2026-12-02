@@ -13,7 +13,7 @@ use inkwell::AddressSpace;
 use crate::ids::{AssocTypeId, DefId, TypeId};
 use crate::mir::MirProjectionKey;
 use crate::type_context::Ty;
-use crate::types::{GenericParamId, NominalTypeKind};
+use crate::types::{ArrayLen, GenericParamId, NominalTypeKind};
 
 use super::{CodeGen, CodegenError};
 
@@ -72,6 +72,24 @@ impl<'ctx> CodeGen<'ctx> {
                 trait_args,
             })
             .copied()
+    }
+
+    fn resolve_array_len_scoped(&self, len: ArrayLen, scope: Option<&SubstScope<'_>>) -> ArrayLen {
+        let ArrayLen::Param(param) = len else {
+            return len;
+        };
+        let Some(active) = scope else {
+            return len;
+        };
+        let Some(&(replacement, next_scope)) = active.map.get(&param) else {
+            return len;
+        };
+        let (head, _) = self.resolve_type_head(replacement, next_scope);
+        match self.type_view().ty(head) {
+            Ty::ConstValue(value) => ArrayLen::Value(*value),
+            Ty::Generic(next_param) => ArrayLen::Param(*next_param),
+            _ => len,
+        }
     }
 
     /// Resolves outer `Ty::Generic` bindings and top-level `Ty::Projection`
@@ -219,12 +237,13 @@ impl<'ctx> CodeGen<'ctx> {
             }
             Ty::Array { inner, len } => {
                 let next = self.try_resolve_type_id_scoped(*inner, head_scope)?;
-                if next == *inner {
+                let next_len = self.resolve_array_len_scoped(*len, head_scope);
+                if next == *inner && next_len == *len {
                     Some(head)
                 } else {
                     view.find_ty(&Ty::Array {
                         inner: next,
-                        len: *len,
+                        len: next_len,
                     })
                 }
             }
@@ -460,10 +479,27 @@ impl<'ctx> CodeGen<'ctx> {
             }
             Ty::Array { inner, len } => {
                 let next = self.resolve_type_id_with_subst_mut(inner, subst)?;
-                if next == inner {
+                let next_len = match len {
+                    ArrayLen::Param(param) => match subst.get(&param) {
+                        Some(&replacement) => {
+                            let (resolved, _) = self.resolve_type_head(replacement, None);
+                            match self.type_view().ty(resolved) {
+                                Ty::ConstValue(value) => ArrayLen::Value(*value),
+                                Ty::Generic(next_param) => ArrayLen::Param(*next_param),
+                                _ => len,
+                            }
+                        }
+                        None => len,
+                    },
+                    other => other,
+                };
+                if next == inner && next_len == len {
                     Ok(head)
                 } else {
-                    Ok(self.type_context.intern_ty(Ty::Array { inner: next, len }))
+                    Ok(self.type_context.intern_ty(Ty::Array {
+                        inner: next,
+                        len: next_len,
+                    }))
                 }
             }
             Ty::Tuple(elems) => {
@@ -871,9 +907,10 @@ impl<'ctx> CodeGen<'ctx> {
             Ty::Unit | Ty::Never => self.context.i64_type().into(),
             Ty::Str | Ty::Slice(_) => self.slice_layout_type().into(),
             Ty::Array { inner, len } => {
-                let len = len
+                let resolved_len = self.resolve_array_len_scoped(*len, head_scope);
+                let len = resolved_len
                     .concrete()
-                    .ok_or_else(|| CodegenError::non_concrete_array_len(len))?;
+                    .ok_or_else(|| CodegenError::non_concrete_array_len(resolved_len))?;
                 let len = u32::try_from(len).map_err(|_| {
                     CodegenError::layout("array length exceeds the LLVM array layout limit")
                 })?;

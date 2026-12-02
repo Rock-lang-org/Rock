@@ -590,8 +590,8 @@ trait Index Idx
     @index: Idx -> &Self::Output
 
 impl Index I64 for [I64; 3]
-    type Output = Bool
-    @index = i -> &(i == 0)
+    type Output = [I64; 3]
+    @index = _ -> self
 
 main = ->
     arr: [I64; 3] = [7, 8, 9]
