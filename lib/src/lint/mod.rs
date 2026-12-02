@@ -6,7 +6,6 @@
 
 mod unused_imports;
 mod unused_variables;
-pub(crate) mod walk;
 
 pub use unused_imports::SourceModules;
 
