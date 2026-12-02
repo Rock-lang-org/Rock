@@ -15,7 +15,7 @@ impl Box T
         Box
             value: value
 
-    @apply = f -> f self.value
+    ~@apply = f -> f self.value
 
 main = ->
     b = Box::new 21
@@ -42,7 +42,7 @@ impl Holder T
         Holder
             value: value
 
-    @apply = f -> f self.value
+    ~@apply = f -> f self.value
 
 main = ->
     value = identity 42
@@ -67,7 +67,7 @@ impl Box T
         Box
             value: value
 
-    @get = -> @value
+    ~@get = -> @value
 
 main = ->
     ib = Box::new 41
@@ -200,7 +200,7 @@ impl Box T
         Box
             value: value
 
-    @apply = f -> f self.value
+    ~@apply = f -> f self.value
 
 main = ->
     b = Box::new 21

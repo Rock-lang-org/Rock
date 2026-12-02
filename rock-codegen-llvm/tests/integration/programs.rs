@@ -437,6 +437,7 @@ main = ->
 fn test_string_operations_advanced() {
     let output = compile_and_run(
         r#"
+repeat_str: &Str -> I64 -> String
 repeat_str = s, n ->
     result = String::from ""
     i = 0

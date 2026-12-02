@@ -70,7 +70,7 @@ main = !->
 fn test_const_generics_generic_function_over_array_length() {
     let output = compile_and_run(
         r#"
-first: [T; N] -> T
+first: [T; N] -> T where T: Copy
 first = arr -> arr[0]
 
 main = !->
@@ -85,7 +85,7 @@ main = !->
 fn test_const_generics_function_monomorphized_for_two_lengths() {
     let output = compile_and_run(
         r#"
-first: [T; N] -> T
+first: [T; N] -> T where T: Copy
 first = arr -> arr[0]
 
 main = !->
@@ -639,7 +639,7 @@ main = !->
 fn test_const_generics_function_indexes_nested_generic_arrays() {
     let output = compile_and_run(
         r#"
-corner: [[T; N]; M] -> T
+corner: [[T; N]; M] -> T where T: Copy
 corner = grid -> grid[1][0]
 
 main = !->

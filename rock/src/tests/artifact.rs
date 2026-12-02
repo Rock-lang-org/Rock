@@ -398,13 +398,13 @@ impl DepBox T
             value: value
 
 trait Answer T
-    @get: T
-    @answer: T
-    @answer = -> self.get!
+    ~@get: T
+    ~@answer: T
+    ~@answer = -> self.get!
 < Answer
 
 impl Answer T for DepBox T
-    @get = -> @value
+    ~@get = -> @value
 ",
     );
     write_package(

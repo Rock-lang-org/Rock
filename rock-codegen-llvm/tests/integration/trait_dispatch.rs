@@ -296,13 +296,13 @@ fn test_generic_trait_bound_dispatch_matches_generic_impl_trait_arguments() {
     let output = compile_and_run(
         r#"
 trait Pick T
-    @pick: T
+    ~@pick: T
 
 struct Box T
     < value: T
 
 impl Pick T for Box T
-    @pick = -> @value
+    ~@pick = -> @value
 
 force_i64: T -> I64 where T: Pick I64
 force_i64 = value -> value.pick!

@@ -269,7 +269,7 @@ fn type_id_tracks_origin_inner(
         | Ty::Constructor { .. }
         | Ty::Apply { .. }
         | Ty::Lambda { .. }
-        | Ty::BoundVar { .. } => tracking != OriginTracking::Pointers,
+        | Ty::BoundVar { .. } => tracking == OriginTracking::All,
     }
 }
 
@@ -473,7 +473,7 @@ fn type_id_tracks_origin_for_structural_type(
             type_id_tracks_origin_for_structural_type(view, backend_contract, body, tracking, seen)
         }
         Type::Generic(_) | Type::TypeVar(_) | Type::Constructor { .. } | Type::BoundVar { .. } => {
-            tracking != OriginTracking::Pointers
+            tracking == OriginTracking::All
         }
         Type::I8
         | Type::I16
