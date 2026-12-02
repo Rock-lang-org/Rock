@@ -400,12 +400,12 @@ impl Monomorphizer {
                     .owner_substitution
                     .iter()
                     .chain(selected_target.method_substitution.iter())
-                    .map(|binding| (binding.param, self.intern_type(&binding.ty)))
+                    .map(|binding| (binding.param, binding.ty.clone()))
                     .collect::<HashMap<_, _>>();
                 if !selected_substitution.is_empty() {
-                    **recv = self.substitute_expr(recv, &selected_substitution);
+                    **recv = self.substitute_expr_resolved(recv, &selected_substitution);
                     for arg in &mut *args {
-                        *arg = self.substitute_expr(arg, &selected_substitution);
+                        *arg = self.substitute_expr_resolved(arg, &selected_substitution);
                     }
                 }
 

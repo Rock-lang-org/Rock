@@ -565,6 +565,40 @@ fn re_recorded_module_indexes_new_canonical_path() {
         graph.module_for_path(&path).map(|m| m.id),
         Some(ModuleId(0))
     );
+    assert_eq!(graph.modules().count(), 1);
+}
+
+#[test]
+fn load_module_declarations_updates_graph_in_place_without_duplicates() {
+    let dir = temp_dir("in_place_expansion");
+    let entry = dir.join("lib.rk");
+    let child = dir.join("helper.rk");
+    fs::write(&entry, "mod helper\n").unwrap();
+    fs::write(&child, "answer = -> 42\n").unwrap();
+
+    let mut config = no_std_config(entry.clone());
+    config.current_crate_name = Some("demo".to_string());
+    let mut db = SourceDatabase::new();
+    let mut graph = db.load_entry(entry, &config).unwrap();
+    assert_eq!(graph.modules().count(), 2);
+
+    let root = graph.root_module().clone();
+    let mut expander = |module: Module| Ok(module);
+    db.load_module_declarations(&mut graph, &root, Some("demo"), &config, &mut expander)
+        .unwrap();
+
+    let names: Vec<_> = graph
+        .modules()
+        .map(|loaded| loaded.qualified_name.as_str())
+        .collect();
+    assert_eq!(names, vec!["demo", "demo::helper"]);
+
+    let mut set = graph.source_modules();
+    let duplicate = graph.modules().next().unwrap().clone();
+    set.insert(duplicate);
+    assert_eq!(set.modules().count(), 2);
+
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // The tools report resolved paths: Darwin's temp dir is a symlink into

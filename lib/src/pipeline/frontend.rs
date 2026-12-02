@@ -63,7 +63,6 @@ pub(super) fn compile_frontend(config: &Config) -> Result<FrontendOutput, Diagno
         Ok(graph) => graph,
         Err(errors) => return Err(source_loader::source_load_errors_to_diagnostics(errors)),
     };
-    let mut diagnostic_sources = diagnostic::DiagnosticSourceMap::from_source_database(&source_db);
     let ast = Program {
         module: source_graph.root_module().clone(),
     };
@@ -86,17 +85,17 @@ pub(super) fn compile_frontend(config: &Config) -> Result<FrontendOutput, Diagno
     // Same-crate macros are importable with `>` from any module. The source
     // graph already holds every module unexpanded, so they are known before
     // expansion starts and import resolution does not depend on load order.
-    let (own_macros, _) = crate_macro_exports(
+    let own_macros = collect_crate_exported_macros(
         source_graph.root_module(),
         &source_graph,
         config.current_crate_name.as_deref(),
     );
-    for export in own_macros {
+    for export in &own_macros {
         let key = macro_expansion::MacroKey {
             origin: macro_expansion::MacroOrigin::CurrentCrate,
             path: macro_expansion::exports::macro_path_segments(&export.path),
         };
-        macro_context = macro_context.with_importable_macro(key, export.decl);
+        macro_context = macro_context.with_importable_macro(key, export.decl.clone());
     }
     // Only the std prelude is injected, and only when std was passed explicitly.
     if !config.no_prelude {
@@ -104,19 +103,29 @@ pub(super) fn compile_frontend(config: &Config) -> Result<FrontendOutput, Diagno
             macro_context = macro_context.with_prelude_macro(alias, decl);
         }
     }
-    let ast = macro_expansion::expand_macros_with_context(ast, &macro_context)
-        .map_err(|diagnostics| diagnostics.with_sources(&diagnostic_sources))?;
+    let (ast, mut top_level_macros_expanded) =
+        macro_expansion::expand_macros_with_context_tracking(ast, &macro_context).map_err(
+            |diagnostics| {
+                let sources = diagnostic::DiagnosticSourceMap::from_source_database(&source_db);
+                diagnostics.with_sources(&sources)
+            },
+        )?;
 
-    reject_modules_named_like_dependencies(&ast.module, &ctx)
-        .map_err(|diagnostics| diagnostics.with_sources(&diagnostic_sources))?;
+    reject_modules_named_like_dependencies(&ast.module, &ctx).map_err(|diagnostics| {
+        let sources = diagnostic::DiagnosticSourceMap::from_source_database(&source_db);
+        diagnostics.with_sources(&sources)
+    })?;
 
     if config.has_debug_print(DebugPrint::Expanded) {
         println!("{:#?}", ast);
     }
 
     let mut expand_child_module = |module: ast::Module| {
-        macro_expansion::expand_macros_with_context(Program { module }, &macro_context)
-            .map(|program| program.module)
+        macro_expansion::expand_macros_with_context_tracking(Program { module }, &macro_context)
+            .map(|(program, expanded)| {
+                top_level_macros_expanded |= expanded;
+                program.module
+            })
     };
     if let Err(errors) = source_db.load_module_declarations(
         &mut source_graph,
@@ -128,11 +137,20 @@ pub(super) fn compile_frontend(config: &Config) -> Result<FrontendOutput, Diagno
         let sources = diagnostic::DiagnosticSourceMap::from_source_database(&source_db);
         return Err(source_loader::source_load_errors_to_diagnostics(errors).with_sources(&sources));
     }
-    diagnostic_sources = diagnostic::DiagnosticSourceMap::from_source_database(&source_db);
-    let (exported_macros, prelude_macros) = crate_macro_exports(
-        &ast.module,
+    let diagnostic_sources = diagnostic::DiagnosticSourceMap::from_source_database(&source_db);
+    let exported_macros = if top_level_macros_expanded {
+        collect_crate_exported_macros(
+            &ast.module,
+            &source_graph,
+            config.current_crate_name.as_deref(),
+        )
+    } else {
+        own_macros
+    };
+    let prelude_macros = collect_prelude_macro_aliases(
         &source_graph,
         config.current_crate_name.as_deref(),
+        &exported_macros,
     );
     timer.lap("expand");
 
@@ -241,8 +259,7 @@ fn reject_modules_named_like_dependencies(
     }
 }
 
-/// Every file module of the crate by crate-relative path, the expanded entry
-/// winning when the graph lists a module twice (as parsed, then as expanded).
+/// Every file module of the crate by crate-relative path.
 fn crate_relative_file_modules<'a>(
     source_graph: &'a source_loader::ModuleGraph,
     current_crate_name: Option<&str>,
@@ -271,41 +288,42 @@ fn crate_relative_path(qualified: &str, current_crate_name: Option<&str>) -> Str
         .to_string()
 }
 
-/// Collects this crate's `< macro` declarations with their crate-relative
-/// paths, and, for std, the prelude aliases that re-export them.
-fn crate_macro_exports(
+/// Collects this crate's `< macro` declarations with their crate-relative paths.
+fn collect_crate_exported_macros(
     root: &ast::Module,
     source_graph: &source_loader::ModuleGraph,
     current_crate_name: Option<&str>,
-) -> (Vec<products::ProductMacroExport>, BTreeMap<String, String>) {
-    // The graph can list a file module twice (as parsed, then as expanded);
-    // the later, expanded entry wins.
-    let file_modules = source_graph
-        .modules()
-        .map(|loaded| (loaded.qualified_name.as_str(), &loaded.module))
-        .collect::<BTreeMap<_, _>>();
-    let crate_relative =
-        |qualified: &str| -> String { crate_relative_path(qualified, current_crate_name) };
-
+) -> Vec<products::ProductMacroExport> {
     let mut exported = Vec::new();
     macro_expansion::exports::collect_exported_macros(root, "", &mut exported);
-    for (qualified, module) in &file_modules {
+    for loaded in source_graph.modules() {
+        if loaded.path == source_graph.root_path()
+            || loaded.canonical_path == source_graph.root_path()
+        {
+            continue;
+        }
         macro_expansion::exports::collect_exported_macros(
-            module,
-            &crate_relative(qualified),
+            &loaded.module,
+            &crate_relative_path(&loaded.qualified_name, current_crate_name),
             &mut exported,
         );
     }
+    exported
+}
 
-    let prelude_macros = match current_crate_name {
-        Some(name @ "std") => file_modules
-            .get(format!("{name}::prelude").as_str())
+/// Collects prelude macro re-export aliases when compiling `std`.
+fn collect_prelude_macro_aliases(
+    source_graph: &source_loader::ModuleGraph,
+    current_crate_name: Option<&str>,
+    exported: &[products::ProductMacroExport],
+) -> BTreeMap<String, String> {
+    match current_crate_name {
+        Some(name @ "std") => source_graph
+            .module_by_qualified_name(&format!("{name}::prelude"))
             .map(|prelude| {
-                macro_expansion::exports::prelude_macro_aliases(prelude, name, &exported)
+                macro_expansion::exports::prelude_macro_aliases(&prelude.module, name, exported)
             })
             .unwrap_or_default(),
         _ => BTreeMap::new(),
-    };
-
-    (exported, prelude_macros)
+    }
 }

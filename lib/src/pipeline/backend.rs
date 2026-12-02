@@ -172,7 +172,6 @@ fn compile_backend(
 
     let mut codegen =
         codegen::CodeGen::new_with_symbol_namespace(&context, &module_name, symbol_namespace);
-    codegen.set_type_context(mir_program.type_context.clone());
     if let Err(e) = codegen.configure_target(&target) {
         let mut diagnostics = Diagnostics::default();
         diagnostics.push(e.into_diagnostic());
@@ -180,7 +179,7 @@ fn compile_backend(
     }
     let link_inputs = crate_ctx.dependency_link_inputs();
 
-    if let Err(e) = codegen.compile_program_from_mir(&mir_program) {
+    if let Err(e) = codegen.compile_validated_program_from_mir(&mir_program) {
         let mut diagnostics = Diagnostics::default();
         diagnostics.push(e.into_diagnostic());
         let diagnostics = diagnostics.with_sources(&diagnostic_sources);

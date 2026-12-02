@@ -97,6 +97,7 @@ impl<'ctx> CodeGen<'ctx> {
     pub(super) fn prepare_mir_program_declarations(
         &mut self,
         mir: &crate::mir::MirProgram,
+        already_validated_agreement: bool,
     ) -> Result<(), CodegenError> {
         self.projection_outputs = mir
             .backend_contract
@@ -108,7 +109,11 @@ impl<'ctx> CodeGen<'ctx> {
             mir.backend_contract.drop_glue.clone().into_iter().collect();
 
         self.register_mir_nominal_layouts(&mir.backend_contract);
-        self.validate_mir_backend_contract(mir)?;
+        if already_validated_agreement {
+            self.validate_mir_drop_glue_only(mir)?;
+        } else {
+            self.validate_mir_backend_contract(mir)?;
+        }
         self.declare_runtime(&mir.backend_contract.runtime_requirements);
         self.register_mir_backend_contract_callables(mir)
             .map_err(CodegenError::internalize)?;
