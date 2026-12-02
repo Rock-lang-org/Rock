@@ -1,10 +1,11 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex};
 
 use rock_lib::diagnostic::{Diagnostic as RockDiagnostic, Diagnostics};
-use rock_lib::SourceProvider;
+use rock_lib::{ExternArtifactCache, SourceProvider};
 use tokio::sync::{Mutex, RwLock};
+use tokio::task::JoinHandle;
 use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer};
@@ -15,24 +16,78 @@ use crate::position::{byte_offset, span_range};
 use crate::state::{analysis_config, source_in_scope, AnalysisResult, Document, State};
 
 pub(crate) struct Backend {
+    worker: Arc<RefreshWorker>,
+    pub(crate) state: Arc<RwLock<State>>,
+    refresh_task: StdMutex<Option<JoinHandle<()>>>,
+}
+
+struct RefreshWorker {
     client: Client,
     settings: Settings,
-    pub(crate) state: Arc<RwLock<State>>,
+    state: Arc<RwLock<State>>,
+    extern_cache: ExternArtifactCache,
     refresh_lock: Mutex<()>,
     inlay_hint_refresh: AtomicBool,
 }
 
 impl Backend {
     pub(crate) fn new(client: Client, settings: Settings) -> Self {
-        Self {
+        let state = Arc::new(RwLock::new(State::default()));
+        let worker = Arc::new(RefreshWorker {
             client,
             settings,
-            state: Arc::new(RwLock::new(State::default())),
+            state: Arc::clone(&state),
+            extern_cache: ExternArtifactCache::new(),
             refresh_lock: Mutex::new(()),
             inlay_hint_refresh: AtomicBool::new(false),
+        });
+        Self {
+            worker,
+            state,
+            refresh_task: StdMutex::new(None),
         }
     }
 
+    fn abort_refresh_task(&self) -> Option<JoinHandle<()>> {
+        let mut guard = self
+            .refresh_task
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let previous = guard.take();
+        if let Some(handle) = &previous {
+            handle.abort();
+        }
+        previous
+    }
+
+    fn schedule_refresh(&self, revision: u64) {
+        let worker = Arc::clone(&self.worker);
+        let mut guard = self
+            .refresh_task
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(previous) = guard.take() {
+            previous.abort();
+        }
+        *guard = Some(tokio::spawn(async move {
+            worker.refresh(revision).await;
+        }));
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn flush_refresh(&self) {
+        let handle = self
+            .refresh_task
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        if let Some(handle) = handle {
+            let _ = handle.await;
+        }
+    }
+}
+
+impl RefreshWorker {
     async fn refresh(&self, revision: u64) {
         tokio::time::sleep(std::time::Duration::from_millis(75)).await;
         let lock = self.refresh_lock.lock().await;
@@ -113,7 +168,15 @@ impl Backend {
         };
         let (analysis, resolved_project) = match project {
             Ok(project) => (
-                analyze_target(path, providers, &self.settings, project.as_ref(), analyses).await,
+                analyze_target(
+                    path,
+                    providers,
+                    &self.settings,
+                    &self.extern_cache,
+                    project.as_ref(),
+                    analyses,
+                )
+                .await,
                 project,
             ),
             Err(diagnostics) => (Err(diagnostics), None),
@@ -173,6 +236,7 @@ async fn analyze_target(
     path: PathBuf,
     providers: &[SourceProvider],
     settings: &Settings,
+    extern_cache: &ExternArtifactCache,
     project: Option<&rock_workspace::project::AnalysisProject>,
     analyses: &mut Vec<(rock_workspace::project::AnalysisProject, AnalysisResult)>,
 ) -> AnalysisResult {
@@ -195,7 +259,10 @@ async fn analyze_target(
         .cloned()
         .collect();
     let config = analysis_config(path, providers, settings, project);
-    let analysis = blocking(move || rock_lib::analyze(&config).map(Arc::new)).await;
+    let extern_cache = extern_cache.clone();
+    let analysis =
+        blocking(move || rock_lib::analyze_with_extern_cache(&config, &extern_cache).map(Arc::new))
+            .await;
     if let Some(project) = project {
         analyses.push((project.clone(), analysis.clone()));
     }
@@ -205,7 +272,7 @@ async fn analyze_target(
 #[tower_lsp::async_trait]
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
-        self.inlay_hint_refresh.store(
+        self.worker.inlay_hint_refresh.store(
             params
                 .capabilities
                 .workspace
@@ -236,12 +303,14 @@ impl LanguageServer for Backend {
     }
 
     async fn initialized(&self, _: InitializedParams) {
-        self.client
+        self.worker
+            .client
             .log_message(MessageType::INFO, "Rock language server initialized")
             .await;
     }
 
     async fn shutdown(&self) -> Result<()> {
+        self.abort_refresh_task();
         Ok(())
     }
 
@@ -257,7 +326,7 @@ impl LanguageServer for Backend {
         );
         let revision = state.invalidate_analyses(&document.uri, None);
         drop(state);
-        self.refresh(revision).await;
+        self.schedule_refresh(revision);
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
@@ -275,7 +344,7 @@ impl LanguageServer for Backend {
         );
         let revision = state.invalidate_analyses(&uri, None);
         drop(state);
-        self.refresh(revision).await;
+        self.schedule_refresh(revision);
     }
 
     async fn did_save(&self, params: DidSaveTextDocumentParams) {
@@ -292,12 +361,12 @@ impl LanguageServer for Backend {
                 .retain(|(project_root, _), _| project_root != &root);
         }
         drop(state);
-        self.refresh(revision).await;
+        self.schedule_refresh(revision);
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
         let uri = params.text_document.uri;
-        let lock = self.refresh_lock.lock().await;
+        self.abort_refresh_task();
         let mut state = self.state.write().await;
         state.documents.remove(&uri);
         state.analyses.remove(&uri);
@@ -305,16 +374,17 @@ impl LanguageServer for Backend {
         let updates = state.close_diagnostic_document(&uri);
         let revision = state.invalidate_analyses(&uri, None);
         drop(state);
-        self.client
+        self.worker
+            .client
             .publish_diagnostics(uri.clone(), Vec::new(), None)
             .await;
         for (uri, version, diagnostics) in updates {
-            self.client
+            self.worker
+                .client
                 .publish_diagnostics(uri, diagnostics, Some(version))
                 .await;
         }
-        drop(lock);
-        self.refresh(revision).await;
+        self.schedule_refresh(revision);
     }
 
     async fn hover(&self, params: HoverParams) -> Result<Option<Hover>> {

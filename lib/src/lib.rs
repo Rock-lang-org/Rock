@@ -44,8 +44,10 @@ pub mod type_services;
 pub mod types;
 
 pub use pipeline::{
-    analyze, check, CompileOutput, Config, CrateKind, DebugPrint, SourceProvider,
+    analyze, analyze_with_extern_cache, check, CompileOutput, Config, CrateKind, DebugPrint,
+    SourceProvider,
 };
+pub use crate_system::ExternArtifactCache;
 pub use source_loader::source_load_errors_to_diagnostics;
 
 /// Internal compiler handoff surface consumed by backend crates such as

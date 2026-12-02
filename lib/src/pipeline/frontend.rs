@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::ast::{self, Program};
-use crate::crate_system::{load_extern_artifacts, validate_extern_artifact_names, CrateContext};
+use crate::crate_system::{
+    load_extern_artifacts, validate_extern_artifact_names, CrateContext, ExternArtifactCache,
+};
 use crate::diagnostic::{self, Diagnostics};
 use crate::fmt::debug_ast;
 use crate::target::Target;
@@ -13,7 +16,7 @@ use super::{module_name_from_entry, Config, DebugPrint};
 pub(super) struct FrontendOutput {
     pub(super) reachability: crate::dead_code::Reachability,
     pub(super) analysis: analysis::Analysis,
-    pub(super) crate_ctx: CrateContext,
+    pub(super) crate_ctx: Arc<CrateContext>,
     pub(super) diagnostic_sources: diagnostic::DiagnosticSourceMap,
     pub(super) loaded_prelude_export_ids:
         std::collections::HashMap<String, crate::artifact::ArtifactExport>,
@@ -28,6 +31,13 @@ pub(super) struct FrontendOutput {
 }
 
 pub(super) fn compile_frontend(config: &Config) -> Result<FrontendOutput, Diagnostics> {
+    compile_frontend_with_cache(config, None)
+}
+
+pub(super) fn compile_frontend_with_cache(
+    config: &Config,
+    extern_cache: Option<&ExternArtifactCache>,
+) -> Result<FrontendOutput, Diagnostics> {
     let mut timer = crate::timing::PhaseTimer::from_env();
     let effective_current_crate_name = config
         .current_crate_name
@@ -39,22 +49,35 @@ pub(super) fn compile_frontend(config: &Config) -> Result<FrontendOutput, Diagno
         diagnostics.push(diagnostic::Diagnostic::for_toolchain(message));
         diagnostics
     })?;
-    let mut ctx = CrateContext::new();
     validate_extern_artifact_names(config, &effective_current_crate_name)?;
-    if let Err(diagnostic) = load_extern_artifacts(
-        &mut ctx,
-        &config.extern_artifacts,
-        config
-            .entry_file
-            .parent()
-            .unwrap_or(&config.entry_file)
-            .to_path_buf(),
-        &target.triple,
-    ) {
-        let mut diagnostics = Diagnostics::default();
-        diagnostics.push(diagnostic);
-        return Err(diagnostics);
-    }
+    let project_path = config
+        .entry_file
+        .parent()
+        .unwrap_or(&config.entry_file)
+        .to_path_buf();
+    let ctx = match extern_cache {
+        Some(cache) => cache
+            .load_or_get(&config.extern_artifacts, project_path, &target.triple)
+            .map_err(|diagnostic| {
+                let mut diagnostics = Diagnostics::default();
+                diagnostics.push(diagnostic);
+                diagnostics
+            })?,
+        None => {
+            let mut ctx = CrateContext::new();
+            if let Err(diagnostic) = load_extern_artifacts(
+                &mut ctx,
+                &config.extern_artifacts,
+                project_path,
+                &target.triple,
+            ) {
+                let mut diagnostics = Diagnostics::default();
+                diagnostics.push(diagnostic);
+                return Err(diagnostics);
+            }
+            Arc::new(ctx)
+        }
+    };
 
     timer.lap("load-externs");
     let mut source_db = source_loader::SourceDatabase::new();

@@ -613,6 +613,84 @@ fn check_validates_borrowck_without_emitting_output_files() {
     let _ = fs::remove_dir_all(&base);
 }
 
+#[test]
+fn analyze_with_extern_cache_reuses_unchanged_artifacts_and_invalidates_on_update() {
+    let base =
+        canonical_temp_dir().join(format!("rock_analyze_extern_cache_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+
+    let dep_entry = base.join("dep.rk");
+    let dep_artifact = base.join("dep.rkca");
+    let dep_object = base.join("dep.o");
+    fs::write(&dep_object, []).unwrap();
+
+    let compile_dep = |source: &str| {
+        fs::write(&dep_entry, source).unwrap();
+        let mut products = prepare_mir_program(
+            &Config {
+                entry_file: dep_entry.clone(),
+                output_dir: base.join("build"),
+                no_prelude: true,
+                no_link: true,
+                current_crate_name: Some("dep".to_string()),
+                crate_kind: crate::CrateKind::Lib,
+                ..Config::default()
+            },
+            true,
+        )
+        .ok()
+        .unwrap()
+        .products
+        .unwrap();
+        products.link.object_path = Some(dep_object.clone());
+        products.write_artifact_to_path(&dep_artifact).unwrap();
+    };
+
+    compile_dep("< struct Token\n    < x: I64\n");
+    let app_entry = base.join("app.rk");
+    let cache = crate::ExternArtifactCache::new();
+    let app_config = |source: &str| Config {
+        entry_file: app_entry.clone(),
+        extern_artifacts: vec![("dep".to_string(), dep_artifact.clone())],
+        no_prelude: true,
+        source_providers: vec![SourceProvider::Virtual {
+            path: app_entry.clone(),
+            text: source.to_string(),
+        }],
+        ..Config::default()
+    };
+
+    let first = crate::analyze_with_extern_cache(
+        &app_config("> dep::Token\nmake = -> Token\n    x: 42\nmain = -> (make!).x\n"),
+        &cache,
+    );
+    assert!(first.is_ok(), "{:?}", first.err());
+    assert_eq!(cache.misses(), 1);
+    assert_eq!(cache.hits(), 0);
+
+    let second = crate::analyze_with_extern_cache(
+        &app_config("> dep::Token\nmain = -> Token\n    x: true\n"),
+        &cache,
+    );
+    assert!(second.is_err());
+    assert_eq!(cache.misses(), 1);
+    assert_eq!(cache.hits(), 1);
+
+    // Updating the dependency artifact changes its length/timestamp and invalidates the cache.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    compile_dep("< struct TokenV2\n    < x: I64\n    < y: I64\n");
+    let after_update = crate::analyze_with_extern_cache(
+        &app_config("> dep::TokenV2\nmake = -> TokenV2\n    x: 1\n    y: 2\nmain = -> (make!).x\n"),
+        &cache,
+    );
+    assert!(after_update.is_ok(), "{:?}", after_update.err());
+    assert_eq!(cache.misses(), 2);
+    assert_eq!(cache.hits(), 1);
+
+    let _ = fs::remove_dir_all(&base);
+}
+
 // The tools report resolved paths: Darwin's temp dir is a symlink into
 // /private, and Windows' may use 8.3 short names.
 fn canonical_temp_dir() -> std::path::PathBuf {
