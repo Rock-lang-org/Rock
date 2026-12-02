@@ -1,4 +1,4 @@
-use std::{collections::HashMap, time::Duration};
+use std::collections::HashMap;
 
 use crate::{
     ast::{MacroDecl, Module, ModuleDecl, Program, TopLevel},
@@ -356,15 +356,15 @@ fn expand_proc_macro_top_level(
         input,
     };
 
-    let response =
-        proc_macro::run_proc_macro_process(&entry.artifact, &request, Duration::from_secs(10))
-            .map_err(|err| {
-                with_expansion_trace(
-                    proc_macro_error(err, invoc_span.clone()),
-                    context,
-                    expansion_id,
-                )
-            })?;
+    let response = context
+        .call_proc_macro(&entry.artifact, &request)
+        .map_err(|err| {
+            with_expansion_trace(
+                proc_macro_error(err, invoc_span.clone()),
+                context,
+                expansion_id,
+            )
+        })?;
 
     let output = match response {
         ProcMacroResponse::Expand { output } => output,

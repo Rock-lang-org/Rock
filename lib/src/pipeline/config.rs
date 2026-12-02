@@ -1,7 +1,10 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crate::lint::LintLevels;
 use crate::target::Target;
+
+pub const DEFAULT_PROC_MACRO_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DebugPrint {
@@ -62,6 +65,8 @@ pub struct Config {
     pub no_prelude: bool, // Don't inject std prelude
     /// Target triple; `None` builds for the host.
     pub target: Option<String>,
+    /// Per-invocation proc-macro timeout; `None` uses [`DEFAULT_PROC_MACRO_TIMEOUT`].
+    pub proc_macro_timeout: Option<Duration>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,5 +97,10 @@ impl Config {
     /// Unsupported triples and hosts are errors, never a silent fallback.
     pub fn target(&self) -> Result<Target, String> {
         Target::resolve(self.target.as_deref())
+    }
+
+    pub fn effective_proc_macro_timeout(&self) -> Duration {
+        self.proc_macro_timeout
+            .unwrap_or(DEFAULT_PROC_MACRO_TIMEOUT)
     }
 }

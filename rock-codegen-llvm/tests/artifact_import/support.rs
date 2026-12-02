@@ -366,6 +366,7 @@ pub(super) fn build_product_artifact_with_extern_artifacts(
         target: None,
         crate_kind: rock_lib::CrateKind::Lib,
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     })
     .unwrap();
 
@@ -542,6 +543,7 @@ pub(super) fn compile_with_options(
         target: None,
         crate_kind: Default::default(),
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     };
 
     rock_codegen_llvm::compile(&config).unwrap();

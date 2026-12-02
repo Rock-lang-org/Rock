@@ -111,3 +111,112 @@ fn proc_macro_expansion_appends_missing_eof_to_generated_tokens() {
 
     let _ = fs::remove_dir_all(temp_dir);
 }
+
+#[test]
+fn persistent_proc_macro_worker_reuses_one_pid_across_invocations_and_cleans_up() {
+    let config = test_config();
+    let generated_tokens = vec![
+        Token::from(TokenType::Indent(0)),
+        Token::from(TokenType::Ident("helper".to_string())),
+        Token::from(TokenType::Equal),
+        Token::from(TokenType::Arrow),
+        Token::from(TokenType::Number("1".to_string())),
+        Token::from(TokenType::Eol),
+        Token::from(TokenType::Eof),
+    ];
+    let response = proc_macro::ProcMacroResponse::Expand {
+        output: proc_macro::encode_tokens(&generated_tokens).unwrap(),
+    };
+    let (artifact, temp_dir) = proc_macro_artifact_with_response("emit_fn", response);
+    let pid_log = artifact.executable.with_extension("pids");
+    let pid: u32 = {
+        let context =
+            MacroExpansionContext::new(&config).with_proc_macro_artifact(artifact.clone());
+        let first =
+            expand_macros_with_context(parse_string("%emit_fn", &config).unwrap(), &context);
+        assert!(first.is_ok(), "{:?}", first.err());
+        let second =
+            expand_macros_with_context(parse_string("%emit_fn", &config).unwrap(), &context);
+        assert!(second.is_ok(), "{:?}", second.err());
+        assert_eq!(context.active_proc_macro_worker_count(), 1);
+
+        let pids: Vec<String> = fs::read_to_string(&pid_log)
+            .unwrap()
+            .lines()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(pids.len(), 2);
+        assert_eq!(
+            pids[0], pids[1],
+            "both invocations must hit the same worker PID"
+        );
+        pids[0].parse().unwrap()
+    };
+
+    // Dropping MacroExpansionContext closes stdin cleanly so the worker exits without lingering.
+    #[cfg(unix)]
+    {
+        let proc_dir = PathBuf::from(format!("/proc/{pid}"));
+        let status_file = proc_dir.join("stat");
+        if let Ok(stat) = fs::read_to_string(status_file) {
+            panic!("worker pid {pid} still present after context drop: {stat}");
+        }
+    }
+    let _ = fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn persistent_proc_macro_worker_recovers_after_timeout_and_crash() {
+    let generated_tokens = vec![
+        Token::from(TokenType::Indent(0)),
+        Token::from(TokenType::Ident("ok_fn".to_string())),
+        Token::from(TokenType::Equal),
+        Token::from(TokenType::Arrow),
+        Token::from(TokenType::Number("7".to_string())),
+        Token::from(TokenType::Eol),
+        Token::from(TokenType::Eof),
+    ];
+    let response = proc_macro::ProcMacroResponse::Expand {
+        output: proc_macro::encode_tokens(&generated_tokens).unwrap(),
+    };
+    let (artifact, temp_dir) = proc_macro_artifact_with_response("resilient", response);
+    let behavior_path = artifact.executable.with_extension("behavior");
+
+    let mut config = test_config();
+    config.proc_macro_timeout = Some(std::time::Duration::from_millis(50));
+    let context = MacroExpansionContext::new(&config).with_proc_macro_artifact(artifact.clone());
+
+    fs::write(&behavior_path, "sleep").unwrap();
+    let timed_out =
+        expand_macros_with_context(parse_string("%resilient", &config).unwrap(), &context)
+            .expect_err("sleeping proc macro should time out");
+    assert!(
+        timed_out.0.iter().any(|d| d.message.contains("timed out")),
+        "{:?}",
+        timed_out.0
+    );
+    assert_eq!(context.active_proc_macro_worker_count(), 0);
+
+    fs::write(&behavior_path, "crash").unwrap();
+    let crashed =
+        expand_macros_with_context(parse_string("%resilient", &config).unwrap(), &context)
+            .expect_err("crashing proc macro should emit diagnostic");
+    assert!(
+        crashed
+            .0
+            .iter()
+            .any(|d| d.message.contains("Proc macro 'resilient' failed")),
+        "{:?}",
+        crashed.0
+    );
+    assert_eq!(context.active_proc_macro_worker_count(), 0);
+
+    fs::remove_file(&behavior_path).unwrap();
+    let recovered =
+        expand_macros_with_context(parse_string("%resilient", &config).unwrap(), &context)
+            .expect("worker pool should respawn cleanly after failure");
+    assert!(recovered.module.top_level_from_ident("ok_fn").is_some());
+    assert_eq!(context.active_proc_macro_worker_count(), 1);
+
+    let _ = fs::remove_dir_all(temp_dir);
+}

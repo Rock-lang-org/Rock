@@ -1,6 +1,8 @@
+use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -12,6 +14,7 @@ use crate::lexer::{Span, Token};
 
 pub const PROC_MACRO_PROTOCOL_VERSION: u32 = 2;
 pub const MAX_PROC_MACRO_MESSAGE_BYTES: u64 = 1024 * 1024;
+const SHUTDOWN_GRACE_PERIOD: Duration = Duration::from_millis(50);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProcMacroKind {
@@ -123,6 +126,62 @@ pub fn decode_tokens(bytes: &[u8]) -> Result<Vec<Token>, bincode::Error> {
         .deserialize(bytes)
 }
 
+pub fn write_framed_message(mut writer: impl Write, payload: &[u8]) -> Result<(), String> {
+    let len = u32::try_from(payload.len())
+        .map_err(|_| "proc macro message exceeds maximum frame length".to_string())?;
+    if u64::from(len) > MAX_PROC_MACRO_MESSAGE_BYTES {
+        return Err(format!(
+            "exceeded maximum proc macro message size of {} bytes",
+            MAX_PROC_MACRO_MESSAGE_BYTES
+        ));
+    }
+    writer
+        .write_all(&len.to_le_bytes())
+        .map_err(|err| err.to_string())?;
+    writer.write_all(payload).map_err(|err| err.to_string())?;
+    writer.flush().map_err(|err| err.to_string())
+}
+
+pub fn read_framed_message(mut reader: impl Read, limit: u64) -> Result<Option<Vec<u8>>, String> {
+    let mut len_buf = [0u8; 4];
+    let mut read = 0usize;
+    while read < len_buf.len() {
+        match reader.read(&mut len_buf[read..]) {
+            Ok(0) if read == 0 => return Ok(None),
+            Ok(0) => {
+                return Err("unexpected EOF while reading proc macro message header".to_string());
+            }
+            Ok(bytes_read) => read += bytes_read,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(err.to_string()),
+        }
+    }
+
+    let len = u64::from(u32::from_le_bytes(len_buf));
+    if len > limit {
+        return Err(format!(
+            "exceeded maximum proc macro message size of {} bytes",
+            limit
+        ));
+    }
+
+    let mut payload = vec![0u8; len as usize];
+    let mut filled = 0usize;
+    while filled < payload.len() {
+        match reader.read(&mut payload[filled..]) {
+            Ok(0) => {
+                return Err("unexpected EOF while reading proc macro message payload".to_string());
+            }
+            Ok(bytes_read) => filled += bytes_read,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(err.to_string()),
+        }
+    }
+
+    Ok(Some(payload))
+}
+
+#[cfg(test)]
 fn read_limited_to_end(mut reader: impl Read, limit: u64) -> Result<Vec<u8>, String> {
     let mut output = Vec::new();
     let mut buffer = [0; 8192];
@@ -144,18 +203,258 @@ fn read_limited_to_end(mut reader: impl Read, limit: u64) -> Result<Vec<u8>, Str
     }
 }
 
-fn join_io_thread<T>(
-    handle: JoinHandle<Result<T, String>>,
-    stream_name: &str,
-) -> Result<T, String> {
-    handle
-        .join()
-        .map_err(|_| format!("proc macro {} thread panicked", stream_name))?
-}
-
 fn kill_and_wait(child: &mut Child) {
     let _ = child.kill();
     let _ = child.wait();
+}
+
+enum WorkerOutcome {
+    Response(ProcMacroResponse),
+    ProtocolError(String),
+}
+
+struct ProcMacroWorker {
+    child: Child,
+    stdin: Option<ChildStdin>,
+    responses: Receiver<Result<Option<Vec<u8>>, String>>,
+    stdout_thread: Option<JoinHandle<()>>,
+    stderr_thread: Option<JoinHandle<()>>,
+}
+
+impl std::fmt::Debug for ProcMacroWorker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProcMacroWorker")
+            .field("pid", &self.child.id())
+            .finish()
+    }
+}
+
+impl ProcMacroWorker {
+    fn spawn(executable: &Path) -> Result<Self, String> {
+        let mut child = Command::new(executable)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|err| format!("failed to start proc macro: {}", err))?;
+
+        let Some(stdin) = child.stdin.take() else {
+            kill_and_wait(&mut child);
+            return Err("proc macro stdin unavailable".to_string());
+        };
+        let Some(mut stdout) = child.stdout.take() else {
+            kill_and_wait(&mut child);
+            return Err("proc macro stdout unavailable".to_string());
+        };
+        let Some(mut stderr) = child.stderr.take() else {
+            kill_and_wait(&mut child);
+            return Err("proc macro stderr unavailable".to_string());
+        };
+
+        let (tx, rx) = mpsc::channel();
+        let stdout_thread = std::thread::spawn(move || loop {
+            match read_framed_message(&mut stdout, MAX_PROC_MACRO_MESSAGE_BYTES) {
+                Ok(Some(frame)) => {
+                    if tx.send(Ok(Some(frame))).is_err() {
+                        break;
+                    }
+                }
+                Ok(None) => {
+                    let _ = tx.send(Ok(None));
+                    break;
+                }
+                Err(err) => {
+                    let _ = tx.send(Err(err));
+                    break;
+                }
+            }
+        });
+
+        let stderr_thread = std::thread::spawn(move || {
+            let mut buffer = [0u8; 4096];
+            while let Ok(read) = stderr.read(&mut buffer) {
+                if read == 0 {
+                    break;
+                }
+            }
+        });
+
+        Ok(Self {
+            child,
+            stdin: Some(stdin),
+            responses: rx,
+            stdout_thread: Some(stdout_thread),
+            stderr_thread: Some(stderr_thread),
+        })
+    }
+
+    fn is_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    fn call(&mut self, request_bytes: &[u8], timeout: Duration) -> WorkerOutcome {
+        let write_result = match self.stdin.as_mut() {
+            Some(stdin) => write_framed_message(stdin, request_bytes),
+            None => Err("proc macro worker stdin closed".to_string()),
+        };
+
+        if let Err(write_err) = write_result {
+            return self.exit_diagnostic_or(write_err);
+        }
+
+        match self.responses.recv_timeout(timeout) {
+            Ok(Ok(Some(bytes))) => match decode_response(&bytes) {
+                Ok(response) => WorkerOutcome::Response(response),
+                Err(err) => WorkerOutcome::ProtocolError(err.to_string()),
+            },
+            Ok(Ok(None)) | Err(RecvTimeoutError::Disconnected) => self.exit_diagnostic_or(
+                "proc macro worker exited before sending a response".to_string(),
+            ),
+            Ok(Err(err)) => WorkerOutcome::ProtocolError(err),
+            Err(RecvTimeoutError::Timeout) => {
+                self.kill_now();
+                WorkerOutcome::Response(ProcMacroResponse::Diagnostics {
+                    messages: vec!["proc macro timed out".to_string()],
+                })
+            }
+        }
+    }
+
+    fn exit_diagnostic_or(&mut self, fallback: String) -> WorkerOutcome {
+        drop(self.stdin.take());
+        let deadline = Instant::now() + SHUTDOWN_GRACE_PERIOD;
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(status)) if !status.success() => {
+                    return WorkerOutcome::Response(ProcMacroResponse::Diagnostics {
+                        messages: vec![format!("proc macro exited with {}", status)],
+                    });
+                }
+                Ok(Some(_)) => return WorkerOutcome::ProtocolError(fallback),
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                Ok(None) | Err(_) => {
+                    kill_and_wait(&mut self.child);
+                    return WorkerOutcome::ProtocolError(fallback);
+                }
+            }
+        }
+    }
+
+    fn kill_now(&mut self) {
+        drop(self.stdin.take());
+        kill_and_wait(&mut self.child);
+        if let Some(handle) = self.stdout_thread.take() {
+            let _ = handle.join();
+        }
+        if let Some(handle) = self.stderr_thread.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+impl Drop for ProcMacroWorker {
+    fn drop(&mut self) {
+        drop(self.stdin.take());
+        let deadline = Instant::now() + SHUTDOWN_GRACE_PERIOD;
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                Ok(None) | Err(_) => {
+                    kill_and_wait(&mut self.child);
+                    break;
+                }
+            }
+        }
+        if let Some(handle) = self.stdout_thread.take() {
+            let _ = handle.join();
+        }
+        if let Some(handle) = self.stderr_thread.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Manages persistent proc-macro worker processes keyed by executable path for
+/// one macro expansion session, shutting all workers down cleanly on drop.
+#[derive(Debug, Default)]
+pub struct ProcMacroWorkerPool {
+    workers: HashMap<PathBuf, ProcMacroWorker>,
+}
+
+impl ProcMacroWorkerPool {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn active_worker_count(&self) -> usize {
+        self.workers.len()
+    }
+
+    pub fn call(
+        &mut self,
+        artifact: &ProcMacroArtifact,
+        request: &ProcMacroRequest,
+        timeout: Duration,
+    ) -> Result<ProcMacroResponse, String> {
+        if artifact.protocol_version != request.protocol_version {
+            return Ok(ProcMacroResponse::Diagnostics {
+                messages: vec![format!(
+                    "protocol version mismatch: artifact={}, request={}",
+                    artifact.protocol_version, request.protocol_version
+                )],
+            });
+        }
+
+        let request_bytes = encode_request(request).map_err(|err| err.to_string())?;
+        if u64::from(
+            u32::try_from(request_bytes.len())
+                .map_err(|_| "proc macro message exceeds maximum frame length".to_string())?,
+        ) > MAX_PROC_MACRO_MESSAGE_BYTES
+        {
+            return Err(format!(
+                "exceeded maximum proc macro message size of {} bytes",
+                MAX_PROC_MACRO_MESSAGE_BYTES
+            ));
+        }
+
+        if let Some(worker) = self.workers.get_mut(&artifact.executable) {
+            if !worker.is_alive() {
+                self.workers.remove(&artifact.executable);
+            }
+        }
+
+        if !self.workers.contains_key(&artifact.executable) {
+            let worker = ProcMacroWorker::spawn(&artifact.executable)?;
+            self.workers.insert(artifact.executable.clone(), worker);
+        }
+
+        let outcome = self
+            .workers
+            .get_mut(&artifact.executable)
+            .expect("worker must exist after insertion")
+            .call(&request_bytes, timeout);
+
+        match outcome {
+            WorkerOutcome::Response(response) => {
+                if let Some(worker) = self.workers.get_mut(&artifact.executable) {
+                    if !worker.is_alive() {
+                        self.workers.remove(&artifact.executable);
+                    }
+                }
+                Ok(response)
+            }
+            WorkerOutcome::ProtocolError(err) => {
+                self.workers.remove(&artifact.executable);
+                Err(err)
+            }
+        }
+    }
 }
 
 pub fn run_proc_macro_process(
@@ -163,88 +462,7 @@ pub fn run_proc_macro_process(
     request: &ProcMacroRequest,
     timeout: Duration,
 ) -> Result<ProcMacroResponse, String> {
-    if artifact.protocol_version != request.protocol_version {
-        return Ok(ProcMacroResponse::Diagnostics {
-            messages: vec![format!(
-                "protocol version mismatch: artifact={}, request={}",
-                artifact.protocol_version, request.protocol_version
-            )],
-        });
-    }
-
-    let request_bytes = encode_request(request).map_err(|err| err.to_string())?;
-
-    let mut child = Command::new(&artifact.executable)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|err| format!("failed to start proc macro: {}", err))?;
-
-    let mut child_stdin = match child.stdin.take() {
-        Some(stdin) => stdin,
-        None => {
-            kill_and_wait(&mut child);
-            return Err("proc macro stdin unavailable".to_string());
-        }
-    };
-    let child_stdout = match child.stdout.take() {
-        Some(stdout) => stdout,
-        None => {
-            kill_and_wait(&mut child);
-            return Err("proc macro stdout unavailable".to_string());
-        }
-    };
-    let child_stderr = match child.stderr.take() {
-        Some(stderr) => stderr,
-        None => {
-            kill_and_wait(&mut child);
-            return Err("proc macro stderr unavailable".to_string());
-        }
-    };
-
-    let stdin_handle = std::thread::spawn(move || {
-        child_stdin
-            .write_all(&request_bytes)
-            .map_err(|err| err.to_string())
-    });
-
-    let stdout_handle =
-        std::thread::spawn(move || read_limited_to_end(child_stdout, MAX_PROC_MACRO_MESSAGE_BYTES));
-
-    let stderr_handle =
-        std::thread::spawn(move || read_limited_to_end(child_stderr, MAX_PROC_MACRO_MESSAGE_BYTES));
-
-    let started = Instant::now();
-    loop {
-        if started.elapsed() > timeout {
-            kill_and_wait(&mut child);
-            let _ = join_io_thread(stdin_handle, "stdin");
-            let _ = join_io_thread(stdout_handle, "stdout");
-            let _ = join_io_thread(stderr_handle, "stderr");
-            return Ok(ProcMacroResponse::Diagnostics {
-                messages: vec!["proc macro timed out".to_string()],
-            });
-        }
-
-        if let Some(status) = child.try_wait().map_err(|err| err.to_string())? {
-            let stdin_result = join_io_thread(stdin_handle, "stdin");
-            let stdout = join_io_thread(stdout_handle, "stdout")?;
-            let _stderr = join_io_thread(stderr_handle, "stderr")?;
-
-            if !status.success() {
-                return Ok(ProcMacroResponse::Diagnostics {
-                    messages: vec![format!("proc macro exited with {}", status)],
-                });
-            }
-
-            stdin_result?;
-
-            return decode_response(&stdout).map_err(|err| err.to_string());
-        }
-
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    ProcMacroWorkerPool::new().call(artifact, request, timeout)
 }
 
 #[cfg(test)]

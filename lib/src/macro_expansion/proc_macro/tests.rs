@@ -190,3 +190,27 @@ fn read_limited_to_end_rejects_oversized_pipe_output() {
 
     assert!(err.contains("exceeded maximum proc macro message size"));
 }
+
+#[test]
+fn framed_message_roundtrips_multiple_frames_and_rejects_oversized() {
+    let mut pipe = Vec::new();
+    write_framed_message(&mut pipe, b"hello").unwrap();
+    write_framed_message(&mut pipe, b"world").unwrap();
+
+    let mut cursor = &pipe[..];
+    assert_eq!(
+        read_framed_message(&mut cursor, MAX_PROC_MACRO_MESSAGE_BYTES).unwrap(),
+        Some(b"hello".to_vec())
+    );
+    assert_eq!(
+        read_framed_message(&mut cursor, MAX_PROC_MACRO_MESSAGE_BYTES).unwrap(),
+        Some(b"world".to_vec())
+    );
+    assert_eq!(
+        read_framed_message(&mut cursor, MAX_PROC_MACRO_MESSAGE_BYTES).unwrap(),
+        None
+    );
+
+    let err = write_framed_message(&mut Vec::new(), &vec![0; OVERSIZED_PAYLOAD_BYTES]).unwrap_err();
+    assert!(err.contains("exceeded maximum proc macro message size"));
+}

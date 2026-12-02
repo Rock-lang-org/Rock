@@ -27,6 +27,7 @@ fn test_compile_with_std_artifact() {
         target: None,
         crate_kind: rock_lib::CrateKind::Lib,
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     })
     .unwrap();
 
@@ -189,6 +190,7 @@ fn test_std_product_artifact_links_arithmetic_operator_impl_methods() {
         target: None,
         crate_kind: rock_lib::CrateKind::Lib,
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     })
     .unwrap();
 
@@ -236,6 +238,7 @@ fn test_compile_requires_explicit_std_artifact() {
         target: None,
         crate_kind: rock_lib::CrateKind::Lib,
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     };
 
     assert!(rock_codegen_llvm::compile(&config).is_err());

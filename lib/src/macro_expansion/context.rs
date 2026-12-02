@@ -8,7 +8,9 @@ use crate::{
     ast::MacroDecl,
     diagnostic::{Diagnostic, DiagnosticLocation, Diagnostics},
     lexer::Span,
-    macro_expansion::proc_macro::ProcMacroArtifact,
+    macro_expansion::proc_macro::{
+        ProcMacroArtifact, ProcMacroRequest, ProcMacroResponse, ProcMacroWorkerPool,
+    },
     Config,
 };
 
@@ -29,6 +31,7 @@ pub struct MacroExpansionContext<'a> {
     latest_expansion: RefCell<Option<ExpansionId>>,
     generated_invocation_parents: RefCell<HashMap<SpanKey, VecDeque<ExpansionId>>>,
     import_uses: RefCell<MacroImportUses>,
+    proc_macro_workers: RefCell<ProcMacroWorkerPool>,
 }
 
 /// The crate that declares an importable macro.
@@ -64,6 +67,7 @@ impl<'a> MacroExpansionContext<'a> {
             latest_expansion: RefCell::new(None),
             generated_invocation_parents: RefCell::new(HashMap::new()),
             import_uses: RefCell::new(MacroImportUses::default()),
+            proc_macro_workers: RefCell::new(ProcMacroWorkerPool::new()),
         }
     }
 
@@ -75,6 +79,23 @@ impl<'a> MacroExpansionContext<'a> {
     pub fn with_proc_macro_artifact(mut self, artifact: ProcMacroArtifact) -> Self {
         self.proc_macro_artifacts.push(artifact);
         self
+    }
+
+    pub(super) fn call_proc_macro(
+        &self,
+        artifact: &ProcMacroArtifact,
+        request: &ProcMacroRequest,
+    ) -> Result<ProcMacroResponse, String> {
+        self.proc_macro_workers.borrow_mut().call(
+            artifact,
+            request,
+            self.config.effective_proc_macro_timeout(),
+        )
+    }
+
+    #[cfg(test)]
+    pub(super) fn active_proc_macro_worker_count(&self) -> usize {
+        self.proc_macro_workers.borrow().active_worker_count()
     }
 
     pub fn with_importable_macro(mut self, key: MacroKey, decl: MacroDecl) -> Self {

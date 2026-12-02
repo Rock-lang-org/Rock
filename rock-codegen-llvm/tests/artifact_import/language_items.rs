@@ -44,6 +44,7 @@ main = ->
         target: None,
         crate_kind: rock_lib::CrateKind::Lib,
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     })
     .expect("std-backed indexing should lower");
     let products = output.products.expect("products should be emitted");

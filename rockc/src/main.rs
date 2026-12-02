@@ -281,6 +281,7 @@ impl Config {
             emit_object: config.emit_object,
             no_prelude: config.no_prelude,
             target,
+            proc_macro_timeout: None,
         })
     }
 
