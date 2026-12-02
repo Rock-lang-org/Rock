@@ -173,6 +173,62 @@ macro secret
     assert!(private.contains("Unknown macro '%secret'"), "{private:?}");
 }
 
+const INTEGR_PERSISTENT_HOST_SRC: &str = r#"
+use std::fs;
+use std::io::{ErrorKind, Read, Write};
+use std::path::PathBuf;
+
+fn main() {
+    let exe = PathBuf::from(std::env::args().next().expect("argv[0]"));
+    let response_path = exe.with_extension("response");
+    let mut stdin = std::io::stdin().lock();
+    let mut stdout = std::io::stdout().lock();
+
+    loop {
+        let mut len_buf = [0u8; 4];
+        match stdin.read_exact(&mut len_buf) {
+            Ok(()) => {}
+            Err(err) if err.kind() == ErrorKind::UnexpectedEof => break,
+            Err(err) => panic!("stdin header error: {err}"),
+        }
+        let len = u32::from_le_bytes(len_buf) as usize;
+        let mut payload = vec![0u8; len];
+        stdin.read_exact(&mut payload).expect("stdin payload");
+        let response = fs::read(&response_path).expect("response file");
+        stdout
+            .write_all(&(response.len() as u32).to_le_bytes())
+            .expect("write len");
+        stdout.write_all(&response).expect("write body");
+        stdout.flush().expect("flush");
+    }
+}
+"#;
+
+fn shared_integration_host_binary() -> &'static PathBuf {
+    static BIN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    BIN.get_or_init(|| {
+        let dir = canonical_temp_dir().join(format!(
+            "rock-integration-proc-macro-host-bin-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("host.rs");
+        let exe_suffix = if cfg!(windows) { ".exe" } else { "" };
+        let bin = dir.join(format!("proc_macro_host_bin{exe_suffix}"));
+        fs::write(&src, INTEGR_PERSISTENT_HOST_SRC).unwrap();
+        let status = std::process::Command::new("rustc")
+            .arg("--edition")
+            .arg("2021")
+            .arg(&src)
+            .arg("-o")
+            .arg(&bin)
+            .status()
+            .expect("rustc must compile integration proc-macro host");
+        assert!(status.success());
+        bin
+    })
+}
+
 fn proc_macro_host_with_response(
     response: rock_lib::macro_expansion::proc_macro::ProcMacroResponse,
 ) -> (
@@ -189,30 +245,24 @@ fn proc_macro_host_with_response(
         std::process::id()
     ));
     fs::create_dir_all(&temp_dir).unwrap();
-    // A fake host: it drains the request and replies with the `.response`
-    // file's bytes. PowerShell copies them exactly; cmd's `type` stops at 0x1A.
-    #[cfg(unix)]
-    let host = {
-        let host = temp_dir.join("proc_macro_host");
-        // Write the executable from a child process: a write fd opened here
-        // could leak into another test thread's fork and make exec fail with
-        // ETXTBSY.
+    let host_name = if cfg!(windows) {
+        "proc_macro_host.exe"
+    } else {
+        "proc_macro_host"
+    };
+    let host = temp_dir.join(host_name);
+    let bin = shared_integration_host_binary();
+    if fs::hard_link(bin, &host).is_err() {
         let status = std::process::Command::new("sh")
             .arg("-c")
-            .arg("printf '#!/bin/sh\\ncat >/dev/null\\ncat \"$0.response\"\\n' > \"$1\" && chmod 755 \"$1\"")
+            .arg("cp \"$1\" \"$2\" && chmod 755 \"$2\"")
             .arg("sh")
+            .arg(bin)
             .arg(&host)
             .status()
             .unwrap();
         assert!(status.success());
-        host
-    };
-    #[cfg(windows)]
-    let host = {
-        let host = temp_dir.join("proc_macro_host.cmd");
-        fs::write(&host, "@powershell -NoProfile -Command \"[Console]::OpenStandardInput().CopyTo([IO.Stream]::Null); $b = [IO.File]::ReadAllBytes('%~dpn0.response'); $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush()\"\r\n").unwrap();
-        host
-    };
+    }
     fs::write(host.with_extension("response"), response).unwrap();
 
     let artifact = rock_lib::macro_expansion::proc_macro::ProcMacroArtifact {
@@ -340,6 +390,7 @@ fn test_function_like_proc_macro_expands_through_public_macro_api() {
         target: None,
         crate_kind: Default::default(),
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     };
     let response = rock_lib::macro_expansion::proc_macro::ProcMacroResponse::Expand {
         output: encode_generated_main_tokens(),

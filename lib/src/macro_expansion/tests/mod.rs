@@ -63,6 +63,7 @@ fn test_config() -> Config {
         target: None,
         crate_kind: Default::default(),
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     }
 }
 
@@ -90,32 +91,99 @@ fn canonical_temp_dir() -> std::path::PathBuf {
     dunce::canonicalize(std::env::temp_dir()).unwrap()
 }
 
-// A fake proc-macro host: it drains the request and replies with the bytes
-// of the `.response` file next to it.
+// Persistent test host: speaks length-prefixed framed requests until EOF and
+// replies with the bytes of `<exe>.response`, logging its PID per request to
+// `<exe>.pids` and obeying optional `<exe>.behavior` (`crash` or `sleep`).
+const PERSISTENT_HOST_SRC: &str = r#"
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Read, Write};
+use std::path::PathBuf;
+
+fn main() {
+    let exe = PathBuf::from(std::env::args().next().expect("argv[0]"));
+    let pid = std::process::id();
+    let pid_log = exe.with_extension("pids");
+    let response_path = exe.with_extension("response");
+    let behavior_path = exe.with_extension("behavior");
+    let mut stdin = std::io::stdin().lock();
+    let mut stdout = std::io::stdout().lock();
+
+    loop {
+        let mut len_buf = [0u8; 4];
+        match stdin.read_exact(&mut len_buf) {
+            Ok(()) => {}
+            Err(err) if err.kind() == ErrorKind::UnexpectedEof => break,
+            Err(err) => panic!("stdin header error: {err}"),
+        }
+        let len = u32::from_le_bytes(len_buf) as usize;
+        let mut payload = vec![0u8; len];
+        stdin.read_exact(&mut payload).expect("stdin payload");
+
+        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&pid_log) {
+            let _ = writeln!(f, "{pid}");
+        }
+        if let Ok(behavior) = fs::read_to_string(&behavior_path) {
+            match behavior.trim() {
+                "crash" => std::process::exit(1),
+                "sleep" => std::thread::sleep(std::time::Duration::from_millis(250)),
+                _ => {}
+            }
+        }
+        let response = fs::read(&response_path).expect("response file");
+        let resp_len = (response.len() as u32).to_le_bytes();
+        stdout.write_all(&resp_len).expect("write len");
+        stdout.write_all(&response).expect("write body");
+        stdout.flush().expect("flush");
+    }
+}
+"#;
+
+fn shared_fake_host_binary() -> &'static PathBuf {
+    static BIN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    BIN.get_or_init(|| {
+        let dir =
+            canonical_temp_dir().join(format!("rock-proc-macro-host-bin-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("host.rs");
+        let exe_suffix = if cfg!(windows) { ".exe" } else { "" };
+        let bin = dir.join(format!("proc_macro_host_bin{exe_suffix}"));
+        fs::write(&src, PERSISTENT_HOST_SRC).unwrap();
+        let status = std::process::Command::new("rustc")
+            .arg("--edition")
+            .arg("2021")
+            .arg(&src)
+            .arg("-o")
+            .arg(&bin)
+            .status()
+            .expect("rustc must compile proc-macro test host");
+        assert!(
+            status.success(),
+            "rustc failed building proc-macro test host"
+        );
+        bin
+    })
+}
+
 fn fake_host_name() -> &'static str {
     if cfg!(windows) {
-        "proc_macro_host.cmd"
+        "proc_macro_host.exe"
     } else {
         "proc_macro_host"
     }
 }
 
-#[cfg(unix)]
 fn write_fake_host(host: &std::path::Path) {
-    // Write the executable from a child process: a write fd opened here could
-    // leak into another test thread's fork and make exec fail with ETXTBSY.
-    let status = std::process::Command::new("sh")
-        .arg("-c")
-        .arg("printf '#!/bin/sh\\ncat >/dev/null\\ncat \"$0.response\"\\n' > \"$1\" && chmod 755 \"$1\"")
-        .arg("sh")
-        .arg(host)
-        .status()
-        .unwrap();
-    assert!(status.success());
-}
-
-// PowerShell copies the response byte for byte; cmd's `type` would stop at 0x1A.
-#[cfg(windows)]
-fn write_fake_host(host: &std::path::Path) {
-    fs::write(host, "@powershell -NoProfile -Command \"[Console]::OpenStandardInput().CopyTo([IO.Stream]::Null); $b = [IO.File]::ReadAllBytes('%~dpn0.response'); $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush()\"\r\n").unwrap();
+    let bin = shared_fake_host_binary();
+    // Hardlink creates no open writable fd in this process, avoiding ETXTBSY on fork.
+    if fs::hard_link(bin, host).is_err() {
+        let status = std::process::Command::new("sh")
+            .arg("-c")
+            .arg("cp \"$1\" \"$2\" && chmod 755 \"$2\"")
+            .arg("sh")
+            .arg(bin)
+            .arg(host)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
 }

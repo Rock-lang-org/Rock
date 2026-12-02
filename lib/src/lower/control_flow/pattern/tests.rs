@@ -55,6 +55,7 @@ fn compile_source_to_resolved_hir_for_test(source: &str) -> ResolvedHirProgram {
         target: None,
         crate_kind: Default::default(),
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     };
 
     let ast = parser::parse_source(entry_file, source, &config)

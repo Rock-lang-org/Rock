@@ -22,6 +22,7 @@ fn test_config() -> crate::Config {
         target: None,
         crate_kind: Default::default(),
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     }
 }
 

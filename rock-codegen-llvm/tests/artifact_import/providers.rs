@@ -25,6 +25,7 @@ fn compile_artifact_app_without_std_failure(
         target: None,
         crate_kind: rock_lib::CrateKind::Lib,
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     })
     .expect_err("no-std compilation should fail")
 }
@@ -361,6 +362,7 @@ main = -> probe 0
         target: None,
         crate_kind: rock_lib::CrateKind::Lib,
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     })
     .expect("downstream source should compile from the provider artifact only");
     let products = output

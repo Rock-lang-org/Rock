@@ -57,6 +57,7 @@ fn lower_source_for_test(
         target: None,
         crate_kind: Default::default(),
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     };
 
     let ast = parser::parse_source(entry_file, source, &config)

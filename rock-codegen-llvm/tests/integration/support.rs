@@ -362,6 +362,7 @@ pub(crate) fn std_artifact_path() -> PathBuf {
                 target: None,
                 crate_kind: rock_lib::CrateKind::Lib,
                 lint_levels: Default::default(),
+                proc_macro_timeout: None,
             })
             .unwrap_or_else(|diagnostics| {
                 diagnostics.report();
@@ -402,6 +403,7 @@ pub(crate) fn test_config(entry_file: PathBuf, output_dir: PathBuf) -> rock_lib:
         target: None,
         crate_kind: Default::default(),
         lint_levels: Default::default(),
+        proc_macro_timeout: None,
     }
 }
 
