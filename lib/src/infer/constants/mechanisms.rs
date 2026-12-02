@@ -1,4 +1,4 @@
-use crate::mir::integer::{IntegerIntrinsic, IntegerMode, IntegerOp};
+use crate::intrinsics::{IntegerIntrinsic, IntegerMode, IntegerOp};
 use crate::types::Type;
 
 use super::{Constant, Evaluation};

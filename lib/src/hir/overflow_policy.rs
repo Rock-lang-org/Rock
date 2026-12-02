@@ -4,7 +4,7 @@
 use super::visit::{walk_expr, HirVisitor};
 use super::*;
 
-pub(crate) const OVERFLOW_CHECKS_INTRINSIC: &str = "OverflowChecks";
+pub(crate) use crate::intrinsics::OVERFLOW_CHECKS_INTRINSIC;
 
 pub(crate) fn function_reads_overflow_policy<P: HirPhase>(function: &HirFunctionFor<P>) -> bool {
     struct OverflowPolicyScanner {

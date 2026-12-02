@@ -65,30 +65,26 @@ impl<'ctx> CodeGen<'ctx> {
             | MirIntrinsicId::I16Div
             | MirIntrinsicId::I32Div
             | MirIntrinsicId::I64Div => {
-                self.compile_typed_integer(compiled_args, crate::mir::integer::IntegerOp::Div, true)
+                self.compile_typed_integer(compiled_args, crate::intrinsics::IntegerOp::Div, true)
             }
             MirIntrinsicId::U8Div
             | MirIntrinsicId::U16Div
             | MirIntrinsicId::U32Div
-            | MirIntrinsicId::U64Div => self.compile_typed_integer(
-                compiled_args,
-                crate::mir::integer::IntegerOp::Div,
-                false,
-            ),
+            | MirIntrinsicId::U64Div => {
+                self.compile_typed_integer(compiled_args, crate::intrinsics::IntegerOp::Div, false)
+            }
             MirIntrinsicId::I8Mod
             | MirIntrinsicId::I16Mod
             | MirIntrinsicId::I32Mod
             | MirIntrinsicId::I64Mod => {
-                self.compile_typed_integer(compiled_args, crate::mir::integer::IntegerOp::Rem, true)
+                self.compile_typed_integer(compiled_args, crate::intrinsics::IntegerOp::Rem, true)
             }
             MirIntrinsicId::U8Mod
             | MirIntrinsicId::U16Mod
             | MirIntrinsicId::U32Mod
-            | MirIntrinsicId::U64Mod => self.compile_typed_integer(
-                compiled_args,
-                crate::mir::integer::IntegerOp::Rem,
-                false,
-            ),
+            | MirIntrinsicId::U64Mod => {
+                self.compile_typed_integer(compiled_args, crate::intrinsics::IntegerOp::Rem, false)
+            }
             MirIntrinsicId::I8Neg
             | MirIntrinsicId::I16Neg
             | MirIntrinsicId::I32Neg
@@ -173,30 +169,26 @@ impl<'ctx> CodeGen<'ctx> {
             | MirIntrinsicId::I16Shl
             | MirIntrinsicId::I32Shl
             | MirIntrinsicId::I64Shl => {
-                self.compile_typed_integer(compiled_args, crate::mir::integer::IntegerOp::Shl, true)
+                self.compile_typed_integer(compiled_args, crate::intrinsics::IntegerOp::Shl, true)
             }
             MirIntrinsicId::U8Shl
             | MirIntrinsicId::U16Shl
             | MirIntrinsicId::U32Shl
-            | MirIntrinsicId::U64Shl => self.compile_typed_integer(
-                compiled_args,
-                crate::mir::integer::IntegerOp::Shl,
-                false,
-            ),
+            | MirIntrinsicId::U64Shl => {
+                self.compile_typed_integer(compiled_args, crate::intrinsics::IntegerOp::Shl, false)
+            }
             MirIntrinsicId::I8Shr
             | MirIntrinsicId::I16Shr
             | MirIntrinsicId::I32Shr
             | MirIntrinsicId::I64Shr => {
-                self.compile_typed_integer(compiled_args, crate::mir::integer::IntegerOp::Shr, true)
+                self.compile_typed_integer(compiled_args, crate::intrinsics::IntegerOp::Shr, true)
             }
             MirIntrinsicId::U8Shr
             | MirIntrinsicId::U16Shr
             | MirIntrinsicId::U32Shr
-            | MirIntrinsicId::U64Shr => self.compile_typed_integer(
-                compiled_args,
-                crate::mir::integer::IntegerOp::Shr,
-                false,
-            ),
+            | MirIntrinsicId::U64Shr => {
+                self.compile_typed_integer(compiled_args, crate::intrinsics::IntegerOp::Shr, false)
+            }
             MirIntrinsicId::I8Lt
             | MirIntrinsicId::I16Lt
             | MirIntrinsicId::I32Lt

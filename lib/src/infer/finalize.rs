@@ -384,9 +384,9 @@ fn finalize_expr(ctx: &mut FinalizeCtx<'_>, expr: &mut HirExpr) {
             }
         }
         HirExprKind::Intrinsic { name, args }
-            if crate::mir::integer::IntegerIntrinsic::from_name(name).is_some() =>
+            if crate::intrinsics::IntegerIntrinsic::from_name(name).is_some() =>
         {
-            use crate::mir::integer::{IntegerIntrinsic, IntegerOp};
+            use crate::intrinsics::{IntegerIntrinsic, IntegerOp};
             for arg in args.iter_mut() {
                 finalize_expr(ctx, arg);
             }
