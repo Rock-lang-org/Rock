@@ -8,12 +8,11 @@ use super::{get_span, ident, parse_type, parse_type_path_head};
 /// call, not a type application with a literal argument.
 fn parenthesized_path_type(stream: Input) -> IResult<crate::ast::ParseType> {
     let (stream, _) = TokenType::OpenParen.process(stream)?;
+    let previous_mode = stream.type_arg_mode;
     let mut inner_stream = stream;
-    inner_stream.no_literal_type_args = true;
-    inner_stream.literal_type_arg_after_comma = true;
+    inner_stream.type_arg_mode = LiteralTypeArgMode::OnlyAfterComma;
     let (mut stream, ty) = parse_type(inner_stream)?;
-    stream.no_literal_type_args = false;
-    stream.literal_type_arg_after_comma = false;
+    stream.type_arg_mode = previous_mode;
     let (stream, _) = TokenType::CloseParen.process(stream)?;
     Ok((stream, ty))
 }

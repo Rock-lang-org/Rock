@@ -69,7 +69,7 @@ pub(crate) fn file_items(stream: Input) -> IResult<Vec<SourceItem>> {
                 // Otherwise, create a generic error
                 return Err(ParseError::UnexpectedToken(
                     "top-level declaration (function, struct, enum, trait, impl, etc.)".to_string(),
-                    token,
+                    token.clone(),
                 ));
             }
         }

@@ -22,7 +22,7 @@ where
         let (tokens, output) = match self.parser.process(tokens) {
             Ok(result) => result,
             Err(e) => {
-                super::track_error(&e);
+                tokens.track_error(&e);
                 return Err(e);
             }
         };

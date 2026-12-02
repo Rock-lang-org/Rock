@@ -70,12 +70,12 @@ macro_rules! token_with_span {
 
         let $span = token.span.clone();
 
-        if let $pat = token.token_type {
+        if let $pat = &token.token_type {
             Ok(($stream, $result))
         } else {
             Err(ParseError::UnexpectedToken(
                 token_type_description(&token.token_type),
-                token,
+                token.clone(),
             ))
         }
     }};
@@ -83,7 +83,7 @@ macro_rules! token_with_span {
 
 pub fn ident_token(stream: Input) -> IResult<Ident> {
     token_with_span!(stream, span, TokenType::Ident(name) =>
-        Ident { name, span }
+        Ident { name: name.clone(), span }
     )
 }
 
@@ -91,13 +91,13 @@ pub fn indent(stream: Input) -> IResult<()> {
     let (stream, token) = stream.consume()?;
     if let TokenType::Indent(level) = token.token_type {
         if level as usize != stream.indent_level {
-            return Err(ParseError::UnexpectedIndent(level, token.span));
+            return Err(ParseError::UnexpectedIndent(level, token.span.clone()));
         }
         Ok((stream, ()))
     } else {
         Err(ParseError::UnexpectedToken(
             "indentation".to_string(),
-            token,
+            token.clone(),
         ))
     }
 }
@@ -120,14 +120,13 @@ pub fn int(stream: Input) -> IResult<u64> {
     let (stream, token) = stream.consume()?;
 
     if let TokenType::Number(value) = &token.token_type {
-        value
-            .parse()
-            .map(|value| (stream, value))
-            .map_err(|_| ParseError::UnexpectedToken("valid integer literal".to_string(), token))
+        value.parse().map(|value| (stream, value)).map_err(|_| {
+            ParseError::UnexpectedToken("valid integer literal".to_string(), token.clone())
+        })
     } else {
         Err(ParseError::UnexpectedToken(
             token_type_description(&token.token_type),
-            token,
+            token.clone(),
         ))
     }
 }
@@ -136,14 +135,13 @@ pub fn float(stream: Input) -> IResult<f64> {
     let (stream, token) = stream.consume()?;
 
     if let TokenType::Float(value) = &token.token_type {
-        value
-            .parse()
-            .map(|value| (stream, value))
-            .map_err(|_| ParseError::UnexpectedToken("valid float literal".to_string(), token))
+        value.parse().map(|value| (stream, value)).map_err(|_| {
+            ParseError::UnexpectedToken("valid float literal".to_string(), token.clone())
+        })
     } else {
         Err(ParseError::UnexpectedToken(
             token_type_description(&token.token_type),
-            token,
+            token.clone(),
         ))
     }
 }
@@ -175,61 +173,57 @@ pub fn mut_prefix(stream: Input) -> IResult<()> {
 
 pub fn operator_token(stream: Input) -> IResult<Operator> {
     let (stream, token) = stream.consume()?;
-    let span = token.span.clone();
-    let token_type = token.token_type.clone();
 
-    match token_type {
+    match &token.token_type {
         TokenType::Operator(name) => Ok((
             stream,
             Operator {
-                value: name,
-                span: span.clone(),
+                value: name.clone(),
+                span: token.span.clone(),
             },
         )),
         TokenType::Caret => Ok((
             stream,
             Operator {
                 value: "^".to_string(),
-                span: span.clone(),
+                span: token.span.clone(),
             },
         )),
         TokenType::Tilde => Ok((
             stream,
             Operator {
                 value: "~".to_string(),
-                span: span.clone(),
+                span: token.span.clone(),
             },
         )),
         _ => Err(ParseError::UnexpectedToken(
             token_type_description(&token.token_type),
-            token,
+            token.clone(),
         )),
     }
 }
 
 pub fn stuck_operator_token(stream: Input) -> IResult<Operator> {
     let (stream, token) = stream.consume()?;
-    let span = token.span.clone();
-    let token_type = token.token_type.clone();
 
-    match token_type {
+    match &token.token_type {
         TokenType::StuckOperator(name) => Ok((
             stream,
             Operator {
-                value: name,
-                span: span.clone(),
+                value: name.clone(),
+                span: token.span.clone(),
             },
         )),
         TokenType::Tilde => Ok((
             stream,
             Operator {
                 value: "~".to_string(),
-                span: span.clone(),
+                span: token.span.clone(),
             },
         )),
         _ => Err(ParseError::UnexpectedToken(
             token_type_description(&token.token_type),
-            token,
+            token.clone(),
         )),
     }
 }

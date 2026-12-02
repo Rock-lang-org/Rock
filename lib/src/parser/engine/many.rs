@@ -40,7 +40,7 @@ where
             // If we have a deepest error, use it; otherwise use ExpectedOneOrMore
             let span = tokens
                 .seek()
-                .map(|token| token.span)
+                .map(|token| token.span.clone())
                 .unwrap_or_else(|_| tokens.eof_span());
             return Err(deepest_error.unwrap_or(ParseError::ExpectedOneOrMore(span)));
         }

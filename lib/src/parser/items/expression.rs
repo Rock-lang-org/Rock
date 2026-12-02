@@ -17,7 +17,7 @@ pub fn expression(stream: Input) -> IResult<Expression> {
     let (mut stream, mut expression) = range_expression(stream)?;
     let mut after_dot = stream.indent_level != original_indent;
 
-    while !stream.inside_argument_list {
+    while !stream.expr_ctx.arg_list.is_inside() {
         let spaced_dot = matches!(
             stream.tokens.first().map(|token| &token.token_type),
             Some(TokenType::SpacedDot)
@@ -35,7 +35,7 @@ pub fn expression(stream: Input) -> IResult<Expression> {
             {
                 Ok((_, (_, _, level, _)))
                     if level as usize == original_indent + stream.indent_step
-                        && stream.infix_continuation_indent != Some(level as usize) =>
+                        && stream.expr_ctx.infix_continuation_indent != Some(level as usize) =>
                 {
                     Some(dot(stream)?)
                 }
@@ -183,10 +183,11 @@ fn append_secondaries(expression: Expression, mut trailing: Vec<SecondaryExpr>) 
 
 fn parse_cast_suffix(stream: Input, base: Expression) -> IResult<Expression> {
     if let Ok((stream_after_as, _)) = TokenType::Keyword("as".to_string()).process(stream) {
+        let previous_mode = stream_after_as.type_arg_mode;
         let mut cast_stream = stream_after_as;
-        cast_stream.no_literal_type_args = true;
+        cast_stream.type_arg_mode = LiteralTypeArgMode::Disallow;
         if let Ok((mut stream2, ty)) = parse_type(cast_stream) {
-            stream2.no_literal_type_args = false;
+            stream2.type_arg_mode = previous_mode;
             return Ok((stream2, Expression::CastExpr(Box::new(base), ty)));
         }
     }
@@ -204,7 +205,7 @@ fn parse_cast_suffix(stream: Input, base: Expression) -> IResult<Expression> {
 /// ```
 /// This is also disallowed in single-line function bodies (no newline after `->`)
 fn multiline_operator_continuation(stream: Input) -> IResult<(Operator, Expression)> {
-    if stream.disallow_multiline_operators {
+    if stream.expr_ctx.disallow_multiline_operators {
         return Err(ParseError::Fail);
     }
 
@@ -217,7 +218,7 @@ fn multiline_operator_continuation(stream: Input) -> IResult<(Operator, Expressi
     // Match indent token and check it's at the expected level
     let indent_span = stream
         .seek()
-        .map(|token| token.span)
+        .map(|token| token.span.clone())
         .unwrap_or_else(|_| stream.eof_span());
     let (stream, level) = indent_token.process(stream)?;
     if (level as usize) != expected_indent {
@@ -233,9 +234,12 @@ fn multiline_operator_continuation(stream: Input) -> IResult<(Operator, Expressi
 
 fn infix_rhs(mut stream: Input) -> IResult<Expression> {
     let continuation_indent = stream.indent_level + stream.indent_step;
-    let previous = stream.infix_continuation_indent.replace(continuation_indent);
+    let previous = stream
+        .expr_ctx
+        .infix_continuation_indent
+        .replace(continuation_indent);
     let (mut stream, rhs) = expression_without_spaced_dot(stream)?;
-    stream.infix_continuation_indent = previous;
+    stream.expr_ctx.infix_continuation_indent = previous;
     Ok((stream, rhs))
 }
 
@@ -411,7 +415,7 @@ pub fn self_ident(stream: Input) -> IResult<Operand> {
 }
 
 pub fn secondary(stream: Input) -> IResult<SecondaryExpr> {
-    if stream.inside_argument_list {
+    if stream.expr_ctx.arg_list.is_inside() {
         // A propagation suffix closes the current ungrouped application. Leave
         // it for the caller before parsing any following operator or suffix.
         // Delimited expressions and nested bodies establish their own context.
@@ -432,7 +436,7 @@ pub fn secondary(stream: Input) -> IResult<SecondaryExpr> {
         {
             // A new-line chain continues the completed inline call. Parentheses
             // or a separate multiline argument block can group an argument chain.
-            if stream.inside_inline_argument_list {
+            if stream.expr_ctx.arg_list.is_inline() {
                 return Err(ParseError::ShortCircuit);
             }
 
@@ -463,7 +467,7 @@ pub fn secondary(stream: Input) -> IResult<SecondaryExpr> {
 
     // Clear the multiline-dot flag after consuming a non-dot secondary.
     if !matches!(secondary, SecondaryExpr::Dot(_)) {
-        stream.after_multiline_dot = false;
+        stream.expr_ctx.after_multiline_dot = false;
     }
 
     Ok((stream, secondary))
@@ -610,9 +614,9 @@ pub fn multiline_arguments_context_aware(stream: Input) -> IResult<Vec<Argument>
     // Check the actual indentation level of the arguments
     let (arg_indent_level, arg_indent_span) = if let Ok(token) = stream.seek() {
         if let TokenType::Indent(level) = token.token_type {
-            (level as usize, token.span)
+            (level as usize, token.span.clone())
         } else {
-            (0, token.span)
+            (0, token.span.clone())
         }
     } else {
         return Err(ParseError::UnexpectedEOF(stream.eof_span()));
@@ -630,7 +634,7 @@ pub fn multiline_arguments_context_aware(stream: Input) -> IResult<Vec<Argument>
     // Prevent ambiguous cases where arguments could be confused with method chains
     // This only applies at the base level (indent 0) where multiline dots create ambiguity
     // Inside function bodies or other nested contexts, there's no ambiguity
-    if stream.indent_level == 0 && stream.after_multiline_dot {
+    if stream.indent_level == 0 && stream.expr_ctx.after_multiline_dot {
         if arg_indent_level == stream.indent_step {
             // At base level immediately after a multiline dot chain, one indent step is ambiguous:
             // it could start arguments or continue the surrounding call chain.
@@ -667,21 +671,14 @@ pub fn multiline_arguments_context_aware(stream: Input) -> IResult<Vec<Argument>
 
 pub fn inside_argument_list<P: Parser>(mut parser: P) -> impl FnMut(Input) -> IResult<P::Output> {
     move |mut stream| {
-        let old_value = stream.inside_argument_list;
-        stream.inside_argument_list = true;
-
-        match parser.process(stream) {
-            Ok((mut stream, t)) => {
-                stream.inside_argument_list = old_value;
-
-                Ok((stream, t))
-            }
-            Err(e) => {
-                stream.inside_argument_list = old_value;
-
-                Err(e)
-            }
+        let old_mode = stream.expr_ctx.arg_list;
+        if old_mode == ArgumentListMode::None {
+            stream.expr_ctx.arg_list = ArgumentListMode::Multiline;
         }
+
+        let (mut stream, t) = parser.process(stream)?;
+        stream.expr_ctx.arg_list = old_mode;
+        Ok((stream, t))
     }
 }
 
@@ -689,24 +686,12 @@ pub fn inside_inline_argument_list<P: Parser>(
     mut parser: P,
 ) -> impl FnMut(Input) -> IResult<P::Output> {
     move |mut stream| {
-        let old_value = stream.inside_argument_list;
-        let old_inline_value = stream.inside_inline_argument_list;
-        stream.inside_argument_list = true;
-        stream.inside_inline_argument_list = true;
+        let old_mode = stream.expr_ctx.arg_list;
+        stream.expr_ctx.arg_list = ArgumentListMode::Inline;
 
-        match parser.process(stream) {
-            Ok((mut stream, t)) => {
-                stream.inside_argument_list = old_value;
-                stream.inside_inline_argument_list = old_inline_value;
-
-                Ok((stream, t))
-            }
-            Err(e) => {
-                // Don't modify the stream on error - it's not returned anyway
-                // Just propagate the error
-                Err(e)
-            }
-        }
+        let (mut stream, t) = parser.process(stream)?;
+        stream.expr_ctx.arg_list = old_mode;
+        Ok((stream, t))
     }
 }
 
@@ -714,25 +699,12 @@ pub fn reset_inside_argument_list<P: Parser>(
     mut parser: P,
 ) -> impl FnMut(Input) -> IResult<P::Output> {
     move |mut stream| {
-        let old_value = stream.inside_argument_list;
-        let old_inline_value = stream.inside_inline_argument_list;
-        stream.inside_argument_list = false;
-        stream.inside_inline_argument_list = false;
+        let old_mode = stream.expr_ctx.arg_list;
+        stream.expr_ctx.arg_list = ArgumentListMode::None;
 
-        match parser.process(stream) {
-            Ok((mut stream, t)) => {
-                stream.inside_argument_list = old_value;
-                stream.inside_inline_argument_list = old_inline_value;
-
-                Ok((stream, t))
-            }
-            Err(e) => {
-                stream.inside_argument_list = old_value;
-                stream.inside_inline_argument_list = old_inline_value;
-
-                Err(e)
-            }
-        }
+        let (mut stream, t) = parser.process(stream)?;
+        stream.expr_ctx.arg_list = old_mode;
+        Ok((stream, t))
     }
 }
 
@@ -740,16 +712,12 @@ pub fn disallow_multiline_operators<P: Parser>(
     mut parser: P,
 ) -> impl FnMut(Input) -> IResult<P::Output> {
     move |mut stream| {
-        let old_value = stream.disallow_multiline_operators;
-        stream.disallow_multiline_operators = true;
+        let old_value = stream.expr_ctx.disallow_multiline_operators;
+        stream.expr_ctx.disallow_multiline_operators = true;
 
-        match parser.process(stream) {
-            Ok((mut stream, t)) => {
-                stream.disallow_multiline_operators = old_value;
-                Ok((stream, t))
-            }
-            Err(e) => Err(e),
-        }
+        let (mut stream, t) = parser.process(stream)?;
+        stream.expr_ctx.disallow_multiline_operators = old_value;
+        Ok((stream, t))
     }
 }
 
@@ -757,26 +725,17 @@ pub fn disallow_multiline_fn_call<P: Parser>(
     mut parser: P,
 ) -> impl FnMut(Input) -> IResult<P::Output> {
     move |mut stream| {
-        let old_value = stream.disallowed_multiline_fn_call;
-        stream.disallowed_multiline_fn_call = true;
+        let old_value = stream.expr_ctx.disallow_multiline_fn_call;
+        stream.expr_ctx.disallow_multiline_fn_call = true;
 
-        match parser.process(stream) {
-            Ok((mut stream, t)) => {
-                stream.disallowed_multiline_fn_call = old_value;
-
-                Ok((stream, t))
-            }
-            Err(e) => {
-                stream.disallowed_multiline_fn_call = old_value;
-
-                Err(e)
-            }
-        }
+        let (mut stream, t) = parser.process(stream)?;
+        stream.expr_ctx.disallow_multiline_fn_call = old_value;
+        Ok((stream, t))
     }
 }
 
 pub fn not_multi_line_fn_call_short_circuit(stream: Input) -> IResult<()> {
-    if stream.disallowed_multiline_fn_call {
+    if stream.expr_ctx.disallow_multiline_fn_call {
         Err(ParseError::ShortCircuit)
     } else {
         Ok((stream, ()))
@@ -786,7 +745,7 @@ pub fn not_multi_line_fn_call_short_circuit(stream: Input) -> IResult<()> {
 pub fn arguments_list_short_circuit(stream: Input) -> IResult<()> {
     // Don't modify the stream here - just return the error
     // The wrapper functions will handle restoring the flags
-    if !stream.inside_argument_list {
+    if !stream.expr_ctx.arg_list.is_inside() {
         return Ok((stream, ()));
     }
 
@@ -810,7 +769,7 @@ pub fn dot(stream: Input) -> IResult<IdentOrNumber> {
         // it belongs to an outer scope and should not be consumed here
         // This prevents lambda bodies from consuming dots that belong to the outer expression
         if (dot_indent_level as usize) < stream.indent_level
-            || stream.infix_continuation_indent == Some(dot_indent_level as usize)
+            || stream.expr_ctx.infix_continuation_indent == Some(dot_indent_level as usize)
         {
             return Err(ParseError::Fail);
         }
@@ -821,17 +780,17 @@ pub fn dot(stream: Input) -> IResult<IdentOrNumber> {
         // Update the indent level to match the dot's indent, but only if we're not inside an argument list
         // Inside argument lists, the indent level is managed by ExpressionWithIndentRestore
         let mut stream = stream;
-        if !stream.inside_argument_list {
+        if !stream.expr_ctx.arg_list.is_inside() {
             stream.indent_level = dot_indent_level as usize;
         }
-        stream.after_multiline_dot = true;
+        stream.expr_ctx.after_multiline_dot = true;
 
         return Ok((stream, ident));
     }
 
     // Try inline dots
     let (mut stream, ident) = preceded(TokenType::Dot, ident_or_number).process(stream)?;
-    stream.after_multiline_dot = false;
+    stream.expr_ctx.after_multiline_dot = false;
     Ok((stream, ident))
 }
 

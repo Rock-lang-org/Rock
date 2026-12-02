@@ -43,38 +43,88 @@ pub type Input<'a> = ParseCtx<'a>;
 
 use std::cell::RefCell;
 
-thread_local! {
-    /// Track the best (furthest) error seen during parsing
-    /// This is reset at the start of each parse and updated as parsing progresses
-    static BEST_ERROR: RefCell<Option<ParseError>> = RefCell::new(None);
+/// Tracks the furthest (best) parse error observed during a single parse.
+///
+/// Owned explicitly by the parse driver so parses are cleanly re-entrant and
+/// cannot interfere with one another through global or thread-local state.
+#[derive(Debug, Default)]
+pub struct ParseErrorTracker {
+    best: RefCell<Option<ParseError>>,
 }
 
-/// Track an error if it's better than the current best error
-pub fn track_error(error: &ParseError) {
-    BEST_ERROR.with(|best| {
+impl ParseErrorTracker {
+    pub fn new() -> Self {
+        Self {
+            best: RefCell::new(None),
+        }
+    }
+
+    /// Record an error if it beats the furthest error seen so far.
+    pub fn track(&self, error: &ParseError) {
         // Most failures lose to the best error so far; only clone a winner.
-        let mut best = best.borrow_mut();
+        let mut best = self.best.borrow_mut();
         if best.as_ref().is_none_or(|prev| prev.prefers(error)) {
             *best = Some(error.clone());
         }
-    });
-}
+    }
 
-/// Get the best error seen so far, or return the given error if no better error exists
-pub fn get_best_error(fallback: ParseError) -> ParseError {
-    BEST_ERROR.with(|best| {
-        best.borrow()
+    /// Return the best error seen so far, or `fallback` if it is better.
+    pub fn best_error(&self, fallback: ParseError) -> ParseError {
+        self.best
+            .borrow()
             .as_ref()
             .map(|e| e.clone().choose_better(fallback.clone()))
             .unwrap_or(fallback)
-    })
+    }
 }
 
-/// Reset the best error tracker (should be called at the start of each parse)
-pub fn reset_best_error() {
-    BEST_ERROR.with(|best| {
-        *best.borrow_mut() = None;
-    });
+/// Whether expression parsing is currently inside a call argument list.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ArgumentListMode {
+    #[default]
+    None,
+    Multiline,
+    Inline,
+}
+
+impl ArgumentListMode {
+    pub fn is_inside(self) -> bool {
+        !matches!(self, Self::None)
+    }
+
+    pub fn is_inline(self) -> bool {
+        matches!(self, Self::Inline)
+    }
+}
+
+/// Expression-layout context threaded through `ParseCtx`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ExprContext {
+    pub arg_list: ArgumentListMode,
+    pub disallow_multiline_fn_call: bool,
+    /// Disallow multiline operator continuations (e.g., in single-line function bodies).
+    pub disallow_multiline_operators: bool,
+    pub after_multiline_dot: bool,
+    pub infix_continuation_indent: Option<usize>,
+}
+
+/// Controls whether integer literals are accepted as const-generic type arguments.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LiteralTypeArgMode {
+    /// Normal type positions: integer literals are valid literal type arguments.
+    #[default]
+    Allow,
+    /// Expression-ambiguous type positions (e.g. cast targets): numbers stay expressions.
+    Disallow,
+    /// Parenthesized path heads (e.g. `(Buf I64, 3)::new`): numbers are rejected initially,
+    /// but a number immediately following a comma is accepted as a literal type argument.
+    OnlyAfterComma,
+}
+
+impl LiteralTypeArgMode {
+    pub fn allows_literal(self) -> bool {
+        matches!(self, Self::Allow)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -88,18 +138,23 @@ pub struct ParseCtx<'a> {
     // Borrowed from the token stream so parser contexts remain cheap Copy values;
     // ParseError takes an owned clone when the error escapes the parser.
     pub invalid_indent: Option<(u8, &'a Span)>,
-    pub disallowed_multiline_fn_call: bool,
-    pub inside_argument_list: bool,
-    pub inside_inline_argument_list: bool, // For comma-separated args, not multiline
-    pub after_multiline_dot: bool,
-    pub infix_continuation_indent: Option<usize>,
-    pub is_inside_fn_type_decl: bool,
-    pub disallow_multiline_operators: bool, // Disallow multiline operator continuations (e.g., in single-line function bodies)
-    pub no_literal_type_args: bool, // Types parsed where an expression could also appear (cast targets, parenthesized path heads): numbers are never literal type arguments
-    pub literal_type_arg_after_comma: bool, // With `no_literal_type_args`: a number following a comma is still a literal type argument (parenthesized path heads such as `(Buf I64, 3)::new`)
+    pub error_tracker: Option<&'a ParseErrorTracker>,
+    pub expr_ctx: ExprContext,
+    pub type_arg_mode: LiteralTypeArgMode,
 }
 
-impl ParseCtx<'_> {
+impl<'a> ParseCtx<'a> {
+    pub fn with_error_tracker(mut self, tracker: &'a ParseErrorTracker) -> Self {
+        self.error_tracker = Some(tracker);
+        self
+    }
+
+    pub fn track_error(&self, error: &ParseError) {
+        if let Some(tracker) = self.error_tracker {
+            tracker.track(error);
+        }
+    }
+
     pub fn eof_span(&self) -> Span {
         self.eof_location
             .map(|(path, position)| Span {
@@ -118,7 +173,7 @@ impl ParseCtx<'_> {
         self.tokens.len()
     }
 
-    pub fn consume(&self) -> Result<(Self, Token), ParseError> {
+    pub fn consume(&self) -> Result<(Self, &'a Token), ParseError> {
         if let Some((level, span)) = self.invalid_indent {
             return Err(ParseError::UnexpectedIndent(level, span.clone()));
         }
@@ -133,7 +188,7 @@ impl ParseCtx<'_> {
                 previous_token_end: Some(self.tokens[0].span.end),
                 ..*self
             },
-            self.tokens[0].clone(),
+            &self.tokens[0],
         ))
     }
 
@@ -159,7 +214,7 @@ impl ParseCtx<'_> {
         })
     }
 
-    pub fn with_indent<'a, F, T>(self, f: F) -> IResult<'a, T>
+    pub fn with_indent<F, T>(self, f: F) -> IResult<'a, T>
     where
         F: FnOnce(Self) -> IResult<'a, T>,
     {
@@ -170,7 +225,7 @@ impl ParseCtx<'_> {
         Ok((new_ctx, res))
     }
 
-    pub fn seek(&self) -> Result<Token, ParseError> {
+    pub fn seek(&self) -> Result<&'a Token, ParseError> {
         if let Some((level, span)) = self.invalid_indent {
             return Err(ParseError::UnexpectedIndent(level, span.clone()));
         }
@@ -179,10 +234,10 @@ impl ParseCtx<'_> {
             return Err(ParseError::UnexpectedEOF(self.eof_span()));
         }
 
-        Ok(self.tokens[0].clone())
+        Ok(&self.tokens[0])
     }
 
-    pub fn seek_nth(&self, n: usize) -> Result<Token, ParseError> {
+    pub fn seek_nth(&self, n: usize) -> Result<&'a Token, ParseError> {
         if let Some((level, span)) = self.invalid_indent {
             return Err(ParseError::UnexpectedIndent(level, span.clone()));
         }
@@ -191,10 +246,10 @@ impl ParseCtx<'_> {
             return Err(ParseError::UnexpectedEOF(self.eof_span()));
         }
 
-        Ok(self.tokens[n].clone())
+        Ok(&self.tokens[n])
     }
 
-    pub fn from<'a>(tokens: &'a [Token], config: &'a Config) -> ParseCtx<'a> {
+    pub fn from(tokens: &'a [Token], config: &'a Config) -> ParseCtx<'a> {
         let (mut indent_step, invalid_indent) = Self::determine_indent_step(tokens, config);
 
         if indent_step == 0 {
@@ -211,19 +266,13 @@ impl ParseCtx<'_> {
             indent_step,
             invalid_indent,
             config,
-            disallowed_multiline_fn_call: false,
-            inside_argument_list: false,
-            inside_inline_argument_list: false,
-            after_multiline_dot: false,
-            infix_continuation_indent: None,
-            is_inside_fn_type_decl: false,
-            disallow_multiline_operators: false,
-            no_literal_type_args: false,
-            literal_type_arg_after_comma: false,
+            error_tracker: None,
+            expr_ctx: ExprContext::default(),
+            type_arg_mode: LiteralTypeArgMode::Allow,
         }
     }
 
-    fn determine_indent_step<'a>(
+    fn determine_indent_step(
         tokens: &'a [Token],
         _config: &Config,
     ) -> (usize, Option<(u8, &'a Span)>) {
@@ -246,23 +295,6 @@ impl ParseCtx<'_> {
         }
 
         (indent_step, invalid_indent)
-    }
-
-    pub fn disallow_multiline_fn_call(&self) -> Result<Self, ParseError> {
-        Ok(ParseCtx {
-            disallowed_multiline_fn_call: true,
-            ..*self
-        })
-    }
-
-    pub fn argument_list_short_circuit(&mut self) -> Result<(), ParseError> {
-        if !self.inside_argument_list {
-            return Ok(());
-        }
-
-        self.inside_argument_list = false;
-
-        Err(ParseError::ShortCircuit)
     }
 }
 

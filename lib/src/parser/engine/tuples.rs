@@ -14,7 +14,7 @@ macro_rules! impl_parsable_for_tuple {
                     let (tokens, $name) = match $name.process(tokens) {
                         Ok(result) => result,
                         Err(e) => {
-                            super::track_error(&e);
+                            tokens.track_error(&e);
                             return Err(e);
                         }
                     };
@@ -35,7 +35,7 @@ macro_rules! impl_parsable_for_tuple {
                     let (tokens, $name) = match $name.process(tokens) {
                         Ok(result) => result,
                         Err(e) => {
-                            super::track_error(&e);
+                            tokens.track_error(&e);
                             return Err(e);
                         }
                     };
@@ -56,7 +56,7 @@ macro_rules! impl_parsable_for_tuple {
                     let (tokens, $name) = match $name.process(tokens) {
                         Ok(result) => result,
                         Err(e) => {
-                            super::track_error(&e);
+                            tokens.track_error(&e);
                             return Err(e);
                         }
                     };

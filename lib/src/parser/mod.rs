@@ -23,10 +23,8 @@ pub fn parse_source(
         println!("{:#?}", tokens);
     }
 
-    // Reset the best error tracker at the start of parsing
-    engine::reset_best_error();
-
-    let ctx = ParseCtx::from(&tokens, config);
+    let error_tracker = ParseErrorTracker::new();
+    let ctx = ParseCtx::from(&tokens, config).with_error_tracker(&error_tracker);
     let result = module_inline.process(ctx);
 
     match result {
@@ -37,7 +35,7 @@ pub fn parse_source(
         }
         Err(e) => {
             // Return the best error we've seen during parsing
-            Err(engine::get_best_error(e))
+            Err(error_tracker.best_error(e))
         }
     }
 }
@@ -46,11 +44,11 @@ pub fn parse_module_tokens(
     tokens: &[crate::lexer::Token],
     config: &Config,
 ) -> Result<Module, ParseError> {
-    engine::reset_best_error();
-    let result = module_inline.process(ParseCtx::from(tokens, config));
-    match result {
+    let error_tracker = ParseErrorTracker::new();
+    let ctx = ParseCtx::from(tokens, config).with_error_tracker(&error_tracker);
+    match module_inline.process(ctx) {
         Ok((_, module)) => Ok(module),
-        Err(e) => Err(engine::get_best_error(e)),
+        Err(e) => Err(error_tracker.best_error(e)),
     }
 }
 
@@ -60,8 +58,9 @@ pub fn parse_expression_tokens(
     tokens: &[crate::lexer::Token],
     config: &Config,
 ) -> Result<Expression, ParseError> {
-    engine::reset_best_error();
-    match expression.process(ParseCtx::from(tokens, config)) {
+    let error_tracker = ParseErrorTracker::new();
+    let ctx = ParseCtx::from(tokens, config).with_error_tracker(&error_tracker);
+    match expression.process(ctx) {
         Ok((rest, expr)) => match rest.tokens.first() {
             None => Ok(expr),
             Some(token) if token.token_type == TokenType::Eof => Ok(expr),
@@ -70,7 +69,7 @@ pub fn parse_expression_tokens(
                 token.span.clone(),
             )),
         },
-        Err(e) => Err(engine::get_best_error(e)),
+        Err(e) => Err(error_tracker.best_error(e)),
     }
 }
 
