@@ -36,6 +36,10 @@ impl Scope {
         self.vars.pop();
     }
 
+    pub(crate) fn truncate(&mut self, depth: usize) {
+        self.vars.truncate(depth);
+    }
+
     pub fn define(&mut self, name: String, ty: Type, mutable: bool) {
         self.define_local_without_id(name, ty, mutable);
     }

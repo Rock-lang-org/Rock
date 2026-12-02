@@ -26,149 +26,25 @@ pub(crate) fn compile_mir_program(
     codegen: &mut CodeGen<'_>,
     program: &MirProgram,
 ) -> Result<(), CodegenError> {
+    compile_mir_program_with_validation(codegen, program, false)
+}
+
+pub(crate) fn compile_mir_program_with_validation(
+    codegen: &mut CodeGen<'_>,
+    program: &MirProgram,
+    already_validated_agreement: bool,
+) -> Result<(), CodegenError> {
     codegen.set_type_context(program.type_context.clone());
-    codegen.prepare_mir_program_declarations(program)?;
+    codegen.prepare_mir_program_declarations(program, already_validated_agreement)?;
     codegen.compile_mir_program_bodies(program)
 }
 
 impl<'ctx> CodeGen<'ctx> {
     fn compile_mir_program_bodies(&mut self, program: &MirProgram) -> Result<(), CodegenError> {
-        self.ensure_mir_type_context(program)
-            .map_err(CodegenError::internalize)?;
-        self.declare_mir_closure_functions(program)
-            .map_err(CodegenError::internalize)?;
-
         for (_, function) in program.functions() {
             self.compile_mir_function(function)?;
         }
 
-        Ok(())
-    }
-
-    fn ensure_mir_type_context(&mut self, program: &MirProgram) -> Result<(), CodegenError> {
-        if self.type_context.is_none() {
-            self.set_type_context(program.type_context.clone());
-            return Ok(());
-        }
-
-        for (_, function) in program.functions() {
-            self.validate_mir_type_id(program, function.ret_type, "return type")?;
-            for local in &function.local_decls {
-                self.validate_mir_type_id(program, local.ty, "local type")?;
-            }
-            for block in &function.basic_blocks {
-                for statement in &block.statements {
-                    self.validate_mir_statement_type_ids(program, statement)?;
-                }
-                if let Some(terminator) = &block.terminator {
-                    self.validate_mir_terminator_type_ids(program, terminator)?;
-                }
-            }
-        }
-
-        Ok(())
-    }
-
-    fn validate_mir_type_id(
-        &self,
-        program: &MirProgram,
-        id: crate::ids::TypeId,
-        label: &str,
-    ) -> Result<(), CodegenError> {
-        let expected = program.type_context.type_for(id);
-        if self.type_context().id_for_type(&expected) == Some(id) {
-            return Ok(());
-        }
-
-        Err(CodegenError::from(format!(
-            "MIR {} TypeId {:?} resolves to {} in MIR context but not in codegen context",
-            label, id, expected
-        )))
-    }
-
-    fn validate_mir_statement_type_ids(
-        &self,
-        program: &MirProgram,
-        statement: &StatementData,
-    ) -> Result<(), CodegenError> {
-        match &statement.kind {
-            StatementKind::Assign(_, rvalue) => self.validate_mir_rvalue_type_ids(program, rvalue),
-            StatementKind::Assert(assertion) => {
-                for operand in &assertion.operands {
-                    self.validate_mir_operand_type_ids(program, operand)?;
-                }
-                Ok(())
-            }
-            StatementKind::StorageLive(_) | StatementKind::StorageDead(_) => Ok(()),
-        }
-    }
-
-    fn validate_mir_rvalue_type_ids(
-        &self,
-        program: &MirProgram,
-        rvalue: &Rvalue,
-    ) -> Result<(), CodegenError> {
-        match rvalue {
-            Rvalue::Use(operand) => self.validate_mir_operand_type_ids(program, operand),
-            Rvalue::Ref(_, _) => Ok(()),
-            Rvalue::Cast(operand, target_ty) => {
-                self.validate_mir_operand_type_ids(program, operand)?;
-                self.validate_mir_type_id(program, *target_ty, "cast target")
-            }
-            Rvalue::Closure(_) | Rvalue::Discriminant(_) => Ok(()),
-            Rvalue::BinaryOp(_, left, right) => {
-                self.validate_mir_operand_type_ids(program, left)?;
-                self.validate_mir_operand_type_ids(program, right)
-            }
-            Rvalue::UnaryOp(_, operand) => self.validate_mir_operand_type_ids(program, operand),
-            Rvalue::Aggregate(_, operands) => {
-                for operand in operands {
-                    self.validate_mir_operand_type_ids(program, operand)?;
-                }
-                Ok(())
-            }
-        }
-    }
-
-    fn validate_mir_terminator_type_ids(
-        &self,
-        program: &MirProgram,
-        terminator: &Terminator,
-    ) -> Result<(), CodegenError> {
-        match terminator {
-            Terminator::Return { .. } | Terminator::Goto { .. } | Terminator::Drop { .. } => Ok(()),
-            Terminator::SwitchInt { discr, .. } => {
-                self.validate_mir_operand_type_ids(program, discr)
-            }
-            Terminator::Call { func, args, .. } => {
-                self.validate_mir_operand_type_ids(program, func)?;
-                for arg in args {
-                    self.validate_mir_operand_type_ids(program, arg)?;
-                }
-                Ok(())
-            }
-        }
-    }
-
-    fn validate_mir_operand_type_ids(
-        &self,
-        program: &MirProgram,
-        operand: &Operand,
-    ) -> Result<(), CodegenError> {
-        match operand {
-            Operand::Copy(_) | Operand::Move(_) => Ok(()),
-            Operand::Constant(Constant::Callable(callable)) => {
-                self.validate_mir_callable_type_ids(program, callable)
-            }
-            Operand::Constant(_) => Ok(()),
-        }
-    }
-
-    fn validate_mir_callable_type_ids(
-        &self,
-        _program: &MirProgram,
-        _callable: &crate::mir::MirCallable,
-    ) -> Result<(), CodegenError> {
         Ok(())
     }
 

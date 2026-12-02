@@ -142,11 +142,19 @@ impl<'ctx> CodeGen<'ctx> {
             .intern_type(ty)
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn compile_program_from_mir(
         &mut self,
         mir: &crate::mir::MirProgram,
     ) -> Result<(), CodegenError> {
         mir_llvm::compile_mir_program(self, mir)
+    }
+
+    pub(crate) fn compile_validated_program_from_mir(
+        &mut self,
+        mir: &crate::mir::MirProgram,
+    ) -> Result<(), CodegenError> {
+        mir_llvm::compile_mir_program_with_validation(self, mir, true)
     }
 }
 

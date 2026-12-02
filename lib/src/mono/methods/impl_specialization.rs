@@ -40,19 +40,20 @@ impl Monomorphizer {
                 substitution.insert(*generic_id, type_args[impl_type_arg_count + i]);
             }
         }
+        let resolved = self.resolve_type_substitution(&substitution);
 
         let specialized_impl_type = if let Some(self_param) = method.params.first() {
-            self.substitute_type_with_map(&self_param.ty, &substitution)
+            self.substitute_type_with_resolved(&self_param.ty, &resolved)
         } else {
             match self.impl_receiver_pattern_by_id(impl_id).cloned() {
                 Some(crate::hir::HirImplReceiverPattern::Exact(ty)) => {
-                    self.substitute_type_with_map(&ty, &substitution)
+                    self.substitute_type_with_resolved(&ty, &resolved)
                 }
                 Some(crate::hir::HirImplReceiverPattern::Constructor(ty)) => {
-                    self.substitute_type_with_map(&ty, &substitution)
+                    self.substitute_type_with_resolved(&ty, &resolved)
                 }
                 Some(crate::hir::HirImplReceiverPattern::SliceFamily { element }) => Type::Slice(
-                    Box::new(self.substitute_type_with_map(&element, &substitution)),
+                    Box::new(self.substitute_type_with_resolved(&element, &resolved)),
                 ),
                 None => panic!(
                     "accepted impl {:?} is missing canonical receiver authority",
@@ -69,7 +70,7 @@ impl Monomorphizer {
                 let ty = if i == 0 && p.name == "self" && method.is_method {
                     specialized_impl_type.clone()
                 } else {
-                    self.substitute_type_with_map(&p.ty, &substitution)
+                    self.substitute_type_with_resolved(&p.ty, &resolved)
                 };
                 HirParam {
                     name: p.name.clone(),
@@ -81,8 +82,8 @@ impl Monomorphizer {
             })
             .collect();
 
-        let ret_type = self.substitute_type_with_map(&method.ret_type, &substitution);
-        let mut body = self.substitute_block(&method.body, &substitution);
+        let ret_type = self.substitute_type_with_resolved(&method.ret_type, &resolved);
+        let mut body = self.substitute_block_resolved(&method.body, &resolved);
 
         self.update_self_types(&mut body, &specialized_impl_type);
 

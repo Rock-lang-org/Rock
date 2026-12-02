@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use crate::hir::HirGenericBounds;
 use crate::ids::{DefId, HirLocalId, IdGen, Idx};
-use crate::lower::scope::Scope;
 use crate::types::{GenericParamId, Type};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,7 +53,6 @@ pub(crate) struct BodyLoweringContext {
     return_type_override: Option<Type>,
     in_unsafe: bool,
     local_ids: IdGen<HirLocalId>,
-    scope: Scope,
 }
 
 impl BodyLoweringContext {
@@ -75,7 +73,6 @@ impl BodyLoweringContext {
             return_type_override: None,
             in_unsafe,
             local_ids: IdGen::<HirLocalId>::new(),
-            scope: Scope::new(),
         }
     }
 
@@ -166,10 +163,6 @@ impl BodyLoweringContext {
             .max()
             .unwrap_or(0);
         self.local_ids = IdGen::<HirLocalId>::with_next_raw(next);
-    }
-
-    pub(crate) fn replace_scope(&mut self, scope: Scope) -> Scope {
-        std::mem::replace(&mut self.scope, scope)
     }
 }
 

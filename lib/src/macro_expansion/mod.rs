@@ -39,6 +39,15 @@ pub fn expand_macros_with_context(
     program: Program,
     context: &MacroExpansionContext<'_>,
 ) -> Result<Program, Diagnostics> {
+    expand_macros_with_context_tracking(program, context).map(|(program, _)| program)
+}
+
+/// Expands macros in `program` and reports whether any top-level macro
+/// invocation expanded (including inside inline `mod` blocks).
+pub(crate) fn expand_macros_with_context_tracking(
+    program: Program,
+    context: &MacroExpansionContext<'_>,
+) -> Result<(Program, bool), Diagnostics> {
     let scope = imports::MacroImportScope {
         file_path: program
             .module
@@ -54,7 +63,7 @@ fn expand_macros_in_scope(
     mut program: Program,
     context: &MacroExpansionContext<'_>,
     scope: &imports::MacroImportScope,
-) -> Result<Program, Diagnostics> {
+) -> Result<(Program, bool), Diagnostics> {
     let mut depth = 0;
     let mut module = program.module;
     let mut registry = module_registry(&module, context, scope);
@@ -123,9 +132,10 @@ fn expand_macros_in_scope(
         _ => true,
     });
 
-    program.module = expand_inline_modules(module, context, scope)?;
+    let (expanded_module, inline_expanded) = expand_inline_modules(module, context, scope)?;
+    program.module = expanded_module;
 
-    Ok(program)
+    Ok((program, depth > 0 || inline_expanded))
 }
 
 /// Macros visible in `module`, from lowest to highest priority: std prelude
@@ -167,7 +177,8 @@ fn expand_inline_modules(
     mut module: Module,
     context: &MacroExpansionContext<'_>,
     scope: &imports::MacroImportScope,
-) -> Result<Module, Diagnostics> {
+) -> Result<(Module, bool), Diagnostics> {
+    let mut any_expanded = false;
     let top_levels = std::mem::take(&mut module.top_levels);
     module.top_levels = top_levels
         .into_iter()
@@ -176,15 +187,16 @@ fn expand_inline_modules(
             TopLevel::Module(ModuleDecl(inner)) => {
                 let mut child_scope = scope.clone();
                 child_scope.inline_modules.push(index);
-                let expanded =
+                let (expanded, child_expanded) =
                     expand_macros_in_scope(Program { module: inner }, context, &child_scope)?;
+                any_expanded |= child_expanded;
                 Ok(TopLevel::Module(ModuleDecl(expanded.module)))
             }
             other => Ok(other),
         })
         .collect::<Result<_, Diagnostics>>()?;
 
-    Ok(module)
+    Ok((module, any_expanded))
 }
 
 fn expand_macros_once(

@@ -161,11 +161,8 @@ impl Lowerer {
         context: BodyLoweringContext,
         f: impl FnOnce(&mut Self) -> R,
     ) -> R {
-        let previous_scope = (*self.scope).clone();
-        let mut context = context;
-        context.replace_scope(previous_scope.clone());
-        self.scope =
-            LowerScopeService::new(context.replace_scope(crate::lower::scope::Scope::new()));
+        let saved_scope_depth = self.scope.depth();
+        self.scope.push();
         let owner = match context.owner() {
             BodyOwner::Function(id)
             | BodyOwner::ImplMethod { method_id: id, .. }
@@ -182,10 +179,7 @@ impl Lowerer {
 
         let result = f(self);
 
-        if let Some(context) = self.body.context_mut() {
-            context.replace_scope((*self.scope).clone());
-        }
-        self.scope = LowerScopeService::new(previous_scope);
+        self.scope.truncate(saved_scope_depth);
         self.constraint_store
             .replace_owner(previous_constraint_owner);
         self.body.leave(body_frame);

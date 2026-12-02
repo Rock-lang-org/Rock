@@ -469,20 +469,16 @@ impl Monomorphizer {
         type_args: &[TypeId],
         specialized_name: &str,
     ) -> HirFunction {
-        let signature = self.create_specialization_signature(generic_func, type_args);
-        let mut substitution = HashMap::new();
-        for (i, generic_id) in Self::generic_ids_for_function(generic_func)
-            .iter()
-            .enumerate()
-        {
-            if i < type_args.len() {
-                substitution.insert(*generic_id, type_args[i]);
-            }
-        }
+        let resolved = Self::generic_ids_for_function(generic_func)
+            .into_iter()
+            .zip(type_args.iter().copied())
+            .map(|(param, ty)| (param, self.type_for(ty)))
+            .collect::<HashMap<_, _>>();
+        let signature = self.create_specialization_signature_resolved(generic_func, &resolved);
 
         // Queue the substituted body; processing it here recurses before its
         // instance key exists and repeats work when the body queue is drained.
-        let body = self.substitute_block(&generic_func.body, &substitution);
+        let body = self.substitute_block_resolved(&generic_func.body, &resolved);
 
         HirFunction {
             id: DefId::new(CrateId(0), LocalDefId(0)),
@@ -504,17 +500,26 @@ impl Monomorphizer {
         generic_func: &HirFunction,
         type_args: &[TypeId],
     ) -> HirFunction {
-        let substitution = Self::generic_ids_for_function(generic_func)
+        let resolved = Self::generic_ids_for_function(generic_func)
             .into_iter()
             .zip(type_args.iter().copied())
+            .map(|(param, ty)| (param, self.type_for(ty)))
             .collect::<HashMap<_, _>>();
+        self.create_specialization_signature_resolved(generic_func, &resolved)
+    }
+
+    fn create_specialization_signature_resolved(
+        &mut self,
+        generic_func: &HirFunction,
+        substitution: &HashMap<GenericParamId, Type>,
+    ) -> HirFunction {
         let params = generic_func
             .params
             .iter()
             .map(|param| HirParam {
                 name: param.name.clone(),
                 local_id: param.local_id,
-                ty: self.substitute_type_with_map(&param.ty, &substitution),
+                ty: self.substitute_type_with_resolved(&param.ty, substitution),
                 mutable: param.mutable,
                 is_ref: param.is_ref,
             })
@@ -525,7 +530,7 @@ impl Monomorphizer {
             generic_params: vec![],
             generic_bounds: crate::hir::HirGenericBounds::new(),
             params,
-            ret_type: self.substitute_type_with_map(&generic_func.ret_type, &substitution),
+            ret_type: self.substitute_type_with_resolved(&generic_func.ret_type, substitution),
             body: HirBlock {
                 stmts: Vec::new(),
                 ty: Type::Unit,

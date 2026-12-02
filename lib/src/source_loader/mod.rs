@@ -194,6 +194,18 @@ impl SourceModuleSet {
     }
 
     pub fn insert(&mut self, mut module: LoadedModule) {
+        if let Some(&existing) = self.modules_by_qualified_name.get(&module.qualified_name) {
+            module.id = existing;
+            self.modules_by_path.retain(|_, id| *id != existing);
+            self.modules_by_path.insert(module.path.clone(), existing);
+            if module.canonical_path != module.path {
+                self.modules_by_path
+                    .entry(module.canonical_path.clone())
+                    .or_insert(existing);
+            }
+            self.modules[existing.0] = module;
+            return;
+        }
         let id = ModuleId(self.modules.len());
         module.id = id;
         self.modules_by_path.insert(module.path.clone(), id);
@@ -345,6 +357,11 @@ impl SourceDatabase {
         expander: &mut ModuleExpander<'_>,
     ) -> Result<(), Vec<SourceLoadError>> {
         graph.root_module = module.clone();
+        if let Some(root_name) = root_prefix {
+            if let Some(&existing) = graph.modules_by_qualified_name.get(root_name) {
+                graph.modules[existing.0].module = module.clone();
+            }
+        }
         let mut stack = Vec::new();
         let mut errors = Vec::new();
         self.load_children(

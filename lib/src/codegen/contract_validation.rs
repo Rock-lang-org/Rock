@@ -47,6 +47,26 @@ impl<'ctx> CodeGen<'ctx> {
         )))
     }
 
+    /// Validates only the codegen-side drop-glue contract when the caller has
+    /// already verified the general MIR/runtime agreement (callable contract,
+    /// runtime requirements, and TypeIds).
+    pub(super) fn validate_mir_drop_glue_only(
+        &self,
+        mir: &crate::mir::MirProgram,
+    ) -> Result<(), CodegenError> {
+        let mut messages = Vec::new();
+        self.validate_mir_drop_glue_contract(mir, &mut messages)?;
+
+        if messages.is_empty() {
+            return Ok(());
+        }
+
+        Err(CodegenError::backend_contract(format!(
+            "Invalid MIR backend contract: {}",
+            messages.join(", ")
+        )))
+    }
+
     fn validate_mir_backend_contract_type_ids(
         &self,
         contract: &MirBackendContract,
