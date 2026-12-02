@@ -123,7 +123,6 @@ fn lowering_pipeline_lowers_from_declarations() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -203,7 +202,6 @@ fn lowering_pipeline_preserves_renamed_sized_item_through_strict_finalization() 
     let parsed = crate::parser::parse_string(
         "lang sized\n< trait StaticLayout\n",
         &crate::Config {
-            no_std: true,
             no_prelude: true,
             ..crate::Config::default()
         },
@@ -294,7 +292,6 @@ fn lowering_pipeline_preserves_dependency_language_items_without_prelude_injecti
     let parsed = crate::parser::parse_string(
         "struct App\n",
         &crate::Config {
-            no_std: true,
             no_prelude: true,
             ..crate::Config::default()
         },
@@ -346,7 +343,6 @@ fn lowering_pipeline_keeps_static_impl_method_payload_only_under_its_impl() {
     let parsed = crate::parser::parse_string(
             "struct Math\n\nimpl Math\n    identity = value -> value\n\nmain = ->\n    direct = Math::identity 6\n    operation = Math::identity\n    operation direct\n",
             &crate::Config {
-                no_std: true,
                 no_prelude: true,
                 ..crate::Config::default()
             },
@@ -414,7 +410,6 @@ fn lowering_pipeline_selects_concrete_operator_in_trait_default() {
     let parsed = crate::parser::parse_string(
             "trait Flag\n    @invert: Bool\n    @invert = -> !true\n\ntrait Flip\n    @!: Bool\n\nimpl Flip for Bool\n    @! = -> ~BoolNot *self\n\nimpl Flag for I64\n\nmain = -> 0\n",
             &crate::Config {
-                no_std: true,
                 no_prelude: true,
                 ..crate::Config::default()
             },
@@ -458,7 +453,6 @@ fn lowering_pipeline_checks_conformance_after_selecting_operator_in_trait_defaul
     let parsed = crate::parser::parse_string(
             "trait Flag\n    @invert: Bool\n    @invert = -> !true\n\ntrait Flip\n    @!: I64\n\nimpl Flip for Bool\n    @! = -> ~BoolNot *self\n\nmain = -> 0\n",
             &crate::Config {
-                no_std: true,
                 no_prelude: true,
                 ..crate::Config::default()
             },
@@ -508,7 +502,6 @@ fn lowering_pipeline_lowers_root_trait_defaults_with_glob_imports() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -644,7 +637,6 @@ fn root_glob_import_keeps_current_crate_callable_targets_canonical() {
     let parsed = crate::parser::parse_string(
             "> dep::*\nlocal: I64\nlocal = -> 83\nidentity: T -> T\nidentity = value -> value\nmain: I64\nmain = -> identity (local!)\n",
             &crate::Config {
-                no_std: true,
                 no_prelude: true,
                 ..crate::Config::default()
             },

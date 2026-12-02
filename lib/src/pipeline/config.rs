@@ -50,9 +50,8 @@ pub struct Config {
     pub entry_file: PathBuf,
     pub output_dir: PathBuf,
     pub debug_print: Vec<DebugPrint>,
-    pub meta_files: Vec<(String, PathBuf)>, // crate name, path
     pub extern_artifacts: Vec<(String, PathBuf)>, // External product artifacts: name=path
-    pub source_providers: Vec<SourceProvider>, // Explicit non-filesystem source inputs
+    pub source_providers: Vec<SourceProvider>,    // Explicit non-filesystem source inputs
     pub current_crate_name: Option<String>,
     pub opt_level: u8, // 0-3
     /// None selects development checks / release wrapping.
@@ -60,9 +59,7 @@ pub struct Config {
     pub emit_llvm: bool,
     pub no_link: bool,
     pub emit_object: Option<PathBuf>,
-    pub no_prelude: bool,         // Don't inject std prelude
-    pub no_std: bool,             // Don't auto-load bundled std
-    pub sysroot: Option<PathBuf>, // Toolchain sysroot override
+    pub no_prelude: bool, // Don't inject std prelude
     /// Target triple; `None` builds for the host.
     pub target: Option<String>,
 }

@@ -12,7 +12,6 @@ fn lower_from_declarations_uses_preloaded_module_cache() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -62,7 +61,6 @@ fn lower_from_declarations_uses_loaded_path_for_directory_module() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -124,7 +122,6 @@ fn lower_from_declarations_accepts_graph_only_current_crate_prefixed_nested_inli
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("test".to_string()),
         ..crate::Config::default()
@@ -201,7 +198,6 @@ fn lower_loaded_module_trait_defaults_does_not_skip_local_lib_module() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -267,7 +263,6 @@ fn lower_loaded_modules_attach_same_named_trait_defaults_to_exact_ids() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -327,7 +322,6 @@ fn lower_from_declarations_reports_missing_source_module() {
 
     let config = crate::Config {
         entry_file: root_path.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()

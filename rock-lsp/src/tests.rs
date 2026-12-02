@@ -383,7 +383,6 @@ fn project_configuration_discovers_artifacts_and_applies_explicit_overrides() {
     assert_eq!(config.entry_file, PathBuf::from("/project/src/main.rk"));
     assert_eq!(config.current_crate_name.as_deref(), Some("app"));
     assert!(!config.no_prelude);
-    assert!(!config.no_std);
     assert_eq!(
         config.extern_artifacts,
         vec![

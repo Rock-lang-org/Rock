@@ -8,7 +8,6 @@ fn binary(source: &str) -> MonomorphizedProgram {
     let path = std::path::PathBuf::from("/virtual/mono-demand/main.rk");
     let analysis = analyze(&Config {
         entry_file: path.clone(),
-        no_std: true,
         no_prelude: true,
         source_providers: vec![SourceProvider::Virtual {
             path,
@@ -109,7 +108,6 @@ fn generic_impl_static_members_are_not_library_instance_roots() {
     let analysis = analyze(&Config {
         entry_file: path.clone(),
         crate_kind: CrateKind::Lib,
-        no_std: true,
         no_prelude: true,
         source_providers: vec![SourceProvider::Virtual {
             path,
@@ -137,7 +135,6 @@ fn overflow_policy_methods_are_not_library_instance_roots() {
     let analysis = analyze(&Config {
         entry_file: path.clone(),
         crate_kind: CrateKind::Lib,
-        no_std: true,
         no_prelude: true,
         source_providers: vec![SourceProvider::Virtual {
             path,

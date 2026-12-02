@@ -95,7 +95,6 @@ impl Sub for I8
             current_crate_name: Some("operators".to_string()),
             crate_kind: rock_lib::CrateKind::Lib,
             overflow_checks: Some(checked),
-            no_std: true,
             no_prelude: true,
             no_link: true,
             ..Default::default()
@@ -196,7 +195,6 @@ impl Divide for I8
         output_dir: dir.clone(),
         current_crate_name: Some("arithmetic".to_string()),
         crate_kind: rock_lib::CrateKind::Lib,
-        no_std: true,
         no_prelude: true,
         no_link: true,
         ..Default::default()
@@ -326,7 +324,6 @@ main = ->
                 output_dir: dir.clone(),
                 opt_level,
                 overflow_checks: override_checks,
-                no_std: true,
                 no_prelude: true,
                 ..Default::default()
             };
@@ -413,7 +410,6 @@ fn test_one_std_artifact_traps_in_debug_and_wraps_in_release_consumers() {
         current_crate_name: Some("std".to_string()),
         crate_kind: rock_lib::CrateKind::Lib,
         opt_level: 3,
-        no_std: true,
         no_link: true,
         emit_object: Some(dir.join("std.o")),
         ..Default::default()
@@ -491,7 +487,6 @@ fn test_integer_intrinsics_reject_bad_operands_and_invalid_constants() {
         let errors = rock_lib::compile(&rock_lib::Config {
             entry_file: entry,
             output_dir: dir,
-            no_std: true,
             no_prelude: true,
             ..Default::default()
         })
@@ -543,7 +538,6 @@ fn test_integer_runtime_failures_never_reach_llvm_poison() {
             rock_lib::compile(&rock_lib::Config {
                 entry_file: entry,
                 output_dir: dir.clone(),
-                no_std: true,
                 no_prelude: true,
                 opt_level,
                 overflow_checks: Some(false),

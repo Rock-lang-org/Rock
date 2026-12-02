@@ -144,10 +144,7 @@ pub struct Config {
     /// Don't inject std prelude
     #[arg(long)]
     no_prelude: bool,
-    /// Don't auto-load bundled std from the sysroot
-    #[arg(long)]
-    no_std: bool,
-    /// Override the compiler sysroot
+    /// Override the compiler sysroot (used by `--print sysroot` / `--print target-libdir`)
     #[arg(long)]
     sysroot: Option<PathBuf>,
     /// Target triple to compile for (defaults to the host)
@@ -278,7 +275,6 @@ impl Config {
             entry_file,
             output_dir: config.output_dir,
             debug_print,
-            meta_files: Vec::new(),
             extern_artifacts,
             source_providers: Vec::new(),
             current_crate_name: config.crate_name,
@@ -288,8 +284,6 @@ impl Config {
             no_link: config.no_link,
             emit_object: config.emit_object,
             no_prelude: config.no_prelude,
-            no_std: config.no_std,
-            sysroot: config.sysroot,
             target,
         })
     }

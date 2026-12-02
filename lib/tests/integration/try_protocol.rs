@@ -235,7 +235,6 @@ main = ->
 
     let mut config = test_config(source_path, dir);
     config.extern_artifacts.clear();
-    config.no_std = true;
     config.no_prelude = true;
     let diagnostics = rock_lib::compile(&config).expect_err("unmarked protocol must not lower '?'");
     assert!(diagnostics.0.iter().any(|diagnostic| {

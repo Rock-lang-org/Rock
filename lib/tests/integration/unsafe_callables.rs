@@ -392,7 +392,6 @@ main = ->
     .unwrap();
 
     let mut config = test_config(source_path, dir.clone());
-    config.no_std = true;
     config.no_prelude = true;
     config.extern_artifacts.clear();
     let result = rock_lib::compile(&config);
@@ -442,7 +441,6 @@ main = ->
     .unwrap();
 
     let mut config = test_config(source_path, dir.clone());
-    config.no_std = true;
     config.no_prelude = true;
     config.extern_artifacts.clear();
     let result = rock_lib::compile(&config);

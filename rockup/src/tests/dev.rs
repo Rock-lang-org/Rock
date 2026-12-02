@@ -153,7 +153,7 @@ fn test_std_package_invocation_uses_rockc_product_outputs() {
     assert!(args
         .windows(2)
         .any(|pair| pair[0] == "--crate-name" && pair[1] == "std"));
-    assert!(args.contains(&"--no-std".to_string()));
+    assert!(!args.contains(&"--no-std".to_string()));
     assert!(args.contains(&"--no-prelude".to_string()));
     assert!(args.contains(&"--no-link".to_string()));
     assert!(

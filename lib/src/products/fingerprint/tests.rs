@@ -32,7 +32,6 @@ fn compile_artifact_provider_fingerprint(base: &Path, answer: &str) -> ProductSo
     compile_with_products(&Config {
         entry_file: entry_file.clone(),
         output_dir: base.join(format!("build-{answer}")),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -72,7 +71,6 @@ fn product_source_fingerprint_is_stable_across_checkout_paths() {
     let first_products = compile_with_products(&Config {
         entry_file: first.join("main.rk"),
         output_dir: first.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -84,7 +82,6 @@ fn product_source_fingerprint_is_stable_across_checkout_paths() {
     let second_products = compile_with_products(&Config {
         entry_file: second.join("main.rk"),
         output_dir: second.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -122,7 +119,6 @@ fn product_source_fingerprint_ignores_unloaded_rock_files() {
     let before = compile_with_products(&Config {
         entry_file: entry_file.clone(),
         output_dir: base.join("build-before"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -139,7 +135,6 @@ fn product_source_fingerprint_ignores_unloaded_rock_files() {
     let after = compile_with_products(&Config {
         entry_file,
         output_dir: base.join("build-after"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -172,7 +167,6 @@ fn product_source_fingerprint_uses_source_loader_loaded_files() {
     let output = compile_with_products(&Config {
         entry_file,
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -209,7 +203,6 @@ fn product_source_fingerprint_includes_macro_generated_source_modules() {
     let output = compile_with_products(&Config {
         entry_file,
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),

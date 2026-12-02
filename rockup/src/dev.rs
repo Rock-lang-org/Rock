@@ -59,7 +59,6 @@ pub(crate) fn build_std_package_invocation(
             std_root.join(library.path()).into_os_string(),
             "--output-dir".into(),
             layout.target_component_dir.clone().into_os_string(),
-            "--no-std".into(),
             "--no-prelude".into(),
             "--no-link".into(),
             // Every program links this object; it is never built unoptimized.

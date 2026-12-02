@@ -11,7 +11,6 @@ fn analyze(source: &str) -> super::Analysis {
             text: source.to_string(),
         }],
         no_prelude: true,
-        no_std: true,
         ..Config::default()
     })
     .unwrap()
@@ -71,7 +70,6 @@ fn analysis_errors_keep_virtual_source_for_lsp_conversion() {
             text: source.to_string(),
         }],
         no_prelude: true,
-        no_std: true,
         ..Config::default()
     })
     .unwrap_err();

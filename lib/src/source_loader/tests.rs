@@ -22,7 +22,6 @@ fn temp_dir(name: &str) -> PathBuf {
 fn no_std_config(entry_file: PathBuf) -> Config {
     Config {
         entry_file,
-        no_std: true,
         no_prelude: true,
         ..Config::default()
     }

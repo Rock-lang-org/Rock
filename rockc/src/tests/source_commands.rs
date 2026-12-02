@@ -63,7 +63,6 @@ fn source_command_loader_keeps_virtual_source_for_diagnostic_attachment() {
     let text = "main = -> 0\n";
     let config = rock_lib::Config {
         entry_file: path.clone(),
-        no_std: true,
         no_prelude: true,
         source_providers: vec![rock_lib::SourceProvider::Virtual {
             path: path.clone(),

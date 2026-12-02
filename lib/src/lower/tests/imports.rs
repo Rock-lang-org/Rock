@@ -150,7 +150,6 @@ fn lower_uses_canonical_current_crate_import_aliases() {
 
     let config = crate::Config {
         entry_file: root_path.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("test".to_string()),
         ..crate::Config::default()
@@ -204,7 +203,6 @@ fn lower_loaded_module_bodies_preserves_paths_for_directory_glob_imports() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -270,7 +268,6 @@ fn glob_import_targets_uses_cached_nested_source_module() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()

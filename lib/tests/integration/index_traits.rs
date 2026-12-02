@@ -477,7 +477,6 @@ main = ->
     .unwrap();
     let mut config = test_config(source_path, dir);
     config.extern_artifacts.clear();
-    config.no_std = true;
     config.no_prelude = true;
 
     let diagnostics =

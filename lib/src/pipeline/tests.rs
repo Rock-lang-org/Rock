@@ -23,7 +23,6 @@ fn compile_with_products_extracts_ids_from_normal_pipeline() {
     let output = compile_with_products(&Config {
         entry_file,
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -64,7 +63,6 @@ fn compile_with_products_records_explicit_object_output_path() {
     let output = compile_with_products(&Config {
         entry_file,
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         emit_object: Some(object_path.clone()),
@@ -99,7 +97,6 @@ fn compile_with_products_records_object_backend_symbols() {
     let output = compile_with_products(&Config {
         entry_file,
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -172,7 +169,6 @@ fn compile_with_products_records_canonical_extern_artifact_paths() {
         entry_file,
         output_dir: base.join("build"),
         extern_artifacts: vec![("dep".to_string(), relative_dep_artifact)],
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -208,7 +204,6 @@ fn compile_with_artifact_source_providers_loads_module_declarations_through_sour
     let output = compile_with_products(&Config {
         entry_file: entry_file.clone(),
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -252,7 +247,6 @@ fn compile_with_virtual_source_providers_loads_siblings_without_filesystem_probe
     let output = compile_with_products(&Config {
         entry_file: entry_file.clone(),
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -299,7 +293,6 @@ fn artifact_source_provider_parse_diagnostic_preserves_source_metadata() {
     let diagnostics = compile_with_products(&Config {
         entry_file: entry_file.clone(),
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -332,7 +325,6 @@ fn virtual_source_provider_parse_diagnostic_preserves_source_metadata() {
     let source_text = "main = -> $\n";
     let diagnostics = compile_with_products(&Config {
         entry_file: entry_file.clone(),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -423,7 +415,6 @@ fn compile_virtual_sources(name: &str, sources: &[(&str, &str)]) -> Result<(), S
             "rock_macro_child_modules_{}_{name}",
             std::process::id()
         )),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("demo".to_string()),
@@ -461,7 +452,6 @@ fn std_like_products(prelude: &str) -> CompilerProducts {
     compile_with_products(&Config {
         entry_file: base.join("lib.rk"),
         output_dir: canonical_temp_dir().join(format!("rock_macro_prelude_{}", std::process::id())),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         current_crate_name: Some("std".to_string()),
@@ -586,7 +576,6 @@ fn check_writes_no_output_but_reports_ownership_errors() {
     let config = |entry_file: PathBuf| Config {
         entry_file,
         output_dir: base.join("build"),
-        no_std: true,
         no_prelude: true,
         emit_llvm: true,
         ..Config::default()
@@ -629,7 +618,6 @@ fn compile_reports_output_directory_creation_failure() {
     let diagnostics = crate::compile(&Config {
         entry_file,
         output_dir: blocking_file.join("nested"),
-        no_std: true,
         no_prelude: true,
         no_link: true,
         ..Config::default()

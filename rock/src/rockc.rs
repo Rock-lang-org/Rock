@@ -52,12 +52,9 @@ pub(crate) fn resolve_rockc_path() -> Result<PathBuf, String> {
     process::dev_target_binary_from_current_exe("rockc")
 }
 
-/// Arguments every package compilation shares: std/prelude selection, lint
+/// Arguments every package compilation shares: prelude selection, lint
 /// overrides and the compilation target.
 fn common_package_args(mut invocation: RockcInvocation, package: &Package) -> RockcInvocation {
-    if package.manifest.crate_.no_std || package.manifest.crate_.name == STD_CRATE_NAME {
-        invocation = invocation.arg("--no-std");
-    }
     if package.manifest.crate_.no_std {
         invocation = invocation.arg("--no-prelude");
     }
