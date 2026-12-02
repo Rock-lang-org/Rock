@@ -9,9 +9,9 @@ use rock_shared::{process, sysroot::STD_CRATE_NAME};
 use crate::package::Package;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ExternArtifact {
-    pub(crate) name: String,
-    pub(crate) path: PathBuf,
+pub struct ExternArtifact {
+    pub name: String,
+    pub path: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,7 +44,7 @@ impl RockcInvocation {
     }
 }
 
-pub(crate) fn resolve_rockc_path() -> Result<PathBuf, String> {
+pub fn resolve_rockc_path() -> Result<PathBuf, String> {
     if let Some(path) = std::env::var_os("ROCKC") {
         return Ok(PathBuf::from(path));
     }

@@ -1,6 +1,6 @@
 use std::{fs, io::ErrorKind, path::Path};
 
-use crate::package::{Package, BUILD_DIR};
+use rock_workspace::package::{Package, BUILD_DIR};
 
 pub(crate) fn clean_project(project_root: &Path) -> Result<bool, String> {
     let package = Package::load(project_root.to_path_buf())?;

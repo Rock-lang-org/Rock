@@ -1,9 +1,8 @@
 use std::{fs, process::Command};
 
-use crate::{
-    commands::new_project,
-    package::{BuildProfile, Package},
-};
+use rock_workspace::package::{BuildProfile, Package};
+
+use crate::commands::new_project;
 
 use super::support::{build_project, run_command_output, temp_test_dir};
 

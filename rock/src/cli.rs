@@ -2,12 +2,13 @@ use std::path::PathBuf;
 
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 
-use crate::{
+use rock_workspace::{
     build::{build_project_for_target, check_project, run_project},
-    commands::{clean_project, expand_project, format_project, new_project},
     package::BuildProfile,
     progress,
 };
+
+use crate::commands::{clean_project, expand_project, format_project, new_project};
 
 pub fn run() -> Result<CliOutcome, String> {
     let matches = Config::command().get_matches();

@@ -2,8 +2,8 @@ use std::fs;
 use std::process::Command as ProcessCommand;
 
 use super::support::build_project;
-use crate::bundled_sysroot::STD_CRATE_NAME;
-use crate::package::BuildProfile;
+use rock_workspace::bundled_sysroot::STD_CRATE_NAME;
+use rock_workspace::package::BuildProfile;
 
 use super::support::{
     assert_executable_exit_code, assert_sysroot_std_files_exist, run_isolated_test, temp_test_dir,

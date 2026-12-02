@@ -14,6 +14,7 @@ resolver = "2"
 members = [
   "rockc",
   "rock",
+  "rock-workspace",
   "lib",
   "rockup",
   "rock-shared",

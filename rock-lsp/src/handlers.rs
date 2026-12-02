@@ -74,12 +74,12 @@ impl Backend {
         uri: Url,
         revision: u64,
         providers: &[SourceProvider],
-        analyses: &mut Vec<(rock::project::AnalysisProject, AnalysisResult)>,
+        analyses: &mut Vec<(rock_workspace::project::AnalysisProject, AnalysisResult)>,
     ) {
         let Ok(path) = uri.to_file_path() else {
             return;
         };
-        let project_root = rock::project::find_project_root(&path);
+        let project_root = rock_workspace::project::find_project_root(&path);
         let project_key = project_root
             .as_ref()
             .map(|root| (root.clone(), path.clone()));
@@ -99,7 +99,7 @@ impl Backend {
                 let path = path.clone();
                 let target = self.settings.target.clone();
                 blocking(move || {
-                    rock::project::resolve_analysis_project_for_source(
+                    rock_workspace::project::resolve_analysis_project_for_source(
                         &root,
                         &path,
                         target.as_deref(),
@@ -173,8 +173,8 @@ async fn analyze_target(
     path: PathBuf,
     providers: &[SourceProvider],
     settings: &Settings,
-    project: Option<&rock::project::AnalysisProject>,
-    analyses: &mut Vec<(rock::project::AnalysisProject, AnalysisResult)>,
+    project: Option<&rock_workspace::project::AnalysisProject>,
+    analyses: &mut Vec<(rock_workspace::project::AnalysisProject, AnalysisResult)>,
 ) -> AnalysisResult {
     if let Some(project) = project {
         if let Some((_, analysis)) = analyses.iter().find(|(target, _)| target == project) {
@@ -283,7 +283,7 @@ impl LanguageServer for Backend {
         let root = uri
             .to_file_path()
             .ok()
-            .and_then(|path| rock::project::find_project_root(&path));
+            .and_then(|path| rock_workspace::project::find_project_root(&path));
         let mut state = self.state.write().await;
         let revision = state.invalidate_analyses(&uri, root.as_deref());
         if let Some(root) = root {

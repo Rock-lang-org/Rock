@@ -1,4 +1,3 @@
-use super::*;
 use std::{
     fs,
     path::PathBuf,
@@ -74,9 +73,6 @@ fn test_sysroot_std_is_fresh_with_current_artifact_format() {
     let _ = fs::remove_dir_all(root);
 }
 
-pub(crate) fn current_sysroot_layout() -> Result<SysrootLayout, String> {
-    current_sysroot_resolution().map(|resolution| resolution.into_layout())
-}
 
 #[test]
 fn test_dev_sysroot_std_without_release_profile_is_rebuilt() {

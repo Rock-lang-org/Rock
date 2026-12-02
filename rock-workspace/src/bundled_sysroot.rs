@@ -11,7 +11,11 @@ use rock_shared::{
 
 use crate::package::Package;
 
-pub(crate) use rock_shared::sysroot::STD_CRATE_NAME;
+pub use rock_shared::sysroot::STD_CRATE_NAME;
+
+pub fn current_sysroot_layout() -> Result<SysrootLayout, String> {
+    current_sysroot_resolution().map(|resolution| resolution.into_layout())
+}
 
 fn workspace_std_root() -> Result<Option<PathBuf>, String> {
     let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -1,8 +1,10 @@
 use std::fs;
 
 use super::support::build_project;
-use crate::artifact::{collect_dependency_artifacts, ensure_artifact, ArtifactBuildState};
-use crate::package::BuildProfile;
+use rock_workspace::artifact::{
+    collect_dependency_artifacts, ensure_artifact, ArtifactBuildState,
+};
+use rock_workspace::package::BuildProfile;
 
 use super::support::{
     assert_executable_exit_code, assert_sysroot_std_files_exist, load_dependency_package,
@@ -148,10 +150,10 @@ fn test_changed_lint_levels_invalidate_cached_library() {
     );
     let lints = |flag: &str| vec![flag.to_string(), "unused".to_string()];
 
-    crate::build::build_project_for_target(&temp_dir, BuildProfile::Debug, lints("-A"), None)
+    rock_workspace::build::build_project_for_target(&temp_dir, BuildProfile::Debug, lints("-A"), None)
         .unwrap();
     let error =
-        crate::build::build_project_for_target(&temp_dir, BuildProfile::Debug, lints("-D"), None);
+        rock_workspace::build::build_project_for_target(&temp_dir, BuildProfile::Debug, lints("-D"), None);
     assert!(error.is_err(), "denied lints must rebuild a cached library");
 
     let _ = fs::remove_dir_all(temp_dir);
@@ -556,7 +558,7 @@ fn validation_stamp_resolves_bare_rockc_and_keys_artifact_content() {
         let modified = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
         std::io::Write::write_all(&mut &file, bytes).unwrap();
         file.set_modified(modified).unwrap();
-        crate::artifact::validation_stamp(std::path::Path::new("sh"), &artifact, &object)
+        rock_workspace::artifact::validation_stamp(std::path::Path::new("sh"), &artifact, &object)
             .unwrap()
             .expect("a bare compiler name is found on PATH")
     };

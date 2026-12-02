@@ -17,7 +17,7 @@ use crate::{
     },
 };
 
-pub(crate) struct ArtifactBuildState {
+pub struct ArtifactBuildState {
     profile: BuildProfile,
     target_triple: Option<String>,
     lint_args: Vec<String>,
@@ -30,7 +30,7 @@ pub(crate) struct ArtifactBuildState {
 }
 
 impl ArtifactBuildState {
-    pub(crate) fn new(package: &Package) -> Self {
+    pub fn new(package: &Package) -> Self {
         Self {
             profile: package.profile,
             target_triple: package.target_triple.clone(),
@@ -80,7 +80,7 @@ fn collect_package_roots(
     Ok(())
 }
 
-pub(crate) fn collect_dependency_artifacts(
+pub fn collect_dependency_artifacts(
     package: &Package,
     state: &mut ArtifactBuildState,
 ) -> Result<Vec<(String, PathBuf)>, String> {
@@ -156,7 +156,7 @@ fn collect_dependency_artifacts_into(
     Ok(())
 }
 
-pub(crate) fn ensure_artifact(
+pub fn ensure_artifact(
     crate_root: &Path,
     state: &mut ArtifactBuildState,
 ) -> Result<PathBuf, String> {
@@ -419,7 +419,7 @@ fn validation_stamp_path(artifact_path: &Path) -> PathBuf {
 /// The artifact is keyed by content: a same-size replacement with preserved
 /// timestamps (e.g. a cache restore) must be validated again. `None` when the
 /// compiler file cannot be located; validation then always runs.
-pub(crate) fn validation_stamp(
+pub fn validation_stamp(
     rockc: &Path,
     artifact_path: &Path,
     object_path: &Path,

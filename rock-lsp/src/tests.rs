@@ -135,7 +135,8 @@ fn mixed_package_binary_entries_analyze_with_their_own_library() {
         let path = root.join(entry);
         std::fs::write(&path, "> mixed::answer\nmain = -> answer!\n").unwrap();
         let project =
-            rock::project::resolve_analysis_project_for_source(&root, &path, None).unwrap();
+            rock_workspace::project::resolve_analysis_project_for_source(&root, &path, None)
+                .unwrap();
         assert_eq!(project.entry_file, path);
         assert!(project
             .extern_artifacts
@@ -145,9 +146,12 @@ fn mixed_package_binary_entries_analyze_with_their_own_library() {
         let result = rock_lib::analyze(&config);
         assert!(result.is_ok(), "{:?}", result.err());
     }
-    let project =
-        rock::project::resolve_analysis_project_for_source(&root, &root.join("src/lib.rk"), None)
-            .unwrap();
+    let project = rock_workspace::project::resolve_analysis_project_for_source(
+        &root,
+        &root.join("src/lib.rk"),
+        None,
+    )
+    .unwrap();
     assert_eq!(project.entry_file, root.join("src/lib.rk"));
     assert!(!project
         .extern_artifacts
@@ -357,7 +361,7 @@ fn diagnostics_convert_byte_ranges_to_utf16_ranges() {
 
 #[test]
 fn project_configuration_discovers_artifacts_and_applies_explicit_overrides() {
-    let project = rock::project::AnalysisProject {
+    let project = rock_workspace::project::AnalysisProject {
         root_dir: PathBuf::from("/project"),
         entry_file: PathBuf::from("/project/src/main.rk"),
         current_crate_name: Some("app".to_string()),

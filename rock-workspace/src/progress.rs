@@ -16,7 +16,7 @@ static CAPTURE_TOOL_OUTPUT: AtomicBool = AtomicBool::new(false);
 
 /// Capture the output of the tools rock runs (rockc, rockup) instead of
 /// streaming it; a failing tool then reports its output in the error.
-pub(crate) fn set_capture_tool_output(capture: bool) {
+pub fn set_capture_tool_output(capture: bool) {
     CAPTURE_TOOL_OUTPUT.store(capture, Ordering::Relaxed);
 }
 
@@ -27,7 +27,7 @@ pub(crate) fn captures_tool_output() -> bool {
 /// Runs a tool with its output captured or inherited, per
 /// `set_capture_tool_output`. For builds with a live progress line, use
 /// `run_command` when output is not captured.
-pub(crate) fn run_tool_status(command: &mut Command) -> io::Result<ExitStatus> {
+pub fn run_tool_status(command: &mut Command) -> io::Result<ExitStatus> {
     if captures_tool_output() {
         command.output().map(|output| output.status)
     } else {
@@ -84,7 +84,7 @@ pub(crate) fn compiling(package: &Package) {
     );
 }
 
-pub(crate) fn cleaned(removed: bool) {
+pub fn cleaned(removed: bool) {
     status(
         "✓",
         "clean",

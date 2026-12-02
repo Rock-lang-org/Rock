@@ -1,6 +1,6 @@
 use std::process::{Command as ProcessCommand, ExitStatus};
 
-use crate::{package::Package, rockc::resolve_rockc_path};
+use rock_workspace::{package::Package, progress, rockc::resolve_rockc_path};
 
 pub(crate) fn format_project() -> Result<(), String> {
     let package = Package::load(
@@ -25,6 +25,6 @@ pub(crate) fn format_project() -> Result<(), String> {
 }
 
 fn run_format_command(command: &mut ProcessCommand) -> Result<ExitStatus, String> {
-    crate::progress::run_tool_status(command)
+    progress::run_tool_status(command)
         .map_err(|e| format!("Failed to spawn rockc for formatting: {}", e))
 }
