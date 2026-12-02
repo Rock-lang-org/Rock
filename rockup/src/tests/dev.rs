@@ -188,6 +188,7 @@ fn test_std_packaging_rejects_a_binary_target() {
 }
 
 #[test]
+#[ignore = "compiles std from scratch; run in CI with -- --ignored"]
 fn test_packaged_std_artifact_remains_valid_after_target_component_relocation() {
     let temp_dir = temp_test_dir("package_dev_std_relocatable");
     let source_sysroot = temp_dir.join("source-sysroot");

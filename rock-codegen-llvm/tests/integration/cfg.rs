@@ -175,31 +175,42 @@ fn test_platform_smoke_program_runs_on_the_host() {
 
 // No native runner exists for macOS or Windows here, so at least keep std
 // compiling for every supported target; each backend is selected by cfg.
-#[test]
-fn test_std_compiles_for_every_supported_target() {
+fn assert_std_compiles_for_target(target: &str, magic: &[u8]) {
     let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
     let dir = test_temp_dir(id);
     let _cleanup = TestDirCleanup(dir.clone());
-    for (target, magic) in [
-        ("x86_64-unknown-linux-gnu", &[0x7f, b'E', b'L', b'F'][..]),
-        ("aarch64-apple-darwin", &[0xcf, 0xfa, 0xed, 0xfe][..]),
-        ("x86_64-pc-windows-msvc", &[0x64, 0x86][..]),
-    ] {
-        let out = dir.join(target);
-        let object = out.join("std.o");
-        let mut config = test_config(std_path().join("src/lib.rk"), out.clone());
-        config.extern_artifacts.clear();
-        config.no_link = true;
-        config.crate_kind = rock_lib::CrateKind::Lib;
-        config.current_crate_name = Some("std".to_string());
-        config.target = Some(target.to_string());
-        config.emit_object = Some(object.clone());
-        if let Err(diagnostics) = rock_codegen_llvm::compile(&config) {
-            panic!("std failed for {target}:\n{}", messages(&diagnostics));
-        }
-        let bytes = fs::read(&object).unwrap();
-        assert_eq!(&bytes[..magic.len()], magic, "object format for {target}");
+    let out = dir.join(target);
+    let object = out.join("std.o");
+    let mut config = test_config(std_path().join("src/lib.rk"), out);
+    config.extern_artifacts.clear();
+    config.no_link = true;
+    config.crate_kind = rock_lib::CrateKind::Lib;
+    config.current_crate_name = Some("std".to_string());
+    config.target = Some(target.to_string());
+    config.emit_object = Some(object.clone());
+    if let Err(diagnostics) = rock_codegen_llvm::compile(&config) {
+        panic!("std failed for {target}:\n{}", messages(&diagnostics));
     }
+    let bytes = fs::read(&object).unwrap();
+    assert_eq!(&bytes[..magic.len()], magic, "object format for {target}");
+}
+
+#[test]
+#[ignore = "compiles std from scratch; run in CI with -- --ignored"]
+fn test_std_compiles_for_every_supported_target_linux_x86_64() {
+    assert_std_compiles_for_target("x86_64-unknown-linux-gnu", &[0x7f, b'E', b'L', b'F']);
+}
+
+#[test]
+#[ignore = "compiles std from scratch; run in CI with -- --ignored"]
+fn test_std_compiles_for_every_supported_target_macos_aarch64() {
+    assert_std_compiles_for_target("aarch64-apple-darwin", &[0xcf, 0xfa, 0xed, 0xfe]);
+}
+
+#[test]
+#[ignore = "compiles std from scratch; run in CI with -- --ignored"]
+fn test_std_compiles_for_every_supported_target_windows_x86_64() {
+    assert_std_compiles_for_target("x86_64-pc-windows-msvc", &[0x64, 0x86]);
 }
 
 #[test]

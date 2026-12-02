@@ -1,6 +1,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use rock_lib::{
@@ -73,13 +74,33 @@ fn rock_sources() -> Vec<PathBuf> {
     files
 }
 
+fn for_each_parallel<T: Sync>(items: &[T], f: impl Fn(&T) + Sync) {
+    let next = AtomicUsize::new(0);
+    let workers = std::thread::available_parallelism()
+        .map(usize::from)
+        .unwrap_or(1)
+        .min(items.len().max(1));
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                let idx = next.fetch_add(1, Ordering::Relaxed);
+                if idx >= items.len() {
+                    break;
+                }
+                f(&items[idx]);
+            });
+        }
+    });
+}
+
 #[test]
 fn rock_sources_preserve_syntax_and_format_idempotently() {
-    for path in rock_sources() {
-        let source = fs::read_to_string(&path).unwrap();
+    let sources = rock_sources();
+    for_each_parallel(&sources, |path| {
+        let source = fs::read_to_string(path).unwrap();
         let config = Config::default();
-        let once = format_source(&path, &source, &config).unwrap();
-        let twice = format_source(&path, &once, &config).unwrap();
+        let once = format_source(path, &source, &config).unwrap();
+        let twice = format_source(path, &once, &config).unwrap();
         assert_eq!(once, twice, "unstable formatting: {}", path.display());
         for target in TARGETS {
             let config = Config {
@@ -87,24 +108,25 @@ fn rock_sources_preserve_syntax_and_format_idempotently() {
                 ..Config::default()
             };
             assert!(
-                syntax(&parse(&path, &source, &config)) == syntax(&parse(&path, &once, &config)),
+                syntax(&parse(path, &source, &config)) == syntax(&parse(path, &once, &config)),
                 "formatting changed syntax: {} for {target}",
                 path.display()
             );
         }
-    }
+    });
 }
 
 /// The AST printer (used by `--expand`) has no source to fall back on, so it
 /// must print every construct in a form that parses back to the same tree.
 #[test]
 fn printed_ast_parses_back_to_the_same_syntax() {
-    let config = Config::default();
-    for path in rock_sources() {
-        let source = fs::read_to_string(&path).unwrap();
-        let module = parse(&path, &source, &config);
+    let sources = rock_sources();
+    for_each_parallel(&sources, |path| {
+        let config = Config::default();
+        let source = fs::read_to_string(path).unwrap();
+        let module = parse(path, &source, &config);
         let printed = format(FormatInput::module(&module));
-        let reparsed = parse(&path, &printed, &config);
+        let reparsed = parse(path, &printed, &config);
         assert!(
             syntax(&module) == syntax(&reparsed),
             "printing changed syntax: {}\n{printed}",
@@ -116,5 +138,5 @@ fn printed_ast_parses_back_to_the_same_syntax() {
             "unstable printing: {}",
             path.display()
         );
-    }
+    });
 }
