@@ -68,10 +68,7 @@ impl BorrowChecker {
         let mut origins = OriginSet::new();
 
         for (block_idx, block) in func.basic_blocks.iter().enumerate() {
-            if !matches!(
-                block.terminator,
-                Some(Terminator::Return | Terminator::ReturnWithOrigin { .. })
-            ) {
+            if !matches!(block.terminator, Some(Terminator::Return { .. })) {
                 continue;
             }
             for (place, block_origins) in &results.exit_sets[block_idx].origins {
@@ -120,10 +117,7 @@ impl BorrowChecker {
             projection: Vec::new(),
         };
         for (block_idx, block) in func.basic_blocks.iter().enumerate() {
-            if !matches!(
-                block.terminator,
-                Some(Terminator::Return | Terminator::ReturnWithOrigin { .. })
-            ) {
+            if !matches!(block.terminator, Some(Terminator::Return { .. })) {
                 continue;
             }
             for (place, origins) in &results.exit_sets[block_idx].origins {

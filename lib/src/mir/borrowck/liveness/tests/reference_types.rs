@@ -78,7 +78,7 @@ fn test_function_with_reference_copy(type_context: &mut TypeContext) -> MirFunct
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -257,7 +257,7 @@ fn test_reference_liveness_keeps_pointer_owner_live_for_projected_write() {
                 StatementData::storage_dead(Local(2), None),
                 StatementData::storage_dead(Local(1), None),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

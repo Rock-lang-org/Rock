@@ -90,7 +90,7 @@ where
     I: IntoIterator<Item = &'a crate::hir::HirImplFor<P>>,
     I::IntoIter: Clone,
 {
-    let pattern = P::impl_receiver_pattern(&imp.receiver_pattern)?;
+    let pattern = &imp.receiver_pattern;
     if let Some(subst) = receiver_pattern_substitution(pattern, actual) {
         return Some(subst);
     }
@@ -171,12 +171,8 @@ where
             {
                 continue;
             }
-            let Some(target_pattern) = P::impl_receiver_pattern(&constructor_impl.receiver_pattern)
-            else {
-                continue;
-            };
             let Some((target, mut target_subst)) =
-                constructor_target_from_applied_type(target_pattern, actual)
+                constructor_target_from_applied_type(&constructor_impl.receiver_pattern, actual)
             else {
                 continue;
             };

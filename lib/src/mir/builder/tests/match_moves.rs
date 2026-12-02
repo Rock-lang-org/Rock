@@ -143,7 +143,7 @@ fn unguarded_enum_payload_binding_moves_non_copy_payload_without_dropping_scruti
         .expect("non-copy payload binding should move from scrutinee temp");
     assert!(!builder.blocks.iter().any(|block| matches!(
         &block.terminator,
-        Some(Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. })
+        Some(Terminator::Drop { place, .. })
             if place.local == moved_scrutinee
     )));
 }
@@ -333,12 +333,7 @@ fn returning_enum_match_arm_cleans_match_temps_before_return() {
     let return_block = builder
         .blocks
         .iter()
-        .find(|block| {
-            matches!(
-                block.terminator,
-                Some(Terminator::Return | Terminator::ReturnWithOrigin { .. })
-            )
-        })
+        .find(|block| matches!(block.terminator, Some(Terminator::Return { .. })))
         .expect("return terminator block");
     assert!(return_block.statements.iter().any(
         |stmt| matches!(&stmt.kind, StatementKind::StorageDead(local) if *local == discr_local)
@@ -444,12 +439,7 @@ fn returning_enum_match_guard_cleans_match_temps_before_return() {
     let return_block = builder
         .blocks
         .iter()
-        .find(|block| {
-            matches!(
-                block.terminator,
-                Some(Terminator::Return | Terminator::ReturnWithOrigin { .. })
-            )
-        })
+        .find(|block| matches!(block.terminator, Some(Terminator::Return { .. })))
         .expect("return terminator block");
     assert!(return_block.statements.iter().any(
         |stmt| matches!(&stmt.kind, StatementKind::StorageDead(local) if *local == discr_local)
@@ -549,7 +539,7 @@ fn generic_enum_payload_binding_moves_without_dropping_scrutinee() {
         .expect("generic payload binding should move from scrutinee temp");
     assert!(!builder.blocks.iter().any(|block| matches!(
         &block.terminator,
-        Some(Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. })
+        Some(Terminator::Drop { place, .. })
             if place.local == moved_scrutinee
     )));
 
@@ -646,7 +636,7 @@ fn function_generic_enum_payload_binding_moves_without_dropping_scrutinee() {
         .expect("function generic payload binding should move from scrutinee temp");
     assert!(!builder.blocks.iter().any(|block| matches!(
         &block.terminator,
-        Some(Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. })
+        Some(Terminator::Drop { place, .. })
             if place.local == moved_scrutinee
     )));
 

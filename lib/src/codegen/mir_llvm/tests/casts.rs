@@ -77,7 +77,7 @@ fn mir_codegen_rejects_unsupported_cast_rvalue() {
                 Rvalue::Cast(Operand::Constant(crate::mir::Constant::Unit), ret_type),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![local_decl(&type_context, Type::I64, "return_place")],
         closure_captures: Vec::new(),

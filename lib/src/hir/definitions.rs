@@ -125,7 +125,7 @@ pub struct HirImplFor<P: HirPhase> {
     pub owner: HirImplOwner,
     pub type_name: String,
     pub type_generics: Vec<crate::types::GenericParamDecl>,
-    pub receiver_pattern: P::ImplReceiverAuthority,
+    pub receiver_pattern: HirImplReceiverPattern,
     pub trait_name: Option<String>,
     pub trait_id: Option<DefId>,
     pub trait_generics: Vec<crate::types::GenericParamDecl>,

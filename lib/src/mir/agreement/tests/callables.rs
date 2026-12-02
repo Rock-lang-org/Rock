@@ -238,7 +238,7 @@ fn agreement_rejects_function_body_without_callable_symbol_metadata() {
         name: "callee".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: vec![],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: unit,
@@ -308,7 +308,7 @@ fn agreement_rejects_instance_body_without_callable_symbol_metadata() {
         name: "instance".to_string(),
         basic_blocks: vec![BasicBlock {
             statements: vec![],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: unit,
@@ -358,7 +358,7 @@ fn agreement_rejects_missing_callable_metadata_in_assignment_operand() {
                 ))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![LocalDecl {
             ty: callable_ty,

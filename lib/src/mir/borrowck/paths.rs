@@ -247,16 +247,13 @@ fn collect_terminator_places(terminator: &Terminator, table: &mut PlacePathTable
             }
             table.intern(destination.clone());
         }
-        Terminator::SwitchInt { discr, .. } | Terminator::SwitchIntWithOrigin { discr, .. } => {
+        Terminator::SwitchInt { discr, .. } => {
             collect_operand_place(discr, table);
         }
-        Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. } => {
+        Terminator::Drop { place, .. } => {
             table.intern(place.clone());
         }
-        Terminator::Goto(_)
-        | Terminator::GotoWithOrigin { .. }
-        | Terminator::Return
-        | Terminator::ReturnWithOrigin { .. } => {}
+        Terminator::Goto { .. } | Terminator::Return { .. } => {}
     }
 }
 

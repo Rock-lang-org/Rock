@@ -82,11 +82,11 @@ fn initialization_fixpoint_successor_entry_is_not_poisoned_by_unvisited_state() 
                     Rvalue::Use(Operand::Constant(Constant::Int(1))),
                     None,
                 )],
-                terminator: Some(Terminator::Goto(BasicBlockId(1))),
+                terminator: Some(Terminator::test_goto(BasicBlockId(1))),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![

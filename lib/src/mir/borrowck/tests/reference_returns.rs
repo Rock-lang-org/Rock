@@ -18,14 +18,14 @@ fn reference_return_summary_joins_branch_return_origins() {
         basic_blocks: vec![
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::SwitchInt {
-                    discr: Operand::Copy(Place {
+                terminator: Some(Terminator::test_switch_int(
+                    Operand::Copy(Place {
                         local: Local(1),
                         projection: Vec::new(),
                     }),
-                    targets: vec![(1, crate::mir::BasicBlockId(1))],
-                    otherwise: crate::mir::BasicBlockId(2),
-                }),
+                    vec![(1, crate::mir::BasicBlockId(1))],
+                    crate::mir::BasicBlockId(2),
+                )),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -39,7 +39,7 @@ fn reference_return_summary_joins_branch_return_origins() {
                     })),
                     None,
                 )],
-                terminator: Some(Terminator::Goto(crate::mir::BasicBlockId(3))),
+                terminator: Some(Terminator::test_goto(crate::mir::BasicBlockId(3))),
             },
             BasicBlock {
                 statements: vec![StatementData::assign(
@@ -53,11 +53,11 @@ fn reference_return_summary_joins_branch_return_origins() {
                     })),
                     None,
                 )],
-                terminator: Some(Terminator::Goto(crate::mir::BasicBlockId(3))),
+                terminator: Some(Terminator::test_goto(crate::mir::BasicBlockId(3))),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -138,7 +138,7 @@ fn instance_reference_return_summary_maps_receiver_origin() {
                 })),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -185,7 +185,7 @@ fn instance_reference_return_summary_maps_receiver_origin() {
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -254,7 +254,7 @@ fn temporary_reference_return_call_destination_is_rejected() {
                 ),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -298,7 +298,7 @@ fn temporary_reference_return_call_destination_is_rejected() {
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -388,7 +388,7 @@ fn reference_return_summary_preserves_param_origin_through_pointer_projection() 
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -472,7 +472,7 @@ fn opaque_reference_return_maps_reference_argument_origins() {
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -542,7 +542,7 @@ fn reference_return_summary_defers_missing_known_call_summary() {
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![LocalDecl {

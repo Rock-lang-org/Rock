@@ -544,8 +544,7 @@ pub enum StatementKind {
 
 #[derive(Debug, Clone)]
 pub enum Terminator {
-    Goto(BasicBlockId),
-    GotoWithOrigin {
+    Goto {
         target: BasicBlockId,
         origin: MirOrigin,
     },
@@ -553,15 +552,9 @@ pub enum Terminator {
         discr: Operand,
         targets: Vec<(i64, BasicBlockId)>,
         otherwise: BasicBlockId,
-    },
-    SwitchIntWithOrigin {
-        discr: Operand,
-        targets: Vec<(i64, BasicBlockId)>,
-        otherwise: BasicBlockId,
         origin: MirOrigin,
     },
-    Return,
-    ReturnWithOrigin {
+    Return {
         origin: MirOrigin,
     },
     Call {
@@ -574,17 +567,13 @@ pub enum Terminator {
     Drop {
         place: Place,
         target: BasicBlockId,
-    },
-    DropWithOrigin {
-        place: Place,
-        target: BasicBlockId,
         origin: MirOrigin,
     },
 }
 
 impl Terminator {
     pub fn goto(target: BasicBlockId, origin: MirOrigin) -> Self {
-        Self::GotoWithOrigin { target, origin }
+        Self::Goto { target, origin }
     }
 
     pub fn switch_int(
@@ -593,7 +582,7 @@ impl Terminator {
         otherwise: BasicBlockId,
         origin: MirOrigin,
     ) -> Self {
-        Self::SwitchIntWithOrigin {
+        Self::SwitchInt {
             discr,
             targets,
             otherwise,
@@ -602,26 +591,61 @@ impl Terminator {
     }
 
     pub fn return_with_origin(origin: MirOrigin) -> Self {
-        Self::ReturnWithOrigin { origin }
+        Self::Return { origin }
     }
 
     pub fn drop(place: Place, target: BasicBlockId, origin: MirOrigin) -> Self {
-        Self::DropWithOrigin {
+        Self::Drop {
             place,
             target,
             origin,
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn test_return() -> Self {
+        Self::Return {
+            origin: MirOrigin::synthetic(MirSyntheticOrigin::ControlFlow, None),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_goto(target: BasicBlockId) -> Self {
+        Self::Goto {
+            target,
+            origin: MirOrigin::synthetic(MirSyntheticOrigin::ControlFlow, None),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_switch_int(
+        discr: Operand,
+        targets: Vec<(i64, BasicBlockId)>,
+        otherwise: BasicBlockId,
+    ) -> Self {
+        Self::SwitchInt {
+            discr,
+            targets,
+            otherwise,
+            origin: MirOrigin::synthetic(MirSyntheticOrigin::ControlFlow, None),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_drop(place: Place, target: BasicBlockId) -> Self {
+        Self::Drop {
+            place,
+            target,
+            origin: MirOrigin::synthetic(MirSyntheticOrigin::ControlFlow, None),
+        }
+    }
+
     pub fn origin(&self) -> MirOrigin {
         match self {
-            Self::Goto(_) | Self::SwitchInt { .. } | Self::Return | Self::Drop { .. } => {
-                MirOrigin::synthetic(MirSyntheticOrigin::ControlFlow, None)
-            }
-            Self::GotoWithOrigin { origin, .. }
-            | Self::SwitchIntWithOrigin { origin, .. }
-            | Self::ReturnWithOrigin { origin }
-            | Self::DropWithOrigin { origin, .. } => origin.clone(),
+            Self::Goto { origin, .. }
+            | Self::SwitchInt { origin, .. }
+            | Self::Return { origin }
+            | Self::Drop { origin, .. } => origin.clone(),
             Self::Call { span, .. } => span
                 .clone()
                 .map(MirOrigin::Source)

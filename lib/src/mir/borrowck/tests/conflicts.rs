@@ -59,7 +59,7 @@ fn immutable_binding_mut_borrow_function(
                 ),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -194,7 +194,7 @@ fn mut_borrow_then_shared_read_function(type_context: &mut TypeContext) -> MirFu
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls,
         closure_captures: vec![],
@@ -288,7 +288,7 @@ fn assert_operand_read_conflicts_with_active_mut_borrow() {
                 None,
             ),
         ],
-        terminator: Some(Terminator::Return),
+        terminator: Some(Terminator::test_return()),
     };
     let program = MirProgram {
         functions: BTreeMap::from([(
@@ -401,7 +401,7 @@ fn assert_move_operand_read_does_not_conflict_with_active_shared_borrow() {
                 None,
             ),
         ],
-        terminator: Some(Terminator::Return),
+        terminator: Some(Terminator::test_return()),
     };
     let program = MirProgram {
         functions: BTreeMap::from([(

@@ -243,7 +243,7 @@ fn agreement_rejects_bounds_check_assertion_missing_index_operand() {
                 }),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -325,7 +325,7 @@ fn agreement_rejects_callable_assignment_to_non_function_destination() {
             ))),
             None,
         )],
-        terminator: Some(Terminator::Return),
+        terminator: Some(Terminator::test_return()),
     };
 
     let report = check_mir_runtime_agreement(&program);

@@ -53,7 +53,7 @@ fn test_function(type_context: &mut TypeContext) -> MirFunction {
                 ),
                 StatementData::storage_dead(Local(2), None),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

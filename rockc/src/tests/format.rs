@@ -380,11 +380,7 @@ fn test_rock_lib_format_input_is_public_formatter_api() {
         ..rock_lib::Config::default()
     })
     .unwrap();
-    let source = std::fs::read_to_string(program.module.filepath.as_ref().unwrap()).unwrap();
-    let formatted = rock_lib::fmt::format(rock_lib::fmt::FormatInput::module_with_source(
-        &program.module,
-        &source,
-    ));
+    let formatted = rock_lib::fmt::format(rock_lib::fmt::FormatInput::module(&program.module));
 
     assert!(formatted.contains("main = ->"));
     assert_ne!(formatted, "main  =  ->\n    0\n");

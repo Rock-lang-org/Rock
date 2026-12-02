@@ -7,7 +7,6 @@ use crate::lexer::Span;
 
 mod collection;
 mod conversion;
-mod dto;
 mod report;
 mod source_attachment;
 mod validation;
@@ -222,19 +221,6 @@ pub struct Diagnostic {
     pub source: Option<DiagnosticSource>,
 }
 
-/// Owned, protocol-neutral diagnostic payload for CLI and future LSP adapters.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DiagnosticDto {
-    pub code: Option<String>,
-    pub severity: DiagnosticSeverity,
-    pub message: String,
-    pub location: DiagnosticLocation,
-    pub primary: Option<DiagnosticLabel>,
-    pub secondary: Vec<DiagnosticLabel>,
-    pub notes: Vec<String>,
-    pub help: Vec<String>,
-    pub source: Option<DiagnosticSource>,
-}
 impl Diagnostic {
     /// Create a source diagnostic with a primary label.
     ///

@@ -22,13 +22,13 @@ fn compile_mir_program_rejects_drop_glue_contract_without_receiver_param() {
         basic_blocks: vec![
             crate::mir::BasicBlock {
                 statements: vec![],
-                terminator: Some(crate::mir::Terminator::Drop {
-                    place: crate::mir::Place {
+                terminator: Some(crate::mir::Terminator::test_drop(
+                    crate::mir::Place {
                         local: crate::mir::Local(1),
                         projection: vec![],
                     },
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             crate::mir::BasicBlock {
                 statements: vec![crate::mir::StatementData::assign(
@@ -41,7 +41,7 @@ fn compile_mir_program_rejects_drop_glue_contract_without_receiver_param() {
                     )),
                     None,
                 )],
-                terminator: Some(crate::mir::Terminator::Return),
+                terminator: Some(crate::mir::Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -159,7 +159,7 @@ fn compile_mir_program_rejects_unused_drop_glue_contract_with_bad_signature() {
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,
@@ -261,7 +261,7 @@ fn compile_mir_program_rejects_unused_drop_glue_contract_with_unknown_type_id() 
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,
@@ -361,7 +361,7 @@ fn compile_mir_program_rejects_unused_drop_glue_contract_with_unknown_return_typ
                 ))),
                 None,
             )],
-            terminator: Some(crate::mir::Terminator::Return),
+            terminator: Some(crate::mir::Terminator::test_return()),
         }],
         local_decls: vec![crate::mir::LocalDecl {
             ty: i64_type,
@@ -453,13 +453,13 @@ fn compile_mir_program_rejects_drop_glue_contract_with_wrong_receiver_pass_mode(
         basic_blocks: vec![
             crate::mir::BasicBlock {
                 statements: vec![],
-                terminator: Some(crate::mir::Terminator::Drop {
-                    place: crate::mir::Place {
+                terminator: Some(crate::mir::Terminator::test_drop(
+                    crate::mir::Place {
                         local: crate::mir::Local(1),
                         projection: vec![],
                     },
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             crate::mir::BasicBlock {
                 statements: vec![crate::mir::StatementData::assign(
@@ -472,7 +472,7 @@ fn compile_mir_program_rejects_drop_glue_contract_with_wrong_receiver_pass_mode(
                     )),
                     None,
                 )],
-                terminator: Some(crate::mir::Terminator::Return),
+                terminator: Some(crate::mir::Terminator::test_return()),
             },
         ],
         local_decls: vec![

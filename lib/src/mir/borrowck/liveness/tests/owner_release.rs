@@ -144,7 +144,7 @@ fn active_loan_statement_precision_moves_owner_before_next_statement() {
                 ),
                 StatementData::storage_dead(Local(4), None),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

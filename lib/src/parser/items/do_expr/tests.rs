@@ -43,19 +43,16 @@ fn do_notation_allows_explicit_function_control_flow() {
 #[test]
 fn do_notation_nested_format_and_comments_roundtrip() {
     let source = "main = -> do\n    // Bind the outer value.\n    x <- first!\n    y <- do\n        z <- second x\n        pure z\n    pure (x + y)\n";
-    let module =
-        crate::parser::parse_source("example.rk".into(), source, &Config::default()).unwrap();
-    let formatted = format(FormatInput::module_with_source(&module, source));
+    let path = std::path::PathBuf::from("example.rk");
+    let formatted = crate::fmt::format_source(&path, source, &Config::default()).unwrap();
     assert!(
         formatted.contains("// Bind the outer value."),
         "{formatted}"
     );
     assert_eq!(formatted.matches("do").count(), 2, "{formatted}");
-    let reparsed =
-        crate::parser::parse_source("example.rk".into(), &formatted, &Config::default()).unwrap();
     assert_eq!(
         formatted,
-        format(FormatInput::module_with_source(&reparsed, &formatted))
+        crate::fmt::format_source(&path, &formatted, &Config::default()).unwrap()
     );
 }
 

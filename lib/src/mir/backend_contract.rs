@@ -721,15 +721,10 @@ fn validate_function_callable_operands(
                     );
                 }
             }
-            Terminator::SwitchInt { discr, .. } | Terminator::SwitchIntWithOrigin { discr, .. } => {
+            Terminator::SwitchInt { discr, .. } => {
                 validate_operand_callable_contract(contract, function, discr, seen_resolved, errors)
             }
-            Terminator::Return
-            | Terminator::ReturnWithOrigin { .. }
-            | Terminator::Goto(_)
-            | Terminator::GotoWithOrigin { .. }
-            | Terminator::Drop { .. }
-            | Terminator::DropWithOrigin { .. } => {}
+            Terminator::Return { .. } | Terminator::Goto { .. } | Terminator::Drop { .. } => {}
         }
     }
 }

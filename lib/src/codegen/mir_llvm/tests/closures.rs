@@ -65,7 +65,7 @@ fn mir_codegen_lowers_closure_values_from_mir_bodies() {
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             local_decl(&type_context, callable_ty.clone(), "return_place"),
@@ -85,7 +85,7 @@ fn mir_codegen_lowers_closure_values_from_mir_bodies() {
                 Rvalue::Use(Operand::Copy(root_place(2))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             local_decl(&type_context, Type::I64, "return_place"),
@@ -152,7 +152,7 @@ fn mir_codegen_accepts_resolved_closure_callable_constants() {
                 ))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![local_decl(
             &type_context,
@@ -173,7 +173,7 @@ fn mir_codegen_accepts_resolved_closure_callable_constants() {
                 Rvalue::Use(Operand::Constant(Constant::Int(7))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![local_decl(&type_context, Type::I64, "return_place")],
         closure_captures: Vec::new(),
@@ -227,7 +227,7 @@ fn mir_codegen_rejects_closure_signature_mismatch() {
                 }),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![local_decl(
             &type_context,
@@ -248,7 +248,7 @@ fn mir_codegen_rejects_closure_signature_mismatch() {
                 Rvalue::Use(Operand::Constant(Constant::Int(7))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             local_decl(&type_context, Type::I64, "return_place"),
@@ -329,7 +329,7 @@ fn mir_codegen_rejects_closure_capture_layout_mismatch() {
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             local_decl(&type_context, callable_ty.clone(), "return_place"),
@@ -349,7 +349,7 @@ fn mir_codegen_rejects_closure_capture_layout_mismatch() {
                 Rvalue::Use(Operand::Constant(Constant::Int(7))),
                 None,
             )],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             local_decl(&type_context, Type::I64, "return_place"),

@@ -49,7 +49,7 @@ fn borrowck_rejects_spanless_non_cleanup_discriminant_read_after_move() {
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -142,7 +142,7 @@ fn borrowck_reports_parent_use_after_field_move() {
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {
@@ -201,17 +201,17 @@ fn borrowck_reports_drop_after_field_move() {
                     })),
                     None,
                 )],
-                terminator: Some(Terminator::Drop {
-                    place: Place {
+                terminator: Some(Terminator::test_drop(
+                    Place {
                         local: Local(1),
                         projection: Vec::new(),
                     },
-                    target: crate::mir::BasicBlockId(1),
-                }),
+                    crate::mir::BasicBlockId(1),
+                )),
             },
             BasicBlock {
                 statements: Vec::new(),
-                terminator: Some(Terminator::Return),
+                terminator: Some(Terminator::test_return()),
             },
         ],
         local_decls: vec![
@@ -286,7 +286,7 @@ fn borrowck_allows_sibling_use_after_field_move() {
                     None,
                 ),
             ],
-            terminator: Some(Terminator::Return),
+            terminator: Some(Terminator::test_return()),
         }],
         local_decls: vec![
             LocalDecl {

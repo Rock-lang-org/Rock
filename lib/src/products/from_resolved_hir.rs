@@ -30,7 +30,8 @@ use crate::hir::{
 use crate::infer::ResolvedHirProgram;
 
 impl CompilerProducts {
-    pub fn from_resolved_hir(
+    #[cfg(test)]
+    pub(crate) fn from_resolved_hir(
         crate_identity: ProductCrateIdentity,
         hir: &ResolvedHirProgram,
         dependencies: Vec<ProductDependencyIdentity>,

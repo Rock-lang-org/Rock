@@ -23,7 +23,6 @@ mod sealed {
 pub trait HirPhase: sealed::Sealed + Clone + std::fmt::Debug {
     type MethodAuthority: Clone + std::fmt::Debug + Serialize + for<'de> Deserialize<'de>;
     type ResidualAuthority: Clone + std::fmt::Debug + Serialize + for<'de> Deserialize<'de>;
-    type ImplReceiverAuthority: Clone + std::fmt::Debug + Serialize + for<'de> Deserialize<'de>;
 
     fn method_authority(authority: &Self::MethodAuthority) -> Option<&HirMethodCallTarget>;
     fn residual_authority(authority: &Self::ResidualAuthority) -> Option<&HirCallTarget>;
@@ -33,18 +32,6 @@ pub trait HirPhase: sealed::Sealed + Clone + std::fmt::Debug {
     fn residual_authority_mut(
         authority: &mut Self::ResidualAuthority,
     ) -> Option<&mut HirCallTarget>;
-    fn impl_receiver_pattern(
-        authority: &Self::ImplReceiverAuthority,
-    ) -> Option<&HirImplReceiverPattern>;
-    fn unresolved_receiver_parts(authority: &Self::ImplReceiverAuthority) -> Option<&[Type]>;
-    fn visit_impl_receiver_types(
-        authority: &Self::ImplReceiverAuthority,
-        visitor: &mut dyn FnMut(&Type),
-    );
-    fn visit_impl_receiver_types_mut(
-        authority: &mut Self::ImplReceiverAuthority,
-        visitor: &mut dyn FnMut(&mut Type),
-    );
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -59,7 +46,6 @@ impl sealed::Sealed for AcceptedHir {}
 impl HirPhase for UnresolvedHir {
     type MethodAuthority = Option<HirMethodCallTarget>;
     type ResidualAuthority = Option<HirCallTarget>;
-    type ImplReceiverAuthority = HirImplReceiverPattern;
 
     fn method_authority(authority: &Self::MethodAuthority) -> Option<&HirMethodCallTarget> {
         authority.as_ref()
@@ -79,47 +65,12 @@ impl HirPhase for UnresolvedHir {
         authority: &mut Self::ResidualAuthority,
     ) -> Option<&mut HirCallTarget> {
         authority.as_mut()
-    }
-
-    fn impl_receiver_pattern(
-        authority: &Self::ImplReceiverAuthority,
-    ) -> Option<&HirImplReceiverPattern> {
-        Some(authority)
-    }
-
-    fn unresolved_receiver_parts(_authority: &Self::ImplReceiverAuthority) -> Option<&[Type]> {
-        None
-    }
-
-    fn visit_impl_receiver_types(
-        authority: &Self::ImplReceiverAuthority,
-        visitor: &mut dyn FnMut(&Type),
-    ) {
-        match authority {
-            HirImplReceiverPattern::Exact(ty) | HirImplReceiverPattern::Constructor(ty) => {
-                visitor(ty)
-            }
-            HirImplReceiverPattern::SliceFamily { element } => visitor(element),
-        }
-    }
-
-    fn visit_impl_receiver_types_mut(
-        authority: &mut Self::ImplReceiverAuthority,
-        visitor: &mut dyn FnMut(&mut Type),
-    ) {
-        match authority {
-            HirImplReceiverPattern::Exact(ty) | HirImplReceiverPattern::Constructor(ty) => {
-                visitor(ty)
-            }
-            HirImplReceiverPattern::SliceFamily { element } => visitor(element),
-        }
     }
 }
 
 impl HirPhase for AcceptedHir {
     type MethodAuthority = HirMethodCallTarget;
     type ResidualAuthority = HirCallTarget;
-    type ImplReceiverAuthority = HirImplReceiverPattern;
 
     fn method_authority(authority: &Self::MethodAuthority) -> Option<&HirMethodCallTarget> {
         Some(authority)
@@ -139,40 +90,6 @@ impl HirPhase for AcceptedHir {
         authority: &mut Self::ResidualAuthority,
     ) -> Option<&mut HirCallTarget> {
         Some(authority)
-    }
-
-    fn impl_receiver_pattern(
-        authority: &Self::ImplReceiverAuthority,
-    ) -> Option<&HirImplReceiverPattern> {
-        Some(authority)
-    }
-
-    fn unresolved_receiver_parts(_authority: &Self::ImplReceiverAuthority) -> Option<&[Type]> {
-        None
-    }
-
-    fn visit_impl_receiver_types(
-        authority: &Self::ImplReceiverAuthority,
-        visitor: &mut dyn FnMut(&Type),
-    ) {
-        match authority {
-            HirImplReceiverPattern::Exact(ty) | HirImplReceiverPattern::Constructor(ty) => {
-                visitor(ty)
-            }
-            HirImplReceiverPattern::SliceFamily { element } => visitor(element),
-        }
-    }
-
-    fn visit_impl_receiver_types_mut(
-        authority: &mut Self::ImplReceiverAuthority,
-        visitor: &mut dyn FnMut(&mut Type),
-    ) {
-        match authority {
-            HirImplReceiverPattern::Exact(ty) | HirImplReceiverPattern::Constructor(ty) => {
-                visitor(ty)
-            }
-            HirImplReceiverPattern::SliceFamily { element } => visitor(element),
-        }
     }
 }
 
@@ -248,7 +165,21 @@ pub enum HirImplReceiverPattern {
     Constructor(Type),
 }
 
-pub type HirImplTarget = HirImplReceiverPattern;
+impl HirImplReceiverPattern {
+    pub fn visit_types(&self, visitor: &mut dyn FnMut(&Type)) {
+        match self {
+            Self::Exact(ty) | Self::Constructor(ty) => visitor(ty),
+            Self::SliceFamily { element } => visitor(element),
+        }
+    }
+
+    pub fn visit_types_mut(&mut self, visitor: &mut dyn FnMut(&mut Type)) {
+        match self {
+            Self::Exact(ty) | Self::Constructor(ty) => visitor(ty),
+            Self::SliceFamily { element } => visitor(element),
+        }
+    }
+}
 
 /// Display and serialization aliases for HIR definitions.
 ///
@@ -275,8 +206,8 @@ pub type HirLanguageItems = LanguageItems<DefId>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(bound(
-    serialize = "P: Serialize, P::MethodAuthority: Serialize, P::ResidualAuthority: Serialize, P::ImplReceiverAuthority: Serialize",
-    deserialize = "P: Deserialize<'de>, P::MethodAuthority: Deserialize<'de>, P::ResidualAuthority: Deserialize<'de>, P::ImplReceiverAuthority: Deserialize<'de>"
+    serialize = "P: Serialize, P::MethodAuthority: Serialize, P::ResidualAuthority: Serialize",
+    deserialize = "P: Deserialize<'de>, P::MethodAuthority: Deserialize<'de>, P::ResidualAuthority: Deserialize<'de>"
 ))]
 pub struct HirProgramFor<P: HirPhase> {
     pub functions: HashMap<DefId, HirFunctionFor<P>>,

@@ -50,7 +50,7 @@ fn drop_in_place_lowers_to_mir_drop_terminator() {
 
     assert!(matches!(
         &builder.blocks[0].terminator,
-        Some(Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. })
+        Some(Terminator::Drop { place, .. })
             if place.local == Local(0) && place.projection == vec![Projection::Deref]
     ));
 
@@ -79,10 +79,7 @@ fn cleanup_drops_before_storage_dead_for_drop_needed_local() {
     builder.finish_scope_locals(vec![Local(0)]);
 
     let drop_target = match &builder.blocks[0].terminator {
-        Some(
-            Terminator::Drop { place, target, .. }
-            | Terminator::DropWithOrigin { place, target, .. },
-        ) if place.local == Local(0) => *target,
+        Some(Terminator::Drop { place, target, .. }) if place.local == Local(0) => *target,
         other => panic!("expected drop terminator before storage dead, got {other:?}"),
     };
     assert!(!builder.blocks[0]
@@ -272,9 +269,7 @@ fn recursive_field_drop_emits_root_drop_before_field_drops() {
         .blocks
         .iter()
         .filter_map(|block| match &block.terminator {
-            Some(Terminator::Drop { place, .. } | Terminator::DropWithOrigin { place, .. }) => {
-                Some(place.clone())
-            }
+            Some(Terminator::Drop { place, .. }) => Some(place.clone()),
             _ => None,
         })
         .collect();

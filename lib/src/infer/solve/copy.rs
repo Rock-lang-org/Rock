@@ -139,9 +139,7 @@ pub(crate) fn validate_copy_impls<P: crate::hir::HirPhase>(
                 ),
             )
         };
-        let Some(HirImplReceiverPattern::Exact(receiver)) =
-            P::impl_receiver_pattern(&imp.receiver_pattern)
-        else {
+        let HirImplReceiverPattern::Exact(receiver) = &imp.receiver_pattern else {
             errors.push(not_nominal());
             continue;
         };

@@ -178,7 +178,7 @@ pub(super) fn collect_impl_types<P: HirPhase>(
     ids: &mut HirTypeIds,
 ) {
     let mut receiver_index = 0;
-    P::visit_impl_receiver_types(&imp.receiver_pattern, &mut |ty| {
+    imp.receiver_pattern.visit_types(&mut |ty| {
         record_type(
             context,
             ids,

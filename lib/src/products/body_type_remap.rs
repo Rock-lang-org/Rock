@@ -241,7 +241,7 @@ pub(super) fn remap_impl_types<P: HirPhase, F>(imp: &mut HirImplFor<P>, remap_ty
 where
     F: FnMut(&mut crate::types::Type),
 {
-    P::visit_impl_receiver_types_mut(&mut imp.receiver_pattern, remap_type);
+    imp.receiver_pattern.visit_types_mut(remap_type);
     for ty in &mut imp.trait_arg_types {
         remap_type(ty);
     }
