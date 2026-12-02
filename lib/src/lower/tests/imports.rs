@@ -319,7 +319,6 @@ fn lowerer_from_declarations_preserves_dependency_import_alias_ids() {
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     };
@@ -370,7 +369,6 @@ fn lowerer_from_declarations_import_alias_lowers_to_resolved_function() {
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     };
@@ -427,7 +425,6 @@ fn lowerer_from_declarations_extern_import_alias_lowers_to_resolved_extern() {
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     };

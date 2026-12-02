@@ -78,8 +78,6 @@ pub(super) fn hir_program_from_partial(
         type_aliases,
         engine: _,
         function_type_vars: _,
-        import_aliases: _,
-        loaded_module_paths: _,
         constraint_store: _,
         resolver,
         current_def_ids,

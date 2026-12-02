@@ -4,6 +4,7 @@ use crate::ids::PlacePathId;
 use crate::mir::dataflow::analyses::{LoanState, LoanTable};
 use crate::mir::{Local, Place, Projection};
 
+#[cfg(test)]
 pub fn borrowed_root(place: &Place) -> Place {
     let mut root = place.clone();
 

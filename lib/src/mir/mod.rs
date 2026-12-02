@@ -11,21 +11,21 @@ pub mod dataflow;
 pub mod identity;
 pub mod integer;
 
-use crate::ids::{DefId, InstanceId, TypeId, VariantId};
+use crate::ids::{InstanceId, TypeId, VariantId};
 use crate::lexer::Span;
 use crate::type_context::TypeContext;
 use std::collections::BTreeMap;
 
 pub use backend_contract::{
-    validate_backend_contract, validate_backend_contract_against_functions,
     validate_backend_contract_against_mir, MirArtifactExport, MirBackendContract,
     MirBackendContractError, MirCallableDecl, MirCallableKey, MirCallableKind,
     MirCallableSignature, MirLinkage, MirNominalLayout, MirParamAbi, MirPassMode, MirProjectionKey,
-    MirReturnAbi,
 };
+#[cfg(test)]
+pub use backend_contract::MirReturnAbi;
 pub use identity::{
-    MirAggregateIdentity, MirAssertKind, MirCallable, MirClosureId, MirFieldIdentity,
-    MirFunctionId, MirIntrinsicId, MirRuntimeHelper,
+    MirAssertKind, MirCallable, MirClosureId, MirFieldIdentity, MirFunctionId, MirIntrinsicId,
+    MirRuntimeHelper,
 };
 
 #[derive(Debug, Clone)]
@@ -40,6 +40,7 @@ impl MirProgram {
         self.functions.iter()
     }
 
+    #[cfg(test)]
     pub fn function(&self, id: MirFunctionId) -> Option<&MirFunction> {
         self.functions.get(&id)
     }
@@ -66,10 +67,6 @@ impl MirInstanceBodies {
 
     pub fn contains_key(&self, id: InstanceId) -> bool {
         self.bodies.contains_key(&id)
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (&InstanceId, &MirInstanceBody)> {
-        self.bodies.iter()
     }
 
     pub fn push_nested(&mut self, function: MirFunction) {
@@ -168,13 +165,6 @@ impl From<crate::hir::HirClosureCaptureKind> for MirClosureCaptureKind {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct MirTraitMember {
-    pub trait_id: DefId,
-    pub name: String,
-    pub member_id: DefId,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MirEnumVariantLayout {
     pub name: String,
@@ -207,12 +197,6 @@ impl MirFunction {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum BorrowKind {
-    Shared,
-    Mutable,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ReferenceOrigin {
     Param(Local),
     Local(Local),
@@ -224,7 +208,9 @@ pub enum ReferenceOrigin {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MirSyntheticOrigin {
     Cleanup,
+    #[allow(dead_code)]
     Temporary,
+    #[allow(dead_code)]
     ClosureCapture,
     ControlFlow,
     Unknown,
@@ -251,6 +237,7 @@ impl MirOrigin {
         }
     }
 
+    #[cfg(test)]
     pub fn synthetic_origin(&self) -> Option<&Span> {
         match self {
             Self::Source(_) => None,
@@ -284,6 +271,7 @@ pub struct MirDropObligation {
 
 #[derive(Debug, Clone)]
 pub struct MirClosureCapture {
+    #[allow(dead_code)]
     pub name: String,
     pub local: Local,
     pub kind: MirClosureCaptureKind,
@@ -301,12 +289,14 @@ pub struct MirClosure {
 pub struct LocalDecl {
     pub ty: TypeId,
     pub mutability: Mutability,
+    #[allow(dead_code)]
     pub name: Option<String>,
     pub span: Option<Span>,
     pub source: LocalSource,
 }
 
 impl LocalDecl {
+    #[cfg(test)]
     pub fn origin(&self) -> MirOrigin {
         self.span.clone().map(MirOrigin::Source).unwrap_or_else(|| {
             MirOrigin::synthetic(
@@ -370,6 +360,7 @@ impl MirClosureCapture {
         }
     }
 
+    #[cfg(test)]
     pub fn origin(&self) -> MirOrigin {
         self.span
             .clone()
@@ -444,6 +435,7 @@ pub enum AggregateKind {
         enum_id: crate::ids::DefId,
         variant_id: crate::ids::VariantId,
         enum_name: String,
+        #[allow(dead_code)]
         variant_name: String,
     },
 }

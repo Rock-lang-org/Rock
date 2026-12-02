@@ -20,12 +20,14 @@ use type_contains_reference::*;
 
 #[derive(Clone, Debug)]
 pub struct ReferenceLiveness {
+    #[allow(dead_code)]
     pub entry_sets: Vec<LocalSet>,
     pub exit_sets: Vec<LocalSet>,
     pub before_statement_sets: Vec<Vec<LocalSet>>,
     pub after_statement_sets: Vec<Vec<LocalSet>>,
 }
 
+#[cfg(test)]
 pub fn compute_reference_liveness(
     func: &MirFunction,
     type_context: &TypeContext,
@@ -43,6 +45,7 @@ pub fn compute_reference_liveness_with_contract(
     compute_reference_liveness_for(func, &reference_locals)
 }
 
+#[cfg(test)]
 pub fn compute_active_loan_entries(
     func: &MirFunction,
     type_context: &TypeContext,

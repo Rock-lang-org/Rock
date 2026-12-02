@@ -122,7 +122,6 @@ fn lowerer_from_declarations_populates_item_store() {
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     };
@@ -163,7 +162,6 @@ fn lowerer_items_are_keyed_by_declaration_ids_not_map_names() {
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     };
@@ -207,7 +205,6 @@ fn function_mutation_uses_resolved_id_when_alias_and_display_name_differ() {
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     };
@@ -435,7 +432,6 @@ fn lowerer_from_declarations_resumes_collection_type_var_allocator() {
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     };

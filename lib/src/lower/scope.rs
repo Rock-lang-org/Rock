@@ -138,6 +138,7 @@ impl Scope {
         None
     }
 
+    #[cfg(test)]
     pub fn binding_is_alias(&self, name: &str) -> bool {
         self.lookup(name).is_some_and(|binding| binding.is_alias)
     }

@@ -43,8 +43,6 @@ fn partial_hir(engine: InferenceEngine) -> PartialHir {
         type_aliases: HashMap::new(),
         engine,
         function_type_vars: HashMap::new(),
-        import_aliases: HashMap::new(),
-        loaded_module_paths: Vec::new(),
         constraint_store: ConstraintStore::new(),
         resolver: ResolverTables::default(),
         current_def_ids: BTreeSet::new(),

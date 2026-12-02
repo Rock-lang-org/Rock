@@ -672,60 +672,6 @@ impl fmt::Display for Type {
     }
 }
 
-/// Struct field information
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StructInfo {
-    pub name: String,
-    pub generic_params: Vec<GenericParamDecl>,
-    pub fields: Vec<FieldInfo>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FieldInfo {
-    pub name: String,
-    pub ty: Type,
-    pub public: bool,
-}
-
-/// Enum variant information
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EnumInfo {
-    pub name: String,
-    pub generic_params: Vec<GenericParamDecl>,
-    pub variants: Vec<VariantInfo>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct VariantInfo {
-    pub name: String,
-    pub fields: VariantFields,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum VariantFields {
-    Named(Vec<FieldInfo>),
-    Positional(Vec<Type>),
-    Unit,
-}
-
-/// Trait information
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TraitInfo {
-    pub name: String,
-    pub generic_params: Vec<GenericParamDecl>,
-    pub methods: HashMap<String, FunctionSig>,
-}
-
-/// Function signature
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FunctionSig {
-    pub name: String,
-    pub generic_params: Vec<GenericParamDecl>,
-    pub params: Vec<Type>,
-    pub ret: Type,
-    pub self_receiver: Option<ReceiverMode>,
-}
-
 /// Trait bound for type variables (e.g., Num T)
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TraitBound {

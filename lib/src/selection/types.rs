@@ -54,6 +54,7 @@ pub struct SelectedMethod {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub struct SelectedConstructorMember {
     pub function: HirFunction,
     pub impl_def: HirImpl,
@@ -74,6 +75,7 @@ pub struct SelectionAuthority {
 }
 
 impl SelectionAuthority {
+    #[cfg(test)]
     pub fn impl_id(&self) -> Option<DefId> {
         match self.target {
             HirSelectedMethodTarget::ImplMethod { impl_id, .. } => Some(impl_id),
@@ -90,6 +92,7 @@ impl SelectionAuthority {
         }
     }
 
+    #[cfg(test)]
     pub fn method_id(&self) -> Option<DefId> {
         match self.target {
             HirSelectedMethodTarget::ImplMethod { method_id, .. } => Some(method_id),
@@ -216,6 +219,7 @@ pub enum SelectionDiagnostic {
         method_name: String,
         target: HirMethodCallTarget,
     },
+    #[allow(dead_code)]
     TraitMemberMissing {
         trait_id: DefId,
         method_name: String,
@@ -227,16 +231,13 @@ pub enum SelectionDiagnostic {
 }
 
 impl SelectionDiagnostic {
+    #[cfg(test)]
     pub fn message(&self) -> String {
         let context = crate::type_services::display::TypeDisplayContext::default();
         self.message_with_names(
             |ty| crate::type_services::display::display_type_with_context(ty, &context).to_string(),
             |_| None,
         )
-    }
-
-    pub fn message_with(&self, display_type: impl Fn(&Type) -> String) -> String {
-        self.message_with_names(display_type, |_| None)
     }
 
     pub fn message_with_names(
@@ -305,6 +306,7 @@ impl SelectionDiagnostic {
         }
     }
 
+    #[cfg(test)]
     pub fn target(&self) -> Option<&HirMethodCallTarget> {
         match self {
             SelectionDiagnostic::SelectedTargetMissing { target, .. } => Some(target),

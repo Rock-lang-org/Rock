@@ -1,4 +1,3 @@
-use crate::ids::TypeVarId;
 use crate::lexer::Span;
 use crate::type_services::kind::Kind;
 use crate::type_services::normalize::NormalizeError;
@@ -13,7 +12,6 @@ pub enum UnifyError {
         found: Type,
     },
     InfiniteType {
-        variable: TypeVarId,
         ty: Type,
     },
     KindMismatch {
@@ -59,6 +57,7 @@ pub enum UnifyError {
 }
 
 impl UnifyError {
+    #[cfg(test)]
     pub fn contains(&self, pattern: &str) -> bool {
         self.render_with(|ty| ty.to_string()).contains(pattern)
     }
@@ -210,6 +209,7 @@ pub struct InferenceError {
 }
 
 impl InferenceError {
+    #[cfg(test)]
     pub fn contains(&self, pattern: &str) -> bool {
         self.error.contains(pattern)
     }

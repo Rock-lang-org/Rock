@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(test)]
 pub fn receiver_pattern(ty: &Type) -> Vec<Type> {
     match ty {
         Type::Struct { args, .. } | Type::Enum { args, .. } => args.clone(),

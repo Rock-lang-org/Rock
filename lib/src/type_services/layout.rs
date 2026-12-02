@@ -3,6 +3,7 @@ use crate::types::Type;
 
 pub struct TypeLayout;
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeTypeError {
     UnsaturatedConstructor,
@@ -16,6 +17,7 @@ pub enum RuntimeTypeError {
 }
 
 impl TypeLayout {
+    #[cfg(test)]
     pub fn validate_runtime_type(ty: &Type) -> Result<(), RuntimeTypeError> {
         let mut result = Ok(());
         crate::type_services::visit::visit_type(ty, &mut |nested: &Type| {
@@ -41,10 +43,6 @@ impl TypeLayout {
         matches!(ty, Type::Slice(_))
     }
 
-    pub fn is_str_shape(ty: &Type) -> bool {
-        matches!(ty, Type::Str)
-    }
-
     pub fn is_fat_pointer_shape(ty: &Type) -> bool {
         match ty {
             Type::Reference { inner, .. } | Type::Pointer(inner) => {
@@ -54,6 +52,7 @@ impl TypeLayout {
         }
     }
 
+    #[cfg(test)]
     pub fn is_slice_type<P: ProjectionProvider + ?Sized>(provider: &P, ty: &Type) -> bool {
         matches!(
             ProjectionNormalizer::normalize(provider, ty),

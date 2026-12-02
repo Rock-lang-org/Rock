@@ -121,9 +121,10 @@ pub(crate) use codegen_concrete::{
     impl_requires_downstream_specialization,
 };
 use definition_indexes::{display_aliases_for_id, ordered_owned_ids, sorted_definition_ids};
+#[cfg(test)]
+pub use definition_indexes::HirAssociatedTypeLocation;
 pub use definition_indexes::{
-    HirAssociatedTypeLocation, HirDefinitionIndexes, HirFieldLocation, HirMethodLocation,
-    HirVariantLocation,
+    HirDefinitionIndexes, HirFieldLocation, HirMethodLocation, HirVariantLocation,
 };
 pub use definitions::{
     HirAssociatedTypeDecl, HirAssociatedTypeDef, HirEnum, HirField, HirFunction, HirFunctionFor,

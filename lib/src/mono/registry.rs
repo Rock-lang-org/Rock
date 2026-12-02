@@ -80,6 +80,7 @@ pub struct GeneratedMethodInstance {
 }
 
 impl InstanceRecord {
+    #[cfg(test)]
     pub fn new(
         id: InstanceId,
         origin: InstanceOrigin,
@@ -199,6 +200,7 @@ impl InstanceRegistry {
         id
     }
 
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.records.len()
     }
@@ -238,10 +240,6 @@ impl InstanceRegistry {
 
     pub fn records(&self) -> impl Iterator<Item = &InstanceRecord> {
         self.records.values()
-    }
-
-    pub fn into_records(self) -> BTreeMap<InstanceId, InstanceRecord> {
-        self.records
     }
 
     pub fn into_parts(self) -> (BTreeMap<InstanceId, InstanceRecord>, PreMirInstanceBodies) {

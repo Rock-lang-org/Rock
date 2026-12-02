@@ -1,6 +1,7 @@
 use super::*;
 
 impl<'a> SelectionService<'a> {
+    #[cfg(test)]
     pub fn select_unary_operator_method(
         &self,
         receiver: &HirExpr,
@@ -116,6 +117,7 @@ impl<'a> SelectionService<'a> {
         ))
     }
 
+    #[cfg(test)]
     pub fn select_unresolved_generic_method(
         &self,
         receiver: HirExpr,

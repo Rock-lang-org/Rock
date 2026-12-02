@@ -72,6 +72,7 @@ pub enum Constraint {
     /// The type variable must resolve to some integer type (from integer literals)
     IntLiteral { var: TypeVarId, span: Span },
     /// The type variable must resolve to some float type (from float literals)
+    #[allow(dead_code)]
     FloatLiteral { var: TypeVarId, span: Span },
     /// Two types must unify once deferred call-site inference has resolved them.
     Equality {
@@ -208,6 +209,7 @@ impl ConstraintStore {
             })
     }
 
+    #[cfg(test)]
     pub fn add_float_literal(&mut self, var: TypeVarId, span: Span) -> ObligationId {
         self.constraints
             .push(Constraint::FloatLiteral { var, span });
@@ -309,10 +311,6 @@ impl ConstraintStore {
         ids
     }
 
-    pub fn obligation_id_at(&self, index: usize) -> Option<ObligationId> {
-        self.obligations.get(index).map(|obligation| obligation.id)
-    }
-
     pub(crate) fn iter(&self) -> impl Iterator<Item = (ObligationId, &Constraint)> {
         self.obligations
             .iter()
@@ -334,18 +332,9 @@ impl ConstraintStore {
             .map(|obligation| obligation.state)
     }
 
+    #[cfg(test)]
     pub fn obligation_state(&self, id: ObligationId) -> Option<ObligationState> {
         self.state(id)
-    }
-
-    pub fn owners_have_unresolved_obligations(&self, owners: &HashSet<ConstraintOwner>) -> bool {
-        self.obligations.iter().any(|obligation| {
-            owners.contains(&obligation.owner)
-                && matches!(
-                    obligation.state,
-                    ObligationState::Pending | ObligationState::Ambiguous
-                )
-        })
     }
 
     pub(crate) fn set_state(&mut self, id: ObligationId, state: ObligationState) {
@@ -378,6 +367,7 @@ impl ConstraintStore {
         }
     }
 
+    #[cfg(test)]
     pub fn obligation_attempts(&self, id: ObligationId) -> Option<u32> {
         self.obligations
             .get(id.raw() as usize)
@@ -424,12 +414,9 @@ impl ConstraintStore {
             .unwrap_or(&[])
     }
 
+    #[cfg(test)]
     pub fn dependencies_for(&self, var: TypeVarId) -> &[ObligationId] {
         self.dependents_for(var)
-    }
-
-    pub fn literal_default_type(&self, var: TypeVarId) -> Option<Type> {
-        self.literal_default_type_for_representative(var, Some)
     }
 
     /// Returns the literal default for one resolved type-variable class.

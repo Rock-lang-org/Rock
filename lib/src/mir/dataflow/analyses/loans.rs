@@ -3,11 +3,10 @@
 //! Tracks active loans (borrows) and checks for aliasing violations.
 
 use crate::ids::{Idx, LoanId, PlacePathId};
-use crate::mir::borrowck::borrows::collect_function_borrows;
 use crate::mir::borrowck::location::Location;
 use crate::mir::borrowck::paths::PlacePathTable;
 use crate::mir::dataflow::{BitSet, Lattice, LocalSet};
-use crate::mir::{Local, MirFunction, Mutability, Place, Projection};
+use crate::mir::{Local, Mutability, Place, Projection};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoanData {
@@ -33,6 +32,7 @@ impl LoanTable {
         Self::default()
     }
 
+    #[cfg(test)]
     pub fn from_borrows(borrows: &[crate::mir::borrowck::borrows::BorrowData]) -> Self {
         Self::from_borrows_with_paths(borrows, PlacePathTable::new())
     }
@@ -120,10 +120,6 @@ impl LoanTable {
     pub fn len(&self) -> usize {
         self.loans.len()
     }
-
-    pub fn is_empty(&self) -> bool {
-        self.loans.is_empty()
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +158,7 @@ impl LoanState {
         inherited || active_changed || owner_changed
     }
 
+    #[cfg(test)]
     pub fn add_owner(&mut self, id: LoanId, owner: Local) -> bool {
         self.ensure_len(id.index() + 1);
         let active_changed = self.active.insert(id);
@@ -169,6 +166,7 @@ impl LoanState {
         active_changed || owner_changed
     }
 
+    #[cfg(test)]
     pub fn owners(&self, id: LoanId) -> &LocalSet {
         &self.owners[id.index()]
     }
@@ -279,13 +277,8 @@ impl From<Mutability> for LoanKind {
 pub struct LoanAnalysis;
 
 impl LoanAnalysis {
-    /// Collect all loans created in a function.
-    pub fn collect_loans(func: &MirFunction) -> LoanTable {
-        let borrows = collect_function_borrows(func);
-        LoanTable::from_borrows(&borrows)
-    }
-
     /// Check for aliasing violations at a given state.
+    #[cfg(test)]
     pub fn check_aliasing(
         place: &Place,
         kind: LoanKind,

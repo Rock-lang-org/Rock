@@ -97,6 +97,7 @@ impl ProductIdentityRemap {
 }
 
 impl CrateContext {
+    #[cfg(test)]
     pub fn load_product_artifact_from_path(
         &mut self,
         artifact_path: PathBuf,
@@ -105,6 +106,7 @@ impl CrateContext {
         self.load_product_artifact_from_path_with_type_context(artifact_path, &mut context)
     }
 
+    #[cfg(test)]
     pub(crate) fn load_product_artifact_from_path_with_type_context(
         &mut self,
         artifact_path: PathBuf,

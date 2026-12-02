@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 
+#[cfg(test)]
+use super::hir_types::hir_function_is_codegen_concrete;
 use super::hir_types::{
-    hir_function_is_codegen_concrete, HirBlock, HirCallTarget, HirExpr, HirExprKind, HirFunction,
-    HirMethodCallTarget, HirStmt, HirVarRef, HirVarTarget,
+    HirBlock, HirCallTarget, HirExpr, HirExprKind, HirFunction, HirMethodCallTarget, HirStmt,
+    HirVarRef, HirVarTarget,
 };
 use crate::ids::DefId;
 use crate::types::Type;
@@ -49,6 +51,7 @@ impl Monomorphizer {
         self.demand_function(id)
     }
 
+    #[cfg(test)]
     pub(super) fn process(
         &mut self,
         mut program: super::hir_types::HirProgram,

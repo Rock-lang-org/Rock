@@ -64,6 +64,7 @@ impl<'a> MirBuilder<'a> {
         self
     }
 
+    #[cfg(test)]
     pub fn build(program: &HirProgram) -> Result<MirProgram, crate::diagnostic::Diagnostics> {
         let mut functions = std::collections::BTreeMap::new();
         let mut initial_type_context = TypeContext::new();
@@ -99,6 +100,7 @@ impl<'a> MirBuilder<'a> {
         })
     }
 
+    #[cfg(test)]
     pub fn build_monomorphized(
         program: &crate::mono::MonomorphizedProgram,
     ) -> Result<MirProgram, crate::diagnostic::Diagnostics> {

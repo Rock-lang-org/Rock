@@ -21,6 +21,7 @@ impl<I> Default for BitSet<I> {
 }
 
 impl<I: Idx> BitSet<I> {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::default()
     }
@@ -53,10 +54,6 @@ impl<I: Idx> BitSet<I> {
 
     pub fn contains(&self, id: I) -> bool {
         self.bits.get(id.index()).copied().unwrap_or(false)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        !self.bits.iter().any(|bit| *bit)
     }
 
     pub fn iter(&self) -> BitSetIter<'_, I> {
