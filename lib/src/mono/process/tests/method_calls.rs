@@ -44,9 +44,10 @@ fn test_lookup_self_receiver_uses_targeted_trait_impl() {
         )]),
     };
 
-    mono.trait_impls
+    mono.env
+        .trait_impls
         .insert(DefId::new(CrateId(0), LocalDefId(10)), vec![first_impl]);
-    mono.trait_impls.insert(trait_id, vec![second_impl]);
+    mono.env.trait_impls.insert(trait_id, vec![second_impl]);
 
     assert_eq!(
         mono.lookup_self_receiver(Some(&HirMethodCallTarget::trait_method(
@@ -102,8 +103,12 @@ fn test_lookup_self_receiver_does_not_pick_first_same_named_trait_method() {
         )]),
     };
 
-    mono.trait_impls.insert(first_trait_id, vec![first_impl]);
-    mono.trait_impls.insert(second_trait_id, vec![second_impl]);
+    mono.env
+        .trait_impls
+        .insert(first_trait_id, vec![first_impl]);
+    mono.env
+        .trait_impls
+        .insert(second_trait_id, vec![second_impl]);
 
     assert_eq!(
         mono.lookup_self_receiver(Some(&HirMethodCallTarget::trait_method(
@@ -215,14 +220,15 @@ fn process_selected_inherent_method_skips_trait_specialization_path() {
     let inherent_method_id = DefId::new(CrateId(0), LocalDefId(702));
     let trait_method_id = DefId::new(CrateId(0), LocalDefId(703));
     let trait_id = DefId::new(CrateId(0), LocalDefId(704));
-    mono.resolver
+    mono.env
+        .resolver
         .item_names_by_id
         .insert(DefId::new(CrateId(0), LocalDefId(700)), "Box".to_string());
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         generic_impl_for_process_test("Box", impl_id, None, inherent_method_id),
     );
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         trait_id,
         vec![generic_impl_for_process_test(
             "Box",
@@ -255,6 +261,7 @@ fn process_selected_inherent_method_skips_trait_specialization_path() {
     mono.process_expr(&mut expr);
 
     let origins = mono
+        .state
         .instances
         .records()
         .map(|record| record.origin.clone())
@@ -273,10 +280,11 @@ fn process_selected_generic_method_call_uses_instance_target() {
     let mut mono = Monomorphizer::new();
     let impl_id = DefId::new(CrateId(0), LocalDefId(921));
     let method_id = DefId::new(CrateId(0), LocalDefId(922));
-    mono.resolver
+    mono.env
+        .resolver
         .item_names_by_id
         .insert(DefId::new(CrateId(0), LocalDefId(700)), "Box".to_string());
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         generic_impl_for_process_test("Box", impl_id, None, method_id),
     );
@@ -313,6 +321,7 @@ fn process_selected_generic_method_call_uses_instance_target() {
         panic!("method callee should target an instance");
     };
     let record = mono
+        .state
         .instances
         .record(instance_id)
         .expect("instance is recorded");
@@ -335,10 +344,11 @@ fn process_targetless_generic_method_call_does_not_specialize_by_name() {
     };
     let impl_id = DefId::new(CrateId(0), LocalDefId(941));
     let method_id = DefId::new(CrateId(0), LocalDefId(942));
-    mono.resolver
+    mono.env
+        .resolver
         .item_names_by_id
         .insert(DefId::new(CrateId(0), LocalDefId(700)), "Box".to_string());
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         generic_impl_for_process_test("Box", impl_id, None, method_id),
     );
@@ -374,7 +384,7 @@ fn process_targetless_generic_method_call_does_not_specialize_by_name() {
         matches!(expr.kind, HirExprKind::MethodCall(..)),
         "targetless semantic method dispatch must not be rediscovered by name"
     );
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
 }
 
 #[test]
@@ -382,10 +392,11 @@ fn process_reused_generic_method_call_keeps_instance_target() {
     let mut mono = Monomorphizer::new();
     let impl_id = DefId::new(CrateId(0), LocalDefId(931));
     let method_id = DefId::new(CrateId(0), LocalDefId(932));
-    mono.resolver
+    mono.env
+        .resolver
         .item_names_by_id
         .insert(DefId::new(CrateId(0), LocalDefId(700)), "Box".to_string());
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         generic_impl_for_process_test("Box", impl_id, None, method_id),
     );

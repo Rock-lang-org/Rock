@@ -19,7 +19,7 @@ fn test_collect_impls_keeps_object_backed_concrete_trait_impls_available_for_dis
     };
     mono.collect_impls(&[concrete_impl]);
 
-    assert_eq!(mono.trait_impls[&def_id(500)].len(), 1);
+    assert_eq!(mono.env.trait_impls[&def_id(500)].len(), 1);
 }
 
 #[test]
@@ -69,5 +69,5 @@ fn collect_impls_keeps_same_named_traits_separate_by_def_id() {
         },
     ]);
 
-    assert_eq!(mono.trait_impls.len(), 2);
+    assert_eq!(mono.env.trait_impls.len(), 2);
 }

@@ -12,9 +12,9 @@ impl Lowerer {
                 let _ = self.engine.unify(&condition.ty, &Type::Bool);
 
                 self.push_scope();
-                self.body.enter_loop(None, self.scope.depth() - 1);
+                self.traversal.body.enter_loop(None, self.scope.depth() - 1);
                 let body = self.lower_block(body);
-                self.body.leave_loop();
+                self.traversal.body.leave_loop();
                 self.pop_scope();
 
                 HirExpr {
@@ -38,6 +38,7 @@ impl Lowerer {
 
                 let range_variant = match &iter.kind {
                     HirExprKind::EnumVariant(_, _, _, Some(location)) => self
+                        .env
                         .language_items
                         .range
                         .as_ref()
@@ -58,7 +59,7 @@ impl Lowerer {
                         );
                         return self.error_expression_at(span);
                     }
-                    if self.language_items.fold.is_some() {
+                    if self.env.language_items.fold.is_some() {
                         return self.lower_fold_loop(pattern, iter, body, span);
                     }
                     Type::I64
@@ -81,16 +82,16 @@ impl Lowerer {
                         owner,
                         local_id,
                         span,
-                        self.body.current_source_scope(),
+                        self.traversal.body.current_source_scope(),
                     );
                 }
                 self.scope
                     .define_local(var_name.clone(), elem_ty, false, local_id);
-                self.body.enter_loop(None, self.scope.depth() - 1);
+                self.traversal.body.enter_loop(None, self.scope.depth() - 1);
                 let prelude = self.param_destructuring_prelude(std::slice::from_ref(pattern));
                 let mut body = self.lower_block(body);
                 body.stmts.splice(0..0, prelude);
-                self.body.leave_loop();
+                self.traversal.body.leave_loop();
                 self.pop_scope();
 
                 HirExpr {
@@ -106,9 +107,9 @@ impl Lowerer {
             }
             ast::Loop::Loop(body, span) => {
                 self.push_scope();
-                self.body.enter_loop(None, self.scope.depth() - 1);
+                self.traversal.body.enter_loop(None, self.scope.depth() - 1);
                 let body = self.lower_block(body);
-                self.body.leave_loop();
+                self.traversal.body.leave_loop();
                 self.pop_scope();
                 HirExpr {
                     ty: Type::Unit,

@@ -8,20 +8,21 @@ use super::Monomorphizer;
 
 impl Monomorphizer {
     pub(super) fn register_nominal_field_types(&mut self, program: &HirProgram) {
-        self.nominal_field_types.clear();
-        self.nominal_field_spans.clear();
+        self.env.nominal_field_types.clear();
+        self.env.nominal_field_spans.clear();
         for strukt in program.structs.values() {
-            self.nominal_field_types.insert(
+            self.env.nominal_field_types.insert(
                 strukt.id,
                 strukt.fields.iter().map(|field| field.ty.clone()).collect(),
             );
-            self.nominal_field_spans.insert(
+            self.env.nominal_field_spans.insert(
                 strukt.id,
                 strukt
                     .fields
                     .iter()
                     .map(|field| {
-                        self.source_map
+                        self.state
+                            .source_map
                             .symbol(&SourceSymbol::Field {
                                 owner: strukt.id,
                                 field: field.id,
@@ -39,7 +40,8 @@ impl Monomorphizer {
                     HirVariantFields::Named(named) => {
                         fields.extend(named.iter().map(|field| field.ty.clone()));
                         spans.extend(named.iter().map(|field| {
-                            self.source_map
+                            self.state
+                                .source_map
                                 .symbol(&SourceSymbol::Field {
                                     owner: enm.id,
                                     field: field.id,
@@ -54,8 +56,8 @@ impl Monomorphizer {
                     HirVariantFields::Unit => {}
                 }
             }
-            self.nominal_field_types.insert(enm.id, fields);
-            self.nominal_field_spans.insert(enm.id, spans);
+            self.env.nominal_field_types.insert(enm.id, fields);
+            self.env.nominal_field_spans.insert(enm.id, spans);
         }
     }
 
@@ -87,11 +89,12 @@ impl Monomorphizer {
         let (Type::Struct { id, args } | Type::Enum { id, args }) = ty else {
             return;
         };
-        let Some(field_types) = self.nominal_field_types.get(id).cloned() else {
+        let Some(field_types) = self.env.nominal_field_types.get(id).cloned() else {
             return;
         };
         let type_key = self.intern_type(ty);
         if !self
+            .traversal
             .drop_field_monomorphization_in_progress
             .insert(type_key)
         {
@@ -112,6 +115,7 @@ impl Monomorphizer {
             })
             .collect();
         let field_spans = self
+            .env
             .nominal_field_spans
             .get(id)
             .cloned()
@@ -123,7 +127,8 @@ impl Monomorphizer {
             );
         }
 
-        self.drop_field_monomorphization_in_progress
+        self.traversal
+            .drop_field_monomorphization_in_progress
             .remove(&type_key);
     }
 }

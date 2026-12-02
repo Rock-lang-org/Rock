@@ -2,9 +2,9 @@ use super::*;
 
 use std::collections::{BTreeMap, HashMap};
 
+use crate::artifact::import::{ArtifactCrateInterface, ArtifactExport};
 use crate::ast::Program;
 use crate::collect::resolver::ResolverTables;
-use crate::crate_artifact::{ArtifactCrateInterface, ArtifactExport};
 use crate::crate_system::CrateContext;
 use crate::crate_system::{
     ExternCrateBodies, ExternCrateLink, ExternCrateMetadata, ExternCrateRecord,

@@ -499,7 +499,7 @@ impl Lowerer {
             sig_ret.clone()
         };
         Self::collect_type_var_ids(&ret_type, &mut func_type_vars);
-        self.function_type_vars.insert(id, func_type_vars);
+        self.env.function_type_vars.insert(id, func_type_vars);
 
         HirFunction {
             id,

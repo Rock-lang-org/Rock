@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 pub(super) fn normalize_product_object_path(
     artifact_path: &std::path::Path,
-    products: &mut rock_lib::products::CompilerProducts,
+    products: &mut rock_lib::artifact::CompilerProducts,
 ) {
     let Some(object_path) = products.link.object_path.as_ref() else {
         return;

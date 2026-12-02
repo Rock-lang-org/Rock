@@ -116,17 +116,29 @@ fn foundation_and_ir_modules_have_no_upward_dependencies() {
         "hir",
         &["ids", "intrinsics", "language_items", "lexer", "types"],
     );
+    check_allowed_edges(
+        "selection",
+        &[
+            "collect",
+            "hir",
+            "ids",
+            "lexer",
+            "type_lowering",
+            "type_services",
+            "types",
+        ],
+    );
 }
 
 #[test]
-fn crate_artifact_does_not_depend_on_pipeline() {
+fn artifact_does_not_depend_on_pipeline() {
     let src_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("src")
-        .join("crate_artifact");
+        .join("artifact");
     let mut found = BTreeSet::new();
-    collect_crate_references(&src_dir, "crate_artifact", &mut found);
+    collect_crate_references(&src_dir, "artifact", &mut found);
     assert!(
         !found.contains("pipeline"),
-        "crate_artifact must not depend on pipeline"
+        "artifact must not depend on pipeline"
     );
 }

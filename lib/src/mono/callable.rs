@@ -34,6 +34,7 @@ impl Monomorphizer {
             for bound in bounds {
                 if bound.type_args.len() != 2
                     || !self
+                        .env
                         .language_items
                         .callable_protocols()
                         .any(|(_, id, _)| id == bound.trait_id)
@@ -68,7 +69,8 @@ impl Monomorphizer {
         span: &Span,
     ) -> Option<HirExpr> {
         let (kind, _, _) =
-            self.language_items
+            self.env
+                .language_items
                 .callable_protocols()
                 .find(|(_, trait_id, member_id)| {
                     target.trait_id() == Some(*trait_id) && target.method_id() == Some(*member_id)

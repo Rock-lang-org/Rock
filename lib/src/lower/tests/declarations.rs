@@ -211,6 +211,7 @@ fn body_lowering_context_owns_body_local_ids_and_restores_lowerer_state() {
     let mut lowerer = Lowerer::new_for_test();
     let outer_owner = DefId::new(CrateId(0), LocalDefId(99));
     let _outer_frame = lowerer
+        .traversal
         .item_scope
         .enter_generics(outer_owner, vec!["Outer".to_string()]);
 

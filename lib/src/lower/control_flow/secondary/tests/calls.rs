@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn try_with_missing_marked_trait_id_reports_protocol_unavailable() {
     let mut lowerer = Lowerer::new_for_test();
-    lowerer.language_items.try_protocol = Some(TryLanguageItems {
+    lowerer.env.language_items.try_protocol = Some(TryLanguageItems {
         try_trait_id: DefId::new(CrateId(0), LocalDefId(100)),
         output_id: AssocTypeId(0),
         residual_id: AssocTypeId(1),
@@ -355,7 +355,7 @@ fn accepted_index_is_selected_method_call() {
             },
         )]),
     });
-    lowerer.language_items.index = Some(IndexLanguageItems {
+    lowerer.env.language_items.index = Some(IndexLanguageItems {
         trait_id,
         output_id: AssocTypeId(0),
         method_id,
@@ -414,6 +414,7 @@ fn accepted_index_is_selected_method_call() {
         })
         .unwrap();
     lowerer
+        .env
         .imported_effective_trait_methods
         .insert((impl_id, method_id), method_id);
     let receiver = receiver_expr(Type::Struct {

@@ -29,7 +29,7 @@ fn proc_macro_artifact_with_response(
     write_fake_host(&host);
 
     let artifact = proc_macro::ProcMacroArtifact {
-        artifact_format_version: crate::products::PRODUCT_ARTIFACT_FORMAT_VERSION,
+        artifact_format_version: crate::artifact::PRODUCT_ARTIFACT_FORMAT_VERSION,
         crate_identity: "test_macros".to_string(),
         protocol_version: proc_macro::PROC_MACRO_PROTOCOL_VERSION,
         host_triple: "x86_64-unknown-linux-gnu".to_string(),

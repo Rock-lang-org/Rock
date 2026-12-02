@@ -2,7 +2,12 @@ use super::*;
 
 /// Explicitly demand the fixture's object methods in canonical member-id order.
 fn demand_objects(mono: &mut Monomorphizer) -> Vec<crate::mono::InstanceRecord> {
-    let mut keys = mono.object_instances.keys().cloned().collect::<Vec<_>>();
+    let mut keys = mono
+        .state
+        .object_instances
+        .keys()
+        .cloned()
+        .collect::<Vec<_>>();
     keys.sort_by_key(|key| match key.origin {
         crate::mono::InstanceOrigin::Function(id) => id,
         crate::mono::InstanceOrigin::ImplMethod { method, .. }
@@ -12,7 +17,7 @@ fn demand_objects(mono: &mut Monomorphizer) -> Vec<crate::mono::InstanceRecord> 
         mono.demand_object(&key)
             .expect("object method should be available");
     }
-    mono.instances.records().cloned().collect()
+    mono.state.instances.records().cloned().collect()
 }
 
 #[test]
@@ -242,10 +247,11 @@ fn record_imported_impl_allocates_object_method_instances_by_method_def_id() {
         let mut mono = Monomorphizer::new();
 
         mono.record_imported_impl("std", &imp, Some(dep));
-        assert_eq!(mono.instances.len(), 0);
+        assert_eq!(mono.state.instances.len(), 0);
         demand_objects(&mut mono);
 
-        mono.instances
+        mono.state
+            .instances
             .records()
             .map(|record| (record.id, record.origin.clone()))
             .collect()
@@ -504,7 +510,8 @@ fn generic_artifact_method_specialization_records_method_def_id_origin() {
         span: Span::test(),
     };
     let mut mono = Monomorphizer::new();
-    mono.resolver
+    mono.env
+        .resolver
         .item_names_by_id
         .insert(impl_id, "Box".to_string());
     mono.load_external_generic_functions(&ctx);
@@ -522,6 +529,7 @@ fn generic_artifact_method_specialization_records_method_def_id_origin() {
     let _ = mono.monomorphize_trait_method_call("println", &[recv], &mut expr);
 
     let origins = mono
+        .state
         .instances
         .records()
         .map(|record| record.origin.clone())

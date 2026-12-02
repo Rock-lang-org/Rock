@@ -297,7 +297,7 @@ impl Lowerer {
         } else if resolved
             .target
             .impl_id()
-            .is_some_and(|impl_id| impl_id.crate_id == self.root_crate_id)
+            .is_some_and(|impl_id| impl_id.crate_id == self.env.root_crate_id)
             && resolved.target.method_id().is_some()
         {
             let method_id = resolved.target.method_id().expect("checked above");
@@ -326,7 +326,7 @@ impl Lowerer {
             && resolved
                 .target
                 .impl_id()
-                .is_some_and(|impl_id| impl_id.crate_id == self.root_crate_id)
+                .is_some_and(|impl_id| impl_id.crate_id == self.env.root_crate_id)
         {
             if let Some(method_id) = resolved.target.method_id() {
                 method_generic_params = raw_type_vars

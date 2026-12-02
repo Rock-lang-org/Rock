@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::products::ProductCrateIdentity;
+use crate::artifact::ProductCrateIdentity;
 
 #[derive(Debug, Clone)]
 pub(crate) struct CompilationIdentityContext {

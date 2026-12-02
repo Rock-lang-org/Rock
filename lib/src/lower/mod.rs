@@ -57,41 +57,69 @@ use crate::infer::InferenceEngine;
 use crate::lexer::Span;
 use crate::types::{GenericParamId, Type};
 
-/// The main lowering context
-pub struct Lowerer {
-    pub(crate) engine: InferenceEngine,
-    pub(crate) scope: Scope,
-    pub(crate) items: LowerItems,
-    pub(crate) diagnostics: LowerDiagnosticSink,
-    pub(crate) modules: LowerModuleService,
-    pub(crate) prelude: PreludeImports,
+/// Read-only / collection-seeded crate and declaration environment carried into lowering.
+pub(crate) struct LoweringEnv {
+    pub(crate) root_crate_id: CrateId,
+    pub(crate) current_def_ids: BTreeSet<crate::ids::DefId>,
+    pub(crate) item_index: ItemIndex,
+    pub(crate) language_items: HirLanguageItems,
+    pub(crate) infix_precedence: HashMap<String, u8>,
+    pub(crate) imported_effective_trait_methods: HashMap<(DefId, DefId), DefId>,
     pub(crate) function_type_vars: HashMap<DefId, HashSet<TypeVarId>>,
     pub(crate) inference_sccs: HashMap<DefId, DefId>,
     pub(crate) inference_scc_order: Vec<DefId>,
-    pub(crate) item_scope: ItemScope,
     pub(crate) empty_impl_bounds: HirGenericBounds,
-    pub(crate) infix_precedence: HashMap<String, u8>,
-    /// Canonical resolver tables from declaration collection.
-    pub(crate) resolver: ResolverTables,
-    pub(crate) current_def_ids: BTreeSet<crate::ids::DefId>,
-    /// Canonical resolver tables for dependency crates.
-    pub(crate) dependency_resolvers: HashMap<String, ResolverTables>,
-    /// Deferred type constraints accumulated during lowering (trait bounds, literal types)
-    pub(crate) constraint_store: ConstraintStore,
-    /// Canonical ID state carried from collection for downstream phases.
-    pub(crate) root_crate_id: CrateId,
-    pub(crate) local_def_ids: IdGen<LocalDefId>,
-    pub(crate) item_index: ItemIndex,
-    pub(crate) language_items: HirLanguageItems,
-    pub(crate) imported_effective_trait_methods: HashMap<(DefId, DefId), DefId>,
+}
+
+impl Default for LoweringEnv {
+    fn default() -> Self {
+        Self {
+            root_crate_id: CrateId(0),
+            current_def_ids: BTreeSet::new(),
+            item_index: ItemIndex::default(),
+            language_items: HirLanguageItems::default(),
+            infix_precedence: HashMap::new(),
+            imported_effective_trait_methods: HashMap::new(),
+            function_type_vars: HashMap::new(),
+            inference_sccs: HashMap::new(),
+            inference_scc_order: Vec::new(),
+            empty_impl_bounds: HirGenericBounds::new(),
+        }
+    }
+}
+
+/// Transient per-item and per-body traversal state mutated during lowering.
+#[derive(Default)]
+pub(crate) struct LoweringTraversal {
+    pub(crate) item_scope: ItemScope,
     pub(crate) body: BodyState,
-    pub(crate) source_map: crate::source_map::SemanticSourceMap,
     /// `return` values whose expected type was still unknown, checked once
     /// the body's own value has fixed it (see `check_return_type`).
     pub(crate) pending_return_checks: Vec<statement::PendingReturnCheck>,
     /// The function or closure whose body is being lowered, named by `return`
     /// diagnostics.
     pub(crate) return_owner: Option<statement::ReturnOwner>,
+}
+
+/// The main lowering context
+pub struct Lowerer {
+    pub(crate) env: LoweringEnv,
+    pub(crate) traversal: LoweringTraversal,
+    pub(crate) engine: InferenceEngine,
+    pub(crate) scope: Scope,
+    pub(crate) items: LowerItems,
+    pub(crate) diagnostics: LowerDiagnosticSink,
+    pub(crate) modules: LowerModuleService,
+    pub(crate) prelude: PreludeImports,
+    /// Canonical resolver tables from declaration collection.
+    pub(crate) resolver: ResolverTables,
+    /// Canonical resolver tables for dependency crates.
+    pub(crate) dependency_resolvers: HashMap<String, ResolverTables>,
+    /// Deferred type constraints accumulated during lowering (trait bounds, literal types)
+    pub(crate) constraint_store: ConstraintStore,
+    /// Canonical ID allocator carried from collection for downstream phases.
+    pub(crate) local_def_ids: IdGen<LocalDefId>,
+    pub(crate) source_map: crate::source_map::SemanticSourceMap,
 }
 
 impl Lowerer {
@@ -101,36 +129,24 @@ impl Lowerer {
 
     pub(crate) fn from_services(services: LowererServices) -> Self {
         Self {
+            env: LoweringEnv::default(),
+            traversal: LoweringTraversal::default(),
             engine: services.engine,
             scope: services.scope,
             items: services.items,
             diagnostics: services.diagnostics,
             modules: services.modules,
             prelude: services.prelude,
-            function_type_vars: HashMap::new(),
-            inference_sccs: HashMap::new(),
-            inference_scc_order: Vec::new(),
-            item_scope: ItemScope::default(),
-            empty_impl_bounds: HirGenericBounds::new(),
-            infix_precedence: HashMap::new(),
             resolver: services.resolver,
-            current_def_ids: BTreeSet::new(),
             dependency_resolvers: services.dependency_resolvers,
             constraint_store: services.constraint_store,
-            root_crate_id: CrateId(0),
             local_def_ids: IdGen::<LocalDefId>::new(),
-            item_index: ItemIndex::default(),
-            language_items: HirLanguageItems::default(),
-            imported_effective_trait_methods: HashMap::new(),
-            body: BodyState::default(),
             source_map: Default::default(),
-            pending_return_checks: Vec::new(),
-            return_owner: None,
         }
     }
 
     pub(crate) fn should_instantiate_inferred_function(&self, function_id: DefId) -> bool {
-        let Some(owner) = self.body.context().map(|context| context.owner()) else {
+        let Some(owner) = self.traversal.body.context().map(|context| context.owner()) else {
             return true;
         };
         let current_id = match owner {
@@ -143,7 +159,7 @@ impl Lowerer {
             return false;
         }
 
-        self.inference_sccs.get(&current_id) != self.inference_sccs.get(&function_id)
+        self.env.inference_sccs.get(&current_id) != self.env.inference_sccs.get(&function_id)
     }
 
     pub fn with_options(inject_prelude: bool) -> Self {
@@ -151,7 +167,7 @@ impl Lowerer {
     }
 
     pub(crate) fn fresh_local_id(&mut self) -> HirLocalId {
-        self.body
+        self.traversal.body
             .context_mut()
             .expect("local IDs can only be allocated while lowering a body")
             .fresh_local_id()
@@ -176,14 +192,14 @@ impl Lowerer {
         };
         let root_scope = self.source_map.insert_scope(source_owner, None);
         let previous_constraint_owner = self.constraint_store.replace_owner(owner);
-        let body_frame = self.body.enter(context, root_scope);
+        let body_frame = self.traversal.body.enter(context, root_scope);
 
         let result = f(self);
 
         self.scope.truncate(saved_scope_depth);
         self.constraint_store
             .replace_owner(previous_constraint_owner);
-        self.body.leave(body_frame);
+        self.traversal.body.leave(body_frame);
 
         result
     }
@@ -193,20 +209,20 @@ impl Lowerer {
         let Some(owner) = self.current_body_def_id() else {
             return;
         };
-        let parent = self.body.current_source_scope();
+        let parent = self.traversal.body.current_source_scope();
         let scope = self.source_map.insert_scope(owner, parent);
-        self.body.push_source_scope(scope);
+        self.traversal.body.push_source_scope(scope);
     }
 
     pub(crate) fn pop_scope(&mut self) {
         self.scope.pop();
         if self.current_body_def_id().is_some() {
-            self.body.pop_source_scope();
+            self.traversal.body.pop_source_scope();
         }
     }
 
     pub(crate) fn current_body_owner(&self) -> Option<BodyOwner> {
-        self.body.context().map(|context| context.owner().clone())
+        self.traversal.body.context().map(|context| context.owner().clone())
     }
 
     pub(crate) fn current_body_def_id(&self) -> Option<DefId> {
@@ -226,7 +242,7 @@ impl Lowerer {
             crate::source_map::SourceSymbol::Generic(generic) => Some(generic.owner),
             _ => None,
         });
-        let scope_id = self.body.current_source_scope();
+        let scope_id = self.traversal.body.current_source_scope();
         self.source_map
             .record_reference_in_scope(span, target, owner, scope_id);
     }
@@ -276,7 +292,7 @@ impl Lowerer {
 
     pub(crate) fn current_body_return_type(&mut self) -> Option<Type> {
         if let Some(return_type) = self
-            .body
+            .traversal.body
             .context()
             .and_then(BodyLoweringContext::return_type_override)
         {
@@ -344,32 +360,32 @@ impl Lowerer {
         return_type: Type,
         f: impl FnOnce(&mut Self) -> R,
     ) -> R {
-        let Some(context) = self.body.context_mut() else {
+        let Some(context) = self.traversal.body.context_mut() else {
             return f(self);
         };
         let previous = context.replace_return_type_override(Some(return_type));
         let result = f(self);
-        if let Some(context) = self.body.context_mut() {
+        if let Some(context) = self.traversal.body.context_mut() {
             context.replace_return_type_override(previous);
         }
         result
     }
 
     pub(crate) fn current_generic_owner(&self) -> Option<DefId> {
-        self.body
+        self.traversal.body
             .context()
             .and_then(BodyLoweringContext::generic_owner)
             .or_else(|| {
-                self.item_scope
+                self.traversal.item_scope
                     .generics()
                     .map(GenericLoweringContext::owner)
             })
     }
 
     pub(crate) fn current_generic_params(&self) -> &[String] {
-        if let Some(context) = self.body.context() {
+        if let Some(context) = self.traversal.body.context() {
             context.generic_params()
-        } else if let Some(context) = self.item_scope.generics() {
+        } else if let Some(context) = self.traversal.item_scope.generics() {
             context.params()
         } else {
             &[]
@@ -377,14 +393,14 @@ impl Lowerer {
     }
 
     pub(crate) fn current_impl_bounds(&self) -> &HirGenericBounds {
-        self.body
+        self.traversal.body
             .context()
             .map(BodyLoweringContext::impl_bounds)
-            .unwrap_or(&self.empty_impl_bounds)
+            .unwrap_or(&self.env.empty_impl_bounds)
     }
 
     pub(crate) fn is_in_unsafe(&self) -> bool {
-        self.body
+        self.traversal.body
             .context()
             .is_some_and(BodyLoweringContext::in_unsafe)
     }
@@ -424,7 +440,7 @@ impl Lowerer {
         name: &str,
         _span: crate::lexer::Span,
     ) -> Option<Type> {
-        if let Some(context) = self.body.context() {
+        if let Some(context) = self.traversal.body.context() {
             if let Some(param) = context.generic_param_id(name) {
                 return Some(Type::Generic(param));
             }
@@ -439,7 +455,7 @@ impl Lowerer {
             }));
         }
 
-        let generics = self.item_scope.generics_mut()?;
+        let generics = self.traversal.item_scope.generics_mut()?;
         let owner = generics.owner();
         let index = generics
             .params()
@@ -486,11 +502,11 @@ impl Lowerer {
         allow_implicit: bool,
         f: impl FnOnce(&mut Self) -> T,
     ) -> (T, Vec<String>) {
-        if let Some(context) = self.body.context_mut() {
+        if let Some(context) = self.traversal.body.context_mut() {
             let previous = context.replace_generic_context(Some(owner), params);
             let result = f(self);
             let context = self
-                .body
+                .traversal.body
                 .context_mut()
                 .expect("body context should remain active");
             let (previous_owner, previous_params) = previous;
@@ -499,19 +515,19 @@ impl Lowerer {
         }
 
         let frame = if allow_implicit {
-            self.item_scope.enter_open_generics(owner, params)
+            self.traversal.item_scope.enter_open_generics(owner, params)
         } else {
-            self.item_scope.enter_generics(owner, params)
+            self.traversal.item_scope.enter_generics(owner, params)
         };
 
         let result = f(self);
         let params = self
-            .item_scope
+            .traversal.item_scope
             .generics()
             .expect("generic context should remain active")
             .params()
             .to_vec();
-        self.item_scope.leave(frame);
+        self.traversal.item_scope.leave(frame);
 
         (result, params)
     }
@@ -531,12 +547,12 @@ impl Lowerer {
     where
         F: FnOnce(&mut Self) -> T,
     {
-        let Some(context) = self.body.context_mut() else {
+        let Some(context) = self.traversal.body.context_mut() else {
             return f(self);
         };
         let previous = context.replace_in_unsafe(true);
         let result = f(self);
-        self.body
+        self.traversal.body
             .context_mut()
             .expect("body context should remain active")
             .replace_in_unsafe(previous);
@@ -547,9 +563,9 @@ impl Lowerer {
     where
         F: FnOnce(&mut Self) -> T,
     {
-        let frame = self.item_scope.enter_struct_impl(owner);
+        let frame = self.traversal.item_scope.enter_struct_impl(owner);
         let result = f(self);
-        self.item_scope.leave(frame);
+        self.traversal.item_scope.leave(frame);
         result
     }
     pub(crate) fn lower_struct_field_type(
@@ -566,8 +582,8 @@ impl Lowerer {
             .iter()
             .find(|field| field.name == field_name)?;
 
-        let current_impl_matches = self.item_scope.struct_impl() == Some(struct_name)
-            || self.item_scope.struct_impl().is_some_and(|name| {
+        let current_impl_matches = self.traversal.item_scope.struct_impl() == Some(struct_name)
+            || self.traversal.item_scope.struct_impl().is_some_and(|name| {
                 crate::lower::resolution::LowerResolutionContext::new(self)
                     .resolve_item_id(name)
                     .is_some_and(|id| id == hir_struct.id)

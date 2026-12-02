@@ -1,5 +1,5 @@
 use super::CollectContext;
-use crate::crate_artifact::ArtifactExport;
+use crate::artifact::ArtifactExport;
 use crate::crate_system::{CrateContext, ExternCrateRef};
 
 impl CollectContext {

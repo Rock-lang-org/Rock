@@ -24,15 +24,18 @@ impl Lowerer {
         parameter: &HirParam,
     ) -> Option<Vec<Type>> {
         let callable_ids = [
-            self.language_items
+            self.env
+                .language_items
                 .fn_once
                 .as_ref()
                 .map(|items| items.trait_id),
-            self.language_items
+            self.env
+                .language_items
                 .fn_mut
                 .as_ref()
                 .map(|items| items.trait_id),
-            self.language_items
+            self.env
+                .language_items
                 .fn_trait
                 .as_ref()
                 .map(|items| items.trait_id),
@@ -121,15 +124,18 @@ impl Lowerer {
             Type::Function { params, .. } => Some(params),
             Type::TypeVar(id) => {
                 let callable_ids = [
-                    self.language_items
+                    self.env
+                        .language_items
                         .fn_once
                         .as_ref()
                         .map(|items| items.trait_id),
-                    self.language_items
+                    self.env
+                        .language_items
                         .fn_mut
                         .as_ref()
                         .map(|items| items.trait_id),
-                    self.language_items
+                    self.env
+                        .language_items
                         .fn_trait
                         .as_ref()
                         .map(|items| items.trait_id),

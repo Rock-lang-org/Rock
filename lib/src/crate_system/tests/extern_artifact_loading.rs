@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::crate_system::{load_extern_artifacts, validate_extern_artifact_names, CrateContext};
-use crate::products::{
+use crate::artifact::{
     CompilerProducts, ProductBodies, ProductCrateId, ProductCrateIdentity, ProductIdentityTable,
     ProductLinkData, ProductSourceFingerprint,
 };
+use crate::crate_system::{load_extern_artifacts, validate_extern_artifact_names, CrateContext};
 use crate::Config;
 
 const TEST_TARGET: &str = "x86_64-unknown-linux-gnu";
@@ -65,7 +65,7 @@ fn load_extern_artifacts_rejects_missing_declared_dependency() {
             dependencies: BTreeMap::from([(ProductCrateId(1), missing_identity)]),
             ..ProductIdentityTable::default()
         },
-        interface: crate::products::ProductInterface::default(),
+        interface: crate::artifact::ProductInterface::default(),
         bodies: ProductBodies::default(),
         link: ProductLinkData {
             object_path: Some(object_path),

@@ -254,7 +254,7 @@ fn module_context_iterates_loaded_modules_from_cache_and_skips_root() {
     };
     let mut ids = IndexingIds::new_root();
     let mut lowerer = Lowerer::new_for_test();
-    lowerer.item_index = index_root_module_items(&mut ids, &root);
+    lowerer.env.item_index = index_root_module_items(&mut ids, &root);
     lowerer.modules = LowerModuleService::from_source_modules(vec![
         loaded_module("demo", root_path.clone()),
         LoadedModule {
@@ -267,7 +267,7 @@ fn module_context_iterates_loaded_modules_from_cache_and_skips_root() {
         .configure_current_crate(Some("demo"), Some(&root_path));
     lowerer
         .modules
-        .associate_current_crate_module_ids(&lowerer.item_index);
+        .associate_current_crate_module_ids(&lowerer.env.item_index);
 
     let mut seen = Vec::new();
     ModuleLoweringContext::for_each_loaded_module(

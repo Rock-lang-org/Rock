@@ -47,10 +47,11 @@ fn drop_fixture() -> (Monomorphizer, Type) {
         methods: HashMap::from([("drop".to_string(), method)]),
     };
     let mut mono = Monomorphizer::new();
-    mono.drop_trait_id = Some(trait_id);
-    mono.drop_method_id = Some(member_id);
-    mono.trait_impls.insert(trait_id, vec![imp]);
-    mono.effective_trait_methods
+    mono.env.drop_trait_id = Some(trait_id);
+    mono.env.drop_method_id = Some(member_id);
+    mono.env.trait_impls.insert(trait_id, vec![imp]);
+    mono.env
+        .effective_trait_methods
         .insert((impl_id, member_id), method_id);
     (mono, ty)
 }
@@ -75,13 +76,19 @@ fn structural_owners_demand_element_destructors() {
             }
         };
         mono.monomorphize_drop_for_type(&ty, None);
-        assert!(mono.diagnostics.0.is_empty(), "{:?}", mono.diagnostics);
+        assert!(
+            mono.state.diagnostics.0.is_empty(),
+            "{:?}",
+            mono.state.diagnostics
+        );
         let element_id = mono.intern_type(&element);
         assert!(
-            mono.generated_drop_instances.contains_key(&element_id),
+            mono.state
+                .generated_drop_instances
+                .contains_key(&element_id),
             "shape {shape}"
         );
-        assert_eq!(mono.instances.len(), 1);
+        assert_eq!(mono.state.instances.len(), 1);
     }
 }
 
@@ -98,6 +105,6 @@ fn empty_arrays_and_borrowed_pointees_do_not_demand_destructors() {
             }
         };
         mono.monomorphize_drop_for_type(&ty, None);
-        assert_eq!(mono.instances.len(), 0);
+        assert_eq!(mono.state.instances.len(), 0);
     }
 }

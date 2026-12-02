@@ -52,7 +52,10 @@ impl Lowerer {
             span: span.clone(),
         };
         let id = self.fresh_local_id();
-        let name = format!("__array_bindings_{}", self.body.fresh_pattern_temp_id());
+        let name = format!(
+            "__array_bindings_{}",
+            self.traversal.body.fresh_pattern_temp_id()
+        );
         stmts.push(HirStmt::Let {
             name: name.clone(),
             local_id: id,

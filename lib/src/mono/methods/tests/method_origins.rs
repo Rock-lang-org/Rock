@@ -7,11 +7,11 @@ fn monomorphize_same_named_methods_on_different_impls_use_distinct_method_origin
     let result_impl_id = DefId::new(CrateId(0), LocalDefId(11));
     let option_method_id = DefId::new(CrateId(0), LocalDefId(12));
     let result_method_id = DefId::new(CrateId(0), LocalDefId(13));
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         option_impl_id,
         generic_map_impl("Option", option_impl_id, option_method_id),
     );
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         result_impl_id,
         generic_map_impl("Result", result_impl_id, result_method_id),
     );
@@ -38,6 +38,7 @@ fn monomorphize_same_named_methods_on_different_impls_use_distinct_method_origin
     );
 
     let origins = mono
+        .state
         .instances
         .records()
         .map(|record| record.origin.clone())
@@ -61,7 +62,7 @@ fn monomorphize_same_owner_distinct_methods_use_distinct_method_origins() {
     let fold_method_id = DefId::new(CrateId(0), LocalDefId(22));
     let mut fold_method = map_method_for_type("Option", impl_id, fold_method_id);
     fold_method.name = "fold".to_string();
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         HirImpl {
             id: impl_id,
@@ -107,6 +108,7 @@ fn monomorphize_same_owner_distinct_methods_use_distinct_method_origins() {
     );
 
     let origins = mono
+        .state
         .instances
         .records()
         .map(|record| record.origin.clone())
@@ -129,7 +131,7 @@ fn standalone_method_call_uses_canonical_receiver_pattern_for_qualified_receiver
     let impl_id = DefId::new(CrateId(0), LocalDefId(60));
     let method_id = DefId::new(CrateId(0), LocalDefId(61));
     let method = option_map_method(impl_id, method_id);
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         HirImpl {
             id: impl_id,
@@ -183,7 +185,7 @@ fn trait_method_call_uses_canonical_receiver_pattern_for_qualified_receiver() {
     let trait_id = DefId::new(CrateId(0), LocalDefId(63));
     let method_id = DefId::new(CrateId(0), LocalDefId(64));
     let method = option_println_method(impl_id, method_id);
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         trait_id,
         vec![HirImpl {
             id: impl_id,

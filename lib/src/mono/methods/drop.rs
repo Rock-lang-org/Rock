@@ -33,10 +33,11 @@ impl Monomorphizer {
         let Some(drop_trait_id) = self.drop_trait_id() else {
             return;
         };
-        let Some(drop_method_id) = self.drop_method_id else {
+        let Some(drop_method_id) = self.env.drop_method_id else {
             return;
         };
         let mut matching_impls = self
+            .env
             .trait_impls
             .get(&drop_trait_id)
             .into_iter()
@@ -49,7 +50,7 @@ impl Monomorphizer {
         matching_impls.dedup_by_key(|imp| imp.id);
         let [imp] = matching_impls.as_slice() else {
             if matching_impls.len() > 1 {
-                self.diagnostics.push(drop_diagnostic(
+                self.state.diagnostics.push(drop_diagnostic(
                     format!(
                         "ambiguous Drop implementation for type {}",
                         self.display_type_for_diagnostic(ty)
@@ -60,11 +61,12 @@ impl Monomorphizer {
             return;
         };
         let Some(method_id) = self
+            .env
             .effective_trait_methods
             .get(&(imp.id, drop_method_id))
             .copied()
         else {
-            self.diagnostics.push(drop_diagnostic(
+            self.state.diagnostics.push(drop_diagnostic(
                 format!("selected Drop implementation has no resolved @drop method",),
                 origin_span.as_ref(),
             ));
@@ -76,7 +78,7 @@ impl Monomorphizer {
             .find(|method| method.id == method_id)
             .cloned()
         else {
-            self.diagnostics.push(drop_diagnostic(
+            self.state.diagnostics.push(drop_diagnostic(
                 format!("selected Drop implementation resolves @drop to a missing method",),
                 origin_span.as_ref(),
             ));
@@ -87,7 +89,7 @@ impl Monomorphizer {
             let Some(receiver_type_args) =
                 self.extract_type_args_from_receiver_pattern(imp, ty, &[])
             else {
-                self.diagnostics.push(drop_diagnostic(
+                self.state.diagnostics.push(drop_diagnostic(
                     format!(
                         "selected Drop implementation could not resolve complete receiver substitution for type {}",
                         self.display_type_for_diagnostic(ty)
@@ -97,7 +99,7 @@ impl Monomorphizer {
                 return;
             };
             if receiver_type_args.len() != imp.type_generics.len() {
-                self.diagnostics.push(drop_diagnostic(
+                self.state.diagnostics.push(drop_diagnostic(
                     format!(
                         "selected Drop implementation could not resolve complete receiver substitution for type {}",
                         self.display_type_for_diagnostic(ty)
@@ -117,12 +119,14 @@ impl Monomorphizer {
         let backend_symbol = String::new();
         if let Some(instance_id) = self.demand_object(&instance_key) {
             let receiver = self
+                .state
                 .instances
                 .pre_mir_body(instance_id)
                 .and_then(|function| function.params.first())
                 .map(|param| param.ty.clone())
                 .or_else(|| {
-                    self.instances
+                    self.state
+                        .instances
                         .record(instance_id)
                         .and_then(|record| record.declared.as_ref())
                         .and_then(|function| function.params.first())
@@ -130,7 +134,7 @@ impl Monomorphizer {
                 })
                 .unwrap_or_else(|| ty.clone());
             let receiver_ty = self.intern_type(&receiver);
-            self.generated_drop_instances.insert(
+            self.state.generated_drop_instances.insert(
                 receiver_ty,
                 crate::mono::GeneratedMethodInstance {
                     receiver_ty,
@@ -144,6 +148,7 @@ impl Monomorphizer {
         }
         let in_progress_key = (imp.id, substitution.clone());
         if !self
+            .traversal
             .drop_monomorphization_in_progress
             .insert(in_progress_key.clone())
         {
@@ -174,26 +179,29 @@ impl Monomorphizer {
             .map(|param| param.ty.clone())
             .unwrap_or_else(|| ty.clone());
         let receiver_ty = self.intern_type(&concrete_receiver);
-        self.drop_monomorphization_in_progress
+        self.traversal
+            .drop_monomorphization_in_progress
             .remove(&in_progress_key);
 
-        let instance_id = self
+        let instance_id =
+            self.state
+                .instances
+                .intern(instance_key, |id| crate::mono::InstanceRecord {
+                    id,
+                    origin: origin.clone(),
+                    substitution: substitution.clone(),
+                    symbols: crate::mono::InstanceSymbols::new(
+                        format!("{}::drop", imp.type_name),
+                        backend_symbol.clone(),
+                    ),
+                    declared: None,
+                    provided_by_object: false,
+                    is_specialization: true,
+                });
+        self.state
             .instances
-            .intern(instance_key, |id| crate::mono::InstanceRecord {
-                id,
-                origin: origin.clone(),
-                substitution: substitution.clone(),
-                symbols: crate::mono::InstanceSymbols::new(
-                    format!("{}::drop", imp.type_name),
-                    backend_symbol.clone(),
-                ),
-                declared: None,
-                provided_by_object: false,
-                is_specialization: true,
-            });
-        self.instances
             .insert_pre_mir_body(instance_id, specialized_func);
-        self.generated_drop_instances.insert(
+        self.state.generated_drop_instances.insert(
             receiver_ty,
             crate::mono::GeneratedMethodInstance {
                 receiver_ty,
@@ -206,6 +214,6 @@ impl Monomorphizer {
     }
 
     pub(in crate::mono) fn drop_trait_id(&self) -> Option<DefId> {
-        self.drop_trait_id
+        self.env.drop_trait_id
     }
 }

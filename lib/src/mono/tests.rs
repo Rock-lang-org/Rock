@@ -6,13 +6,13 @@ use super::{
     MonoErrorKind, Monomorphizer,
 };
 
+use crate::artifact::{ProductCrateIdentity, ProductSourceFingerprint};
 use crate::diagnostic::{DiagnosticCode, DiagnosticLocation};
 use crate::hir::{
     AcceptedHirProgram, HirAssociatedTypeDef, HirImplOwner, HirImplReceiverPattern, HirParam,
 };
 use crate::ids::{AssocTypeId, CrateId, DefId, HirLocalId, LocalDefId, TypeId};
 use crate::mono::hir_types::{HirBlock, HirFunction, HirImpl, HirProgram};
-use crate::products::{ProductCrateIdentity, ProductSourceFingerprint};
 use crate::type_services::kind::Kind;
 use crate::type_services::normalize::TypeNormalizationEnv;
 use crate::types::{GenericParamDecl, GenericParamId, NominalTypeKind, Type};
@@ -46,13 +46,14 @@ fn mono_receiver_diagnostic_uses_user_type_names_and_mono_code() {
 fn monomorphizer_display_context_renders_generic_projection_names() {
     let mut mono = Monomorphizer::new();
     let function_id = DefId::new(CrateId(0), LocalDefId(81));
-    mono.generic_functions.insert(
+    mono.env.generic_functions.insert(
         function_id,
         test_function(function_id, "identity", vec!["T".to_string()]),
     );
 
     let trait_id = DefId::new(CrateId(0), LocalDefId(82));
-    mono.resolver
+    mono.env
+        .resolver
         .item_names_by_id
         .insert(trait_id, "Iterator".to_string());
     let impl_id = DefId::new(CrateId(0), LocalDefId(83));
@@ -72,7 +73,7 @@ fn monomorphizer_display_context_renders_generic_projection_names() {
         kind: Kind::Type,
         ty: Type::I64,
     }];
-    mono.generic_impls.insert(impl_id, impl_def);
+    mono.env.generic_impls.insert(impl_id, impl_def);
 
     let generic = Type::Generic(GenericParamId {
         owner: impl_id,
@@ -293,13 +294,13 @@ fn backend_symbol_fingerprint_ignores_dependency_load_order() {
     let current = product_identity("app", "app-hash");
     let dependency = product_identity("dep", "dep-hash");
     let mut first = Monomorphizer::new();
-    first.identity_context = CompilationIdentityContext::new(
+    first.env.identity_context = CompilationIdentityContext::new(
         CrateId(0),
         current.clone(),
         std::collections::BTreeMap::from([(CrateId(1), dependency.clone())]),
     );
     let mut second = Monomorphizer::new();
-    second.identity_context = CompilationIdentityContext::new(
+    second.env.identity_context = CompilationIdentityContext::new(
         CrateId(0),
         current,
         std::collections::BTreeMap::from([(CrateId(9), dependency)]),
@@ -359,7 +360,7 @@ fn constructor_instance_keys_distinguish_families_and_reuse_eta_equivalents() {
     env.register_constructor(option, NominalTypeKind::Enum, unary.clone());
     env.register_constructor(vector, NominalTypeKind::Struct, unary);
     let mut mono = Monomorphizer::new();
-    mono.normalization_env = env.into();
+    mono.env.normalization_env = env.into();
     let option_ty = Type::Constructor {
         id: option,
         flavor: NominalTypeKind::Enum,
@@ -533,7 +534,7 @@ fn collect_impls_preserves_same_short_name_generic_impls_by_owner() {
         generic_impl("b::Foo", "Foo", second_id),
     ]);
 
-    assert_eq!(mono.generic_impls.len(), 2);
+    assert_eq!(mono.env.generic_impls.len(), 2);
 }
 
 #[test]
@@ -647,7 +648,8 @@ fn named_impl_method_origin_uses_impl_and_method_def_ids() {
     let debug_method_id = DefId::new(CrateId(0), LocalDefId(14));
     let display_method = test_method(display_method_id, "fmt");
     let debug_method = test_method(debug_method_id, "fmt");
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("Foo".to_string(), foo_type_id);
 

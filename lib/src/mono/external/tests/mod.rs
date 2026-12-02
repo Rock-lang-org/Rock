@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use crate::collect::resolver::ResolverTables;
 
-use crate::crate_artifact::{ArtifactCrateInterface, ArtifactCrossCrateHir};
+use crate::artifact::import::{ArtifactCrateInterface, ArtifactCrossCrateHir};
 
 use crate::crate_system::{
     CrateContext, ExternCrateBodies, ExternCrateLink, ExternCrateMetadata, ExternCrateRecord,
@@ -172,14 +172,17 @@ fn wrapped_process_with_crates(
     crate_ctx: &CrateContext,
 ) -> crate::mono::MonomorphizedProgram {
     let program = mono.process_with_crates(program, crate_ctx);
-    let (instances, pre_mir_instance_bodies) =
-        std::mem::replace(&mut mono.instances, crate::mono::InstanceRegistry::new()).into_parts();
+    let (instances, pre_mir_instance_bodies) = std::mem::replace(
+        &mut mono.state.instances,
+        crate::mono::InstanceRegistry::new(),
+    )
+    .into_parts();
     crate::mono::MonomorphizedProgram {
         program,
         instances,
         pre_mir_instance_bodies,
         generated_drop_instances: Default::default(),
-        type_context: mono.type_context.clone(),
+        type_context: mono.state.type_context.clone(),
         source_map: crate::source_map::SemanticSourceMap::default(),
     }
 }

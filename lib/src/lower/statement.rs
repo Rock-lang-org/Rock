@@ -115,7 +115,12 @@ impl Lowerer {
     /// for a bare `return`) must have that body's return type. Inside `for`
     /// loops, the outermost loop recorded the type of the body it exits.
     fn check_return_type(&mut self, value_ty: &Type, span: &crate::lexer::Span) {
-        let outermost_loop = self.body.fold_loops().next().map(|l| l.return_ty().clone());
+        let outermost_loop = self
+            .traversal
+            .body
+            .fold_loops()
+            .next()
+            .map(|l| l.return_ty().clone());
         let expected = match outermost_loop {
             Some(return_ty) => Some(return_ty),
             None => self.current_body_return_type(),
@@ -127,13 +132,13 @@ impl Lowerer {
             value_ty: value_ty.clone(),
             expected,
             span: span.clone(),
-            owner: self.return_owner.clone(),
+            owner: self.traversal.return_owner.clone(),
         };
         // An inferred return type is still open here. Binding it to an early
         // `return` would blame the body's final value instead: defer until the
         // owner has unified its body (`flush_return_checks`).
         if matches!(self.engine.resolve(&check.expected), Type::TypeVar(_)) {
-            self.pending_return_checks.push(check);
+            self.traversal.pending_return_checks.push(check);
         } else {
             self.apply_return_check(check, None);
         }
@@ -146,16 +151,18 @@ impl Lowerer {
         span: crate::lexer::Span,
         description: String,
     ) -> Option<ReturnOwner> {
-        self.return_owner.replace(ReturnOwner { span, description })
+        self.traversal
+            .return_owner
+            .replace(ReturnOwner { span, description })
     }
 
     pub(crate) fn restore_return_owner(&mut self, previous: Option<ReturnOwner>) {
-        self.return_owner = previous;
+        self.traversal.return_owner = previous;
     }
 
     /// Marks where a body's deferred return checks start.
     pub(crate) fn return_checks_mark(&self) -> usize {
-        self.pending_return_checks.len()
+        self.traversal.pending_return_checks.len()
     }
 
     /// Call before unifying a body with its return type. When the body never
@@ -191,11 +198,11 @@ impl Lowerer {
     /// unified the body value with its return type.
     /// `body` is the owner's lowered body, used to point at its final value.
     pub(crate) fn flush_return_checks(&mut self, mark: usize, body: Option<&HirBlock>) {
-        if mark >= self.pending_return_checks.len() {
+        if mark >= self.traversal.pending_return_checks.len() {
             return;
         }
         let result_span = body.and_then(Self::body_result_span);
-        for check in self.pending_return_checks.split_off(mark) {
+        for check in self.traversal.pending_return_checks.split_off(mark) {
             self.apply_return_check(check, result_span.clone());
         }
     }
@@ -273,7 +280,7 @@ impl Lowerer {
             }
             ast::Statement::Return(None, span) => {
                 self.check_return_type(&Type::Unit, span);
-                if let Some(context) = self.body.fold_loops().last() {
+                if let Some(context) = self.traversal.body.fold_loops().last() {
                     let unit = context.unit();
                     HirStmt::Return(Some(self.wrap_fold_return(unit)))
                 } else {
@@ -282,7 +289,7 @@ impl Lowerer {
             }
             ast::Statement::Break(Some(expr)) => {
                 let hir_expr = self.lower_expression(expr);
-                if let Some(context) = self.body.innermost_fold_loop() {
+                if let Some(context) = self.traversal.body.innermost_fold_loop() {
                     HirStmt::Expr(HirExpr {
                         ty: Type::Never,
                         span: hir_expr.span.clone(),
@@ -298,11 +305,11 @@ impl Lowerer {
                     HirStmt::Break(Some(hir_expr))
                 }
             }
-            ast::Statement::Break(None) => match self.body.innermost_fold_loop() {
+            ast::Statement::Break(None) => match self.traversal.body.innermost_fold_loop() {
                 Some(context) => HirStmt::Return(Some(context.stop())),
                 _ => HirStmt::Break(None),
             },
-            ast::Statement::Continue(_) => match self.body.innermost_fold_loop() {
+            ast::Statement::Continue(_) => match self.traversal.body.innermost_fold_loop() {
                 Some(context) => HirStmt::Return(Some(context.next())),
                 _ => HirStmt::Continue,
             },
@@ -393,7 +400,7 @@ impl Lowerer {
                         owner,
                         local_id,
                         span,
-                        self.body.current_source_scope(),
+                        self.traversal.body.current_source_scope(),
                     );
                     if type_annotation.is_none() {
                         self.source_map.mark_inferred_binding(owner, local_id);
@@ -501,7 +508,7 @@ impl Lowerer {
                 ..value
             }
         } else {
-            let uid = self.body.fresh_pattern_temp_id();
+            let uid = self.traversal.body.fresh_pattern_temp_id();
             let tmp_name = format!("__pattern_tmp_{uid}");
             let tmp_local_id = self.fresh_local_id();
             self.scope

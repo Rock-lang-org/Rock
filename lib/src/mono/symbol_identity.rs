@@ -1,5 +1,5 @@
+use crate::artifact::ProductCrateIdentity;
 use crate::ids::{DefId, TypeId};
-use crate::products::ProductCrateIdentity;
 use crate::type_context::Ty;
 use crate::types::Type;
 
@@ -10,10 +10,11 @@ impl Monomorphizer {
     /// symbols must not be materialized until every instantiated body is valid.
     pub(super) fn finish_instance_symbols(&mut self) {
         self.check_instance_array_lengths();
-        if self.diagnostics.return_if_err().is_err() {
+        if self.state.diagnostics.return_if_err().is_err() {
             return;
         }
         let pending = self
+            .state
             .instances
             .records()
             .filter(|record| !record.provided_by_object && record.symbols.backend_symbol.is_empty())
@@ -33,7 +34,7 @@ impl Monomorphizer {
                 }
                 _ => self.backend_symbol_for_origin(&origin, &substitution),
             };
-            self.instances.set_backend_symbol(id, symbol);
+            self.state.instances.set_backend_symbol(id, symbol);
         }
     }
 
@@ -86,7 +87,7 @@ impl Monomorphizer {
         output.push('D');
         Self::write_crate_identity(
             output,
-            self.identity_context.crate_identity(def_id.crate_id),
+            self.env.identity_context.crate_identity(def_id.crate_id),
         );
         Self::push_text(output, &def_id.local.0.to_string());
     }
@@ -104,8 +105,8 @@ impl Monomorphizer {
     }
 
     fn write_type_id(&self, output: &mut String, id: TypeId) {
-        Self::write_kind(output, self.type_context.kind(id));
-        match self.type_context.ty(id) {
+        Self::write_kind(output, self.state.type_context.kind(id));
+        match self.state.type_context.ty(id) {
             Ty::I8 => output.push_str("i8"),
             Ty::I16 => output.push_str("i16"),
             Ty::I32 => output.push_str("i32"),
@@ -277,9 +278,9 @@ impl Monomorphizer {
         substitution: &[TypeId],
     ) -> String {
         if substitution.iter().any(|id| {
-            super::array_lengths::unresolved_array_length(&self.type_context.type_for(*id))
+            super::array_lengths::unresolved_array_length(&self.state.type_context.type_for(*id))
         }) {
-            self.diagnostics.push(
+            self.state.diagnostics.push(
                 crate::diagnostic::Diagnostic::for_internal(
                     "cannot generate an instance symbol with an unresolved array length",
                 )

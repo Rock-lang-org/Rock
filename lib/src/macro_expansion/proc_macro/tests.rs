@@ -47,7 +47,7 @@ fn proc_macro_protocol_preserves_identity_context_and_capabilities() {
     assert_eq!(decoded.expansion_id, Some(7));
 
     let artifact = ProcMacroArtifact {
-        artifact_format_version: crate::products::PRODUCT_ARTIFACT_FORMAT_VERSION,
+        artifact_format_version: crate::artifact::PRODUCT_ARTIFACT_FORMAT_VERSION,
         crate_identity: "macros".to_string(),
         protocol_version: PROC_MACRO_PROTOCOL_VERSION,
         host_triple: "x86_64-unknown-linux-gnu".to_string(),
@@ -82,7 +82,7 @@ fn proc_macro_protocol_roundtrips_token_payload() {
 #[test]
 fn proc_macro_artifact_records_host_executable_and_exports() {
     let artifact = ProcMacroArtifact {
-        artifact_format_version: crate::products::PRODUCT_ARTIFACT_FORMAT_VERSION,
+        artifact_format_version: crate::artifact::PRODUCT_ARTIFACT_FORMAT_VERSION,
         crate_identity: "macros".to_string(),
         protocol_version: PROC_MACRO_PROTOCOL_VERSION,
         host_triple: "x86_64-unknown-linux-gnu".to_string(),
@@ -128,7 +128,7 @@ fn decode_response_rejects_oversized_payload() {
 #[test]
 fn proc_macro_runner_rejects_protocol_version_mismatch() {
     let artifact = ProcMacroArtifact {
-        artifact_format_version: crate::products::PRODUCT_ARTIFACT_FORMAT_VERSION,
+        artifact_format_version: crate::artifact::PRODUCT_ARTIFACT_FORMAT_VERSION,
         crate_identity: "macros".to_string(),
         protocol_version: PROC_MACRO_PROTOCOL_VERSION,
         host_triple: "x86_64-unknown-linux-gnu".to_string(),
@@ -157,7 +157,7 @@ fn proc_macro_runner_rejects_protocol_version_mismatch() {
 #[test]
 fn proc_macro_runner_encodes_request_before_spawning_child() {
     let artifact = ProcMacroArtifact {
-        artifact_format_version: crate::products::PRODUCT_ARTIFACT_FORMAT_VERSION,
+        artifact_format_version: crate::artifact::PRODUCT_ARTIFACT_FORMAT_VERSION,
         crate_identity: "macros".to_string(),
         protocol_version: PROC_MACRO_PROTOCOL_VERSION,
         host_triple: "x86_64-unknown-linux-gnu".to_string(),

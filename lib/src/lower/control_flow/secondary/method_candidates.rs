@@ -406,7 +406,7 @@ impl Lowerer {
     }
 
     fn current_trait_self_receiver(&self, ty: &Type) -> bool {
-        self.item_scope.trait_name().is_some()
+        self.traversal.item_scope.trait_name().is_some()
             && (matches!(ty, Type::TypeVar(_))
                 || matches!(ty, Type::Generic(param) if self.generic_display_name(*param) == Some("Self")))
     }
@@ -415,14 +415,15 @@ impl Lowerer {
         crate::selection::SelectionService::new(
             self.items.traits_for_selection(),
             self.items.impls_for_selection(),
-            self.language_items
+            self.env
+                .language_items
                 .sized
                 .as_ref()
                 .map(|items| items.trait_id),
-            self.item_scope.trait_id(),
+            self.traversal.item_scope.trait_id(),
             self.current_impl_bounds(),
         )
-        .with_effective_trait_methods(&self.imported_effective_trait_methods)
+        .with_effective_trait_methods(&self.env.imported_effective_trait_methods)
     }
 
     pub(super) fn selected_associated_type(

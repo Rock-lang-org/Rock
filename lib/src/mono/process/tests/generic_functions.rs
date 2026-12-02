@@ -49,7 +49,10 @@ fn process_targetless_generic_function_call_does_not_specialize_by_name() {
         is_unsafe: false,
     };
     mono.register_generic_function("identity".to_string(), generic);
-    mono.resolver.item_paths.insert("identity".to_string(), id);
+    mono.env
+        .resolver
+        .item_paths
+        .insert("identity".to_string(), id);
     let mut expr = HirExpr {
         kind: HirExprKind::Call(
             Box::new(HirExpr {
@@ -75,7 +78,7 @@ fn process_targetless_generic_function_call_does_not_specialize_by_name() {
     };
     assert!(matches!(&callee.kind, HirExprKind::Var(name) if name == "identity"));
     assert_eq!(target, &None);
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
 }
 
 #[test]
@@ -84,7 +87,10 @@ fn process_targetless_generic_function_value_does_not_specialize_by_name() {
     let id = DefId::new(CrateId(0), LocalDefId(911));
     let generic = generic_identity_for_process_test(id, "identity");
     mono.register_generic_function("identity".to_string(), generic);
-    mono.resolver.item_paths.insert("identity".to_string(), id);
+    mono.env
+        .resolver
+        .item_paths
+        .insert("identity".to_string(), id);
 
     let mut expr = HirExpr {
         kind: HirExprKind::Var("identity".to_string()),
@@ -95,7 +101,7 @@ fn process_targetless_generic_function_value_does_not_specialize_by_name() {
     mono.process_expr(&mut expr);
 
     assert!(matches!(expr.kind, HirExprKind::Var(ref name) if name == "identity"));
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
 }
 
 #[test]
@@ -108,10 +114,12 @@ fn process_resolved_generic_function_value_uses_def_id_not_reference_name() {
 
     mono.register_generic_function("identity".to_string(), identity.clone());
     mono.register_generic_function("wrong_alias".to_string(), wrong.clone());
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("identity".to_string(), identity_id);
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("wrong_alias".to_string(), wrong_id);
 
@@ -133,6 +141,7 @@ fn process_resolved_generic_function_value_uses_def_id_not_reference_name() {
         panic!("resolved generic function value should target an instance");
     };
     let record = mono
+        .state
         .instances
         .record(instance_id)
         .expect("instance is recorded");
@@ -150,10 +159,12 @@ fn process_resolved_generic_call_uses_def_id_not_reference_name() {
 
     mono.register_generic_function("identity".to_string(), identity.clone());
     mono.register_generic_function("wrong_alias".to_string(), wrong.clone());
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("identity".to_string(), identity_id);
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("wrong_alias".to_string(), wrong_id);
 
@@ -190,6 +201,7 @@ fn process_resolved_generic_call_uses_def_id_not_reference_name() {
         panic!("callee should target a monomorphized instance");
     };
     let record = mono
+        .state
         .instances
         .record(instance_id)
         .expect("instance is recorded");
@@ -209,10 +221,12 @@ fn process_external_generic_function_value_uses_def_id_not_reference_name() {
 
     mono.register_external_generic_function("dep::identity".to_string(), identity);
     mono.register_external_generic_function("wrong_alias".to_string(), wrong);
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("dep::identity".to_string(), identity_id);
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("wrong_alias".to_string(), wrong_id);
 
@@ -234,6 +248,7 @@ fn process_external_generic_function_value_uses_def_id_not_reference_name() {
         panic!("external generic function value should target an instance");
     };
     let record = mono
+        .state
         .instances
         .record(instance_id)
         .expect("instance is recorded");
@@ -252,10 +267,12 @@ fn process_external_generic_call_uses_def_id_not_reference_name() {
 
     mono.register_external_generic_function("dep::identity".to_string(), identity);
     mono.register_external_generic_function("wrong_alias".to_string(), wrong);
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("dep::identity".to_string(), identity_id);
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("wrong_alias".to_string(), wrong_id);
 
@@ -292,6 +309,7 @@ fn process_external_generic_call_uses_def_id_not_reference_name() {
         panic!("callee should target a monomorphized instance");
     };
     let record = mono
+        .state
         .instances
         .record(instance_id)
         .expect("instance is recorded");
@@ -306,7 +324,7 @@ fn generic_function_by_id_requires_def_id_name_metadata() {
     let id = DefId::new(CrateId(0), LocalDefId(977));
     let function = generic_identity_for_process_test(id, "identity");
 
-    mono.generic_functions.insert(id, function);
+    mono.env.generic_functions.insert(id, function);
 
     assert!(mono.generic_function_by_id(id).is_none());
 }
@@ -325,7 +343,7 @@ fn generic_function_payloads_with_matching_display_names_remain_distinct_by_def_
         "shared".to_string(),
         generic_identity_for_process_test(second_id, "stale-payload-name"),
     );
-    assert_eq!(mono.generic_functions.len(), 2);
+    assert_eq!(mono.env.generic_functions.len(), 2);
     assert_eq!(
         mono.generic_function_by_id(second_id)
             .expect("selected DefId should retain its payload")

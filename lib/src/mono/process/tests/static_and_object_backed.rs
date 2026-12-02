@@ -55,15 +55,18 @@ fn process_object_backed_concrete_function_call_uses_registered_instance() {
     let answer_id = DefId::new(CrateId(1), LocalDefId(994));
     let answer = callback_acceptor_for_process_test(answer_id, "answer", Type::Unit);
     let key = InstanceKey::new(InstanceOrigin::Function(answer_id), Vec::new());
-    let instance_id = mono.instances.intern(key.clone(), |id| InstanceRecord {
-        id,
-        origin: key.origin.clone(),
-        substitution: key.substitution.clone(),
-        symbols: InstanceSymbols::new("dep::answer", "dep::answer"),
-        declared: Some(answer.clone()),
-        provided_by_object: true,
-        is_specialization: false,
-    });
+    let instance_id = mono
+        .state
+        .instances
+        .intern(key.clone(), |id| InstanceRecord {
+            id,
+            origin: key.origin.clone(),
+            substitution: key.substitution.clone(),
+            symbols: InstanceSymbols::new("dep::answer", "dep::answer"),
+            declared: Some(answer.clone()),
+            provided_by_object: true,
+            is_specialization: false,
+        });
     let mut expr = HirExpr {
         kind: HirExprKind::Call(
             Box::new(HirExpr {
@@ -106,16 +109,19 @@ fn process_object_backed_static_impl_method_call_uses_registered_instance() {
         },
         Vec::new(),
     );
-    let instance_id = mono.instances.intern(key.clone(), |id| InstanceRecord {
-        id,
-        origin: key.origin.clone(),
-        substitution: key.substitution.clone(),
-        symbols: InstanceSymbols::new("__rock_Global_dealloc", "__rock_Global_dealloc"),
-        declared: Some(method.clone()),
-        provided_by_object: true,
-        is_specialization: false,
-    });
-    mono.generic_impls.insert(
+    let instance_id = mono
+        .state
+        .instances
+        .intern(key.clone(), |id| InstanceRecord {
+            id,
+            origin: key.origin.clone(),
+            substitution: key.substitution.clone(),
+            symbols: InstanceSymbols::new("__rock_Global_dealloc", "__rock_Global_dealloc"),
+            declared: Some(method.clone()),
+            provided_by_object: true,
+            is_specialization: false,
+        });
+    mono.env.generic_impls.insert(
         impl_id,
         HirImpl {
             id: impl_id,
@@ -180,11 +186,12 @@ fn process_instance_callee_does_not_fall_back_to_static_impl_name_lookup() {
     let free_function = generic_identity_for_process_test(free_id, "Box_make");
 
     mono.register_generic_function("Box_make".to_string(), free_function);
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         generic_static_impl_for_process_test("Box", impl_id, method_id),
     );
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("Box_make".to_string(), free_id);
 
@@ -221,6 +228,7 @@ fn process_instance_callee_does_not_fall_back_to_static_impl_name_lookup() {
         panic!("callee should target a monomorphized instance");
     };
     let record = mono
+        .state
         .instances
         .record(instance_id)
         .expect("instance is recorded");
@@ -245,11 +253,11 @@ fn process_static_impl_function_target_is_not_materialized_without_authority() {
         owner: colliding_function_id,
         index: 0,
     };
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         generic_static_impl_for_process_test("Box", impl_id, method_id),
     );
-    mono.generic_functions.insert(
+    mono.env.generic_functions.insert(
         colliding_function_id,
         HirFunction {
             id: colliding_function_id,
@@ -274,7 +282,8 @@ fn process_static_impl_function_target_is_not_materialized_without_authority() {
             is_unsafe: false,
         },
     );
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("wrong_alias".to_string(), colliding_function_id);
     let mut expr = HirExpr {
@@ -311,7 +320,7 @@ fn process_static_impl_function_target_is_not_materialized_without_authority() {
         }) if *id == method_id
     ));
     assert_eq!(target, &Some(HirCallTarget::Function(method_id)));
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
 }
 
 #[test]
@@ -319,7 +328,7 @@ fn process_static_impl_function_value_is_not_materialized_without_authority() {
     let mut mono = Monomorphizer::new();
     let impl_id = DefId::new(CrateId(0), LocalDefId(960));
     let method_id = DefId::new(CrateId(0), LocalDefId(961));
-    mono.generic_impls.insert(
+    mono.env.generic_impls.insert(
         impl_id,
         generic_static_impl_for_process_test("Box", impl_id, method_id),
     );
@@ -338,7 +347,7 @@ fn process_static_impl_function_value_is_not_materialized_without_authority() {
         panic!("static impl function value should remain a resolved var");
     };
     assert_eq!(reference.target, HirVarTarget::Function(method_id));
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
     assert_eq!(expr.ty, Type::function(vec![Type::I64], Type::I64));
 }
 
@@ -378,7 +387,8 @@ fn process_call_does_not_resolve_callee_by_backend_symbol() {
         is_unsafe: false,
     };
     mono.register_generic_function("identity".to_string(), generic_identity);
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("identity".to_string(), identity_id);
 
@@ -408,7 +418,8 @@ fn process_call_does_not_resolve_callee_by_backend_symbol() {
         is_unsafe: false,
     };
     let apply_instance =
-        mono.instances
+        mono.state
+            .instances
             .intern(apply_key.clone(), |id| crate::mono::InstanceRecord {
                 id,
                 origin: apply_key.origin.clone(),
@@ -418,7 +429,8 @@ fn process_call_does_not_resolve_callee_by_backend_symbol() {
                 provided_by_object: false,
                 is_specialization: true,
             });
-    mono.instances
+    mono.state
+        .instances
         .insert_pre_mir_body(apply_instance, apply_body);
     let mut expr = HirExpr {
         kind: HirExprKind::Call(
@@ -443,7 +455,7 @@ fn process_call_does_not_resolve_callee_by_backend_symbol() {
     let HirExprKind::Call(_, args, _) = &expr.kind else {
         panic!("expression should remain a call");
     };
-    assert_eq!(mono.instances.len(), 1);
+    assert_eq!(mono.state.instances.len(), 1);
     assert!(
         matches!(&args[0].kind, HirExprKind::Var(name) if name == "identity"),
         "backend symbols must not recover instance bodies for argument specialization"

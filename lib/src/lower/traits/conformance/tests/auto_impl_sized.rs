@@ -26,7 +26,7 @@ fn auto_impl_sized_uses_marked_trait_id() {
     lowerer
         .items
         .insert_trait_def(empty_trait(sized_id, "Sized"));
-    lowerer.language_items.sized =
+    lowerer.env.language_items.sized =
         Some(crate::language_items::SizedLanguageItems { trait_id: sized_id });
     register_point(&mut lowerer, point_id);
 
@@ -46,7 +46,7 @@ fn auto_impl_sized_uses_marked_renamed_trait_id() {
     lowerer
         .items
         .insert_trait_def(empty_trait(sized_id, "StaticLayout"));
-    lowerer.language_items.sized =
+    lowerer.env.language_items.sized =
         Some(crate::language_items::SizedLanguageItems { trait_id: sized_id });
     register_point(&mut lowerer, point_id);
 
@@ -84,7 +84,7 @@ fn auto_impl_sized_preserves_generic_struct_shape() {
     lowerer
         .items
         .insert_trait_def(empty_trait(sized_id, "Sized"));
-    lowerer.language_items.sized =
+    lowerer.env.language_items.sized =
         Some(crate::language_items::SizedLanguageItems { trait_id: sized_id });
     lowerer.items.insert_structure(HirStruct {
         id: struct_id,
@@ -106,7 +106,7 @@ fn auto_impl_sized_preserves_generic_struct_shape() {
         .resolver
         .item_names_by_id
         .insert(struct_id, "Box".to_string());
-    lowerer.current_def_ids.insert(struct_id);
+    lowerer.env.current_def_ids.insert(struct_id);
 
     lowerer.auto_impl_sized();
 
@@ -137,7 +137,7 @@ fn auto_impl_sized_preserves_generic_enum_shape() {
     lowerer
         .items
         .insert_trait_def(empty_trait(sized_id, "Sized"));
-    lowerer.language_items.sized =
+    lowerer.env.language_items.sized =
         Some(crate::language_items::SizedLanguageItems { trait_id: sized_id });
     lowerer.items.insert_enumeration(HirEnum {
         id: enum_id,
@@ -159,7 +159,7 @@ fn auto_impl_sized_preserves_generic_enum_shape() {
         .resolver
         .item_names_by_id
         .insert(enum_id, "Option".to_string());
-    lowerer.current_def_ids.insert(enum_id);
+    lowerer.env.current_def_ids.insert(enum_id);
 
     lowerer.auto_impl_sized();
 
@@ -191,7 +191,7 @@ fn auto_impl_sized_generates_impls_in_owner_def_id_order() {
     lowerer
         .items
         .insert_trait_def(empty_trait(sized_id, "Sized"));
-    lowerer.language_items.sized =
+    lowerer.env.language_items.sized =
         Some(crate::language_items::SizedLanguageItems { trait_id: sized_id });
     lowerer.items.insert_structure(HirStruct {
         id: high_id,
@@ -211,7 +211,7 @@ fn auto_impl_sized_generates_impls_in_owner_def_id_order() {
             .resolver
             .item_names_by_id
             .insert(id, name.to_string());
-        lowerer.current_def_ids.insert(id);
+        lowerer.env.current_def_ids.insert(id);
     }
 
     lowerer.auto_impl_sized();
@@ -234,7 +234,7 @@ fn auto_impl_sized_skips_foreign_structs_without_current_provenance() {
     lowerer
         .items
         .insert_trait_def(empty_trait(sized_id, "Sized"));
-    lowerer.language_items.sized =
+    lowerer.env.language_items.sized =
         Some(crate::language_items::SizedLanguageItems { trait_id: sized_id });
     lowerer
         .items

@@ -43,7 +43,7 @@ impl Monomorphizer {
         let mut matching = Vec::new();
         let trait_impls = selected_target
             .trait_id()
-            .and_then(|trait_id| self.trait_impls.get(&trait_id).cloned())
+            .and_then(|trait_id| self.env.trait_impls.get(&trait_id).cloned())
             .unwrap_or_default();
         for imp in trait_impls {
             if !Self::impl_matches_method_target(&imp, Some(&selected_target)) {
@@ -125,13 +125,13 @@ impl Monomorphizer {
                 !method.generic_params.is_empty() || !type_generics.is_empty();
             let instance_key = crate::mono::InstanceKey::new(origin.clone(), substitution.clone());
             let backend_symbol = String::new();
-            if let Some(instance_id) = self.instances.get(&instance_key) {
+            if let Some(instance_id) = self.state.instances.get(&instance_key) {
                 if self.rewrite_to_existing_instance_call(expr, args, instance_id) {
                     return Ok(());
                 }
             }
             if !needs_specialization {
-                let instance_id = self.instances.get(&instance_key).unwrap_or_else(|| {
+                let instance_id = self.state.instances.get(&instance_key).unwrap_or_else(|| {
                     self.register_impl_method_instance(&imp, &method.name, &method)
                 });
                 if !self.rewrite_to_existing_instance_call(expr, args, instance_id) {
@@ -143,7 +143,8 @@ impl Monomorphizer {
             }
 
             let instance_id =
-                self.instances
+                self.state
+                    .instances
                     .intern(instance_key, |id| crate::mono::InstanceRecord {
                         id,
                         origin: origin.clone(),
@@ -160,9 +161,9 @@ impl Monomorphizer {
             let receiver_suffix = Self::receiver_mono_suffix(&args[0].ty);
             let specialized_name = format!(
                 "{}_{}_{}_mono_{}",
-                impl_type_name, receiver_suffix, method_name, self.counter
+                impl_type_name, receiver_suffix, method_name, self.state.counter
             );
-            self.counter += 1;
+            self.state.counter += 1;
 
             let specialized_func = self.specialize_impl_method(
                 &method,
@@ -173,7 +174,8 @@ impl Monomorphizer {
                 imp.trait_id,
             );
 
-            self.instances
+            self.state
+                .instances
                 .insert_pre_mir_body(instance_id, specialized_func.clone());
 
             let mut call_args = vec![args[0].clone()];

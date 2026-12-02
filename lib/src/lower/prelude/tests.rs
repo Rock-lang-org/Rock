@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use super::PreludeImports;
+use crate::artifact::ArtifactExport;
 use crate::collect::resolver::ResolverTables;
-use crate::crate_artifact::ArtifactExport;
 use crate::ids::{CrateId, DefId, LocalDefId};
 use crate::lower::items::LowerItems;
 use crate::lower::scope::Scope;

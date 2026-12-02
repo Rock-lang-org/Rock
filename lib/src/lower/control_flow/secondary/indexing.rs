@@ -23,12 +23,13 @@ impl Lowerer {
         let [index] = args.as_slice() else {
             return None;
         };
-        let protocol = self.language_items.index.as_ref()?;
+        let protocol = self.env.language_items.index.as_ref()?;
         if target.trait_id() != Some(protocol.trait_id) {
             return None;
         }
         // Only bracket syntax may be upgraded, never an explicit call to Index.
-        self.body
+        self.traversal
+            .body
             .shared_index_bases
             .get(&(call.span.clone(), index.span.clone()))
             .map(|(base, unsafe_diagnostic)| (base, index, *unsafe_diagnostic))
@@ -133,11 +134,13 @@ impl Lowerer {
         let resolved_index_ty = self.resolve_projection_type(&index.ty);
         let index_protocol = match use_kind {
             ExprUse::Value => self
+                .env
                 .language_items
                 .index
                 .as_ref()
                 .map(|items| (items.trait_id, items.method_id, items.output_id, false)),
             ExprUse::AssignmentPlace => self
+                .env
                 .language_items
                 .index_mut
                 .as_ref()
@@ -291,7 +294,8 @@ impl Lowerer {
                     crate::type_services::display::short_item_name(&selected_method_name)
                 );
                 if index_mutable {
-                    self.diagnostics.push_selection_with_span(message, span.clone());
+                    self.diagnostics
+                        .push_selection_with_span(message, span.clone());
                 } else {
                     unsafe_diagnostic = Some(
                         self.diagnostics
@@ -370,9 +374,10 @@ impl Lowerer {
         };
         let output_ty = self.resolve_selected_projection_type(&selected, &projection);
         if !index_mutable {
-            self.body
-                .shared_index_bases
-                .insert((span.clone(), index.span.clone()), (expr, unsafe_diagnostic));
+            self.traversal.body.shared_index_bases.insert(
+                (span.clone(), index.span.clone()),
+                (expr, unsafe_diagnostic),
+            );
         }
         let method_call = HirExpr {
             ty: Type::Reference {

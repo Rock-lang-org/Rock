@@ -12,7 +12,7 @@ pub use config::{Config, CrateKind, DebugPrint, SourceProvider};
 use crate::analysis;
 use crate::ast::Program;
 use crate::diagnostic::Diagnostics;
-use crate::products::CompilerProducts;
+use crate::artifact::CompilerProducts;
 
 #[derive(Debug, Clone)]
 pub struct CompileOutput {

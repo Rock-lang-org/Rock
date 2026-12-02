@@ -117,7 +117,7 @@ impl Lowerer {
     }
 
     pub(crate) fn wrap_fold_return(&self, mut value: HirExpr) -> HirExpr {
-        for context in self.body.fold_loops() {
+        for context in self.traversal.body.fold_loops() {
             value = context.returned(value);
         }
         value
@@ -131,8 +131,8 @@ impl Lowerer {
         span: Span,
     ) -> HirExpr {
         let (Some(fold), Some(flow)) = (
-            self.language_items.fold.clone(),
-            self.language_items.try_protocol.clone(),
+            self.env.language_items.fold.clone(),
+            self.env.language_items.try_protocol.clone(),
         ) else {
             self.diagnostics.push_with_span(
                 "for loops over this source require the fold and control-flow language protocols"
@@ -293,7 +293,7 @@ impl Lowerer {
                 owner,
                 param_id,
                 span.clone(),
-                self.body.current_source_scope(),
+                self.traversal.body.current_source_scope(),
             );
         }
         let param_ty = Type::Tuple(vec![Type::Unit, element_ty.clone()]);
@@ -313,11 +313,12 @@ impl Lowerer {
             );
             return self.error_expression_at(span);
         }
-        self.body
+        self.traversal
+            .body
             .enter_loop(Some(context.clone()), self.scope.depth() - 1);
         let mut body =
             self.with_body_return_type(callback_ty.clone(), |lowerer| lowerer.lower_block(body));
-        self.body.leave_loop();
+        self.traversal.body.leave_loop();
         body.stmts.push(HirStmt::Expr(context.next()));
         body.ty = callback_ty.clone();
         let destructure = HirExpr {
@@ -403,7 +404,7 @@ impl Lowerer {
                 owner,
                 return_id,
                 span.clone(),
-                self.body.current_source_scope(),
+                self.traversal.body.current_source_scope(),
             );
         }
         let return_name = "$fold_return".to_string();

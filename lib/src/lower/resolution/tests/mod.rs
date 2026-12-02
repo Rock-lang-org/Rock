@@ -1,5 +1,5 @@
 use crate::collect::resolver::ResolverTables;
-use crate::crate_artifact::ArtifactExport;
+use crate::artifact::ArtifactExport;
 use crate::hir::{
     HirBlock, HirEnum, HirExtern, HirFunction, HirImpl, HirImplOwner, HirImplReceiverPattern,
     HirParam, HirStruct, HirTrait, HirVarTarget,

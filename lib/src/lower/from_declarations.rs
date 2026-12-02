@@ -140,14 +140,14 @@ impl Lowerer {
         };
 
         let mut lowerer = Self::from_services(services);
-        lowerer.function_type_vars = function_type_vars;
-        lowerer.infix_precedence = infix_precedence;
-        lowerer.current_def_ids = current_def_ids;
-        lowerer.root_crate_id = indexing_ids.root_crate_id();
+        lowerer.env.function_type_vars = function_type_vars;
+        lowerer.env.infix_precedence = infix_precedence;
+        lowerer.env.current_def_ids = current_def_ids;
+        lowerer.env.root_crate_id = indexing_ids.root_crate_id();
         lowerer.local_def_ids = indexing_ids.into_local_def_ids();
-        lowerer.item_index = item_index;
+        lowerer.env.item_index = item_index;
         lowerer.source_map = source_map;
-        lowerer.language_items = language_items;
+        lowerer.env.language_items = language_items;
         lowerer.refresh_inference_normalization_env();
         lowerer.refresh_type_display_context();
         Ok(lowerer)

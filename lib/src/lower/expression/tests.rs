@@ -244,7 +244,7 @@ fn function_valued_ampersand_records_call_target() {
     lowerer
         .scope
         .define_alias("borrowed".to_string(), function_ty, false);
-    lowerer.infix_precedence.insert("&".to_string(), 5);
+    lowerer.env.infix_precedence.insert("&".to_string(), 5);
 
     let expr = Expression::BinopExpr(
         var_expr("borrowed"),
@@ -308,7 +308,7 @@ fn custom_operator_import_alias_lowers_callee_to_function_id() {
         "ops::|>".to_string(),
         operator_id,
     );
-    lowerer.infix_precedence.insert("|>".to_string(), 5);
+    lowerer.env.infix_precedence.insert("|>".to_string(), 5);
 
     let expr = Expression::BinopExpr(
         int_expr(41),
@@ -347,7 +347,7 @@ fn custom_operator_module_alias_lowers_through_resolver_id() {
         "demo::ops::%%".to_string(),
         function_id,
     );
-    lowerer.infix_precedence.insert("%%".to_string(), 5);
+    lowerer.env.infix_precedence.insert("%%".to_string(), 5);
 
     let expr = Expression::BinopExpr(
         int_expr(1),
@@ -402,7 +402,7 @@ fn custom_operator_module_alias_shadows_root_operator_with_same_symbol() {
         "demo::ops::%%".to_string(),
         module_id,
     );
-    lowerer.infix_precedence.insert("%%".to_string(), 5);
+    lowerer.env.infix_precedence.insert("%%".to_string(), 5);
 
     let expr = Expression::BinopExpr(
         int_expr(1),
@@ -436,7 +436,7 @@ fn custom_operator_scope_local_lowers_callee_to_local_call_target() {
     lowerer
         .scope
         .define_local("%%".to_string(), operator_ty, false, operator_local);
-    lowerer.infix_precedence.insert("%%".to_string(), 5);
+    lowerer.env.infix_precedence.insert("%%".to_string(), 5);
 
     let expr = Expression::BinopExpr(
         int_expr(40),
@@ -509,7 +509,7 @@ fn inherent_impl_custom_operator_call_carries_method_target() {
             methods: HashMap::from([("%%".to_string(), method)]),
         })
         .unwrap();
-    lowerer.infix_precedence.insert("%%".to_string(), 5);
+    lowerer.env.infix_precedence.insert("%%".to_string(), 5);
 
     let left = HirExpr {
         ty: receiver_ty,
@@ -584,7 +584,7 @@ fn custom_operator_impl_selection_uses_canonical_impl_method() {
             methods: HashMap::from([("<&>".to_string(), method)]),
         })
         .unwrap();
-    lowerer.infix_precedence.insert("<&>".to_string(), 5);
+    lowerer.env.infix_precedence.insert("<&>".to_string(), 5);
     let left_ty = lowerer.engine.fresh_type_var();
     lowerer
         .engine
@@ -615,7 +615,7 @@ fn custom_operator_impl_selection_uses_canonical_impl_method() {
 #[test]
 fn missing_concrete_operator_impl_lowers_to_error_typed_expression() {
     let mut lowerer = Lowerer::new_for_test();
-    lowerer.infix_precedence.insert("+".to_string(), 6);
+    lowerer.env.infix_precedence.insert("+".to_string(), 6);
     let expr = Expression::BinopExpr(
         string_expr("left"),
         Operator {
@@ -774,7 +774,7 @@ fn concrete_operator_does_not_select_first_compatible_impl() {
             vec![Type::Bool, Type::I64],
         ))
         .unwrap();
-    lowerer.infix_precedence.insert("%%".to_string(), 5);
+    lowerer.env.infix_precedence.insert("%%".to_string(), 5);
     let left = HirExpr {
         ty: Type::Bool,
         kind: HirExprKind::BoolLiteral(true),

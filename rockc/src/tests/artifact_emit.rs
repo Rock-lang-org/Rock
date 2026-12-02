@@ -108,7 +108,7 @@ fn test_run_config_emits_product_artifact_and_object() {
     assert!(artifact_path.exists());
     assert!(object_path.exists());
     let products =
-        rock_lib::products::CompilerProducts::read_artifact_from_path(&artifact_path).unwrap();
+        rock_lib::artifact::CompilerProducts::read_artifact_from_path(&artifact_path).unwrap();
     let main_id = products.identity_table.export_names["main"];
     assert!(products.interface.functions.contains_key(&main_id));
     assert_eq!(products.link.object_path, Some(PathBuf::from("demo.o")));
@@ -161,7 +161,7 @@ fn test_run_config_emits_colocated_product_artifact_with_relative_object_path() 
     run_config(config).unwrap();
 
     let products =
-        rock_lib::products::CompilerProducts::read_artifact_from_path(&artifact_path).unwrap();
+        rock_lib::artifact::CompilerProducts::read_artifact_from_path(&artifact_path).unwrap();
     assert_eq!(products.link.object_path, Some(PathBuf::from("demo.o")));
 
     let validate_config = Config::try_parse_from([
@@ -219,7 +219,7 @@ fn test_run_config_emits_sibling_layout_product_artifact_with_relative_object_pa
     run_config(dep_config).unwrap();
 
     let products =
-        rock_lib::products::CompilerProducts::read_artifact_from_path(&dep_artifact).unwrap();
+        rock_lib::artifact::CompilerProducts::read_artifact_from_path(&dep_artifact).unwrap();
     assert_eq!(
         products.link.object_path,
         Some(PathBuf::from("objects").join("dep.o"))

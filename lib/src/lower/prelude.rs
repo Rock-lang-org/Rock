@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
+use crate::artifact::ArtifactExport;
 use crate::collect::resolver::ResolverTables;
-use crate::crate_artifact::ArtifactExport;
 use crate::lower::items::LowerItems;
 use crate::lower::scope::Scope;
 

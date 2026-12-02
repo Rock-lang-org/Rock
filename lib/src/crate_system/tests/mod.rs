@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use crate::collect::resolver::ResolverTables;
-use crate::crate_artifact::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
+use crate::artifact::import::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
 use crate::hir::{
     AcceptedHirBlock as HirBlock, AcceptedHirFunction as HirFunction, AcceptedHirImpl as HirImpl,
     AcceptedHirTrait as HirTrait, HirImplOwner,

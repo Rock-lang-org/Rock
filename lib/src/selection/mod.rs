@@ -1,4 +1,5 @@
 mod callable;
+pub(crate) mod coherence;
 mod matching;
 mod service;
 mod types;

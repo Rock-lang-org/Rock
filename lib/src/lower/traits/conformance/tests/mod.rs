@@ -60,5 +60,5 @@ fn register_point(lowerer: &mut Lowerer, point_id: DefId) {
         .resolver
         .item_names_by_id
         .insert(point_id, "Point".to_string());
-    lowerer.current_def_ids.insert(point_id);
+    lowerer.env.current_def_ids.insert(point_id);
 }

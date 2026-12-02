@@ -113,7 +113,7 @@ fn body_lowerer_attaches_bodies_by_source_id_despite_resolver_name_changes() {
         .configure_current_crate(Some("demo"), Some(&config.entry_file));
     lowerer
         .modules
-        .associate_current_crate_module_ids(&lowerer.item_index);
+        .associate_current_crate_module_ids(&lowerer.env.item_index);
 
     let main_id = lowerer.resolve_item_def_id("main").unwrap();
     let left_inline_answer_id = lowerer
@@ -125,6 +125,7 @@ fn body_lowerer_attaches_bodies_by_source_id_despite_resolver_name_changes() {
     let left_answer_id = lowerer.resolve_item_def_id("demo::left::answer").unwrap();
     let right_answer_id = lowerer.resolve_item_def_id("demo::right::answer").unwrap();
     let root_module_id = lowerer
+        .env
         .item_index
         .modules()
         .iter()
@@ -132,23 +133,29 @@ fn body_lowerer_attaches_bodies_by_source_id_despite_resolver_name_changes() {
         .unwrap()
         .module_id;
     let left_inline_id = lowerer
+        .env
         .item_index
         .child_module_id(root_module_id, "left_inline")
         .unwrap();
     let right_inline_id = lowerer
+        .env
         .item_index
         .child_module_id(root_module_id, "right_inline")
         .unwrap();
     assert_ne!(
-        lowerer.item_index.child_module_id(left_inline_id, "shared"),
         lowerer
+            .env
+            .item_index
+            .child_module_id(left_inline_id, "shared"),
+        lowerer
+            .env
             .item_index
             .child_module_id(right_inline_id, "shared"),
         "same child name under different inline parents must retain distinct ModuleIds"
     );
     assert_eq!(
             lowerer
-                .item_index
+                .env.item_index
                 .item_at_source(
                     root_module_id,
                     program
@@ -333,7 +340,7 @@ fn body_lowerer_lowers_source_backed_body_diagnostic_once() {
         .configure_current_crate(Some("demo"), Some(&entry));
     lowerer
         .modules
-        .associate_current_crate_module_ids(&lowerer.item_index);
+        .associate_current_crate_module_ids(&lowerer.env.item_index);
 
     BodyLowerer::new(&mut lowerer).lower_root_and_loaded_modules(&program.module);
 

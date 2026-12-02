@@ -20,7 +20,8 @@ fn process_with_crates_records_current_crate_concrete_function_instance() {
         );
     let ctx = CrateContext::new();
     let mut mono = Monomorphizer::new();
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("main".to_string(), function_id);
 
@@ -241,7 +242,7 @@ fn process_with_crates_does_not_emit_unused_dependency_drop_glue_for_interned_ty
         );
 
     let mut mono = Monomorphizer::new();
-    mono.type_context.intern_type(&Type::Struct {
+    mono.state.type_context.intern_type(&Type::Struct {
         id: box_id,
         args: vec![Type::I32],
     });
@@ -401,7 +402,8 @@ fn process_with_crates_processes_concrete_trait_default_body_before_registration
         );
     let ctx = CrateContext::new();
     let mut mono = Monomorphizer::new();
-    mono.resolver
+    mono.env
+        .resolver
         .item_paths
         .insert("identity".to_string(), generic_id);
 

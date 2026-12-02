@@ -38,11 +38,12 @@ fn drop_materialization_reports_incomplete_receiver_substitution() {
         bounds: HashMap::new().into(),
         methods: HashMap::from([("drop".to_string(), method)]),
     };
-    mono.drop_trait_id = Some(drop_trait_id);
-    mono.drop_method_id = Some(drop_member_id);
-    mono.effective_trait_methods
+    mono.env.drop_trait_id = Some(drop_trait_id);
+    mono.env.drop_method_id = Some(drop_member_id);
+    mono.env
+        .effective_trait_methods
         .insert((impl_id, drop_member_id), method_id);
-    mono.trait_impls.insert(drop_trait_id, vec![imp]);
+    mono.env.trait_impls.insert(drop_trait_id, vec![imp]);
 
     mono.monomorphize_drop_for_type(
         &Type::Struct {
@@ -52,7 +53,7 @@ fn drop_materialization_reports_incomplete_receiver_substitution() {
         None,
     );
 
-    assert!(mono.diagnostics.0.iter().any(|diagnostic| {
+    assert!(mono.state.diagnostics.0.iter().any(|diagnostic| {
         diagnostic
             .message
             .contains("could not resolve complete receiver substitution")
@@ -116,13 +117,16 @@ fn drop_materialization_rejects_differently_specific_matching_impls() {
         bounds: HashMap::new().into(),
         methods: HashMap::from([("drop".to_string(), drop_method(concrete_method_id))]),
     };
-    mono.drop_trait_id = Some(drop_trait_id);
-    mono.drop_method_id = Some(drop_member_id);
-    mono.effective_trait_methods
+    mono.env.drop_trait_id = Some(drop_trait_id);
+    mono.env.drop_method_id = Some(drop_member_id);
+    mono.env
+        .effective_trait_methods
         .insert((generic_impl_id, drop_member_id), generic_method_id);
-    mono.effective_trait_methods
+    mono.env
+        .effective_trait_methods
         .insert((concrete_impl_id, drop_member_id), concrete_method_id);
-    mono.trait_impls
+    mono.env
+        .trait_impls
         .insert(drop_trait_id, vec![generic_impl, concrete_impl]);
 
     mono.monomorphize_drop_for_type(
@@ -133,12 +137,12 @@ fn drop_materialization_rejects_differently_specific_matching_impls() {
         None,
     );
 
-    assert!(mono.diagnostics.0.iter().any(|diagnostic| {
+    assert!(mono.state.diagnostics.0.iter().any(|diagnostic| {
         diagnostic.message.contains("ambiguous Drop implementation")
             && !diagnostic.message.contains("DefId")
             && diagnostic.code == Some(crate::diagnostic::DiagnosticCode::Mono)
     }));
-    assert_eq!(mono.instances.len(), 0);
+    assert_eq!(mono.state.instances.len(), 0);
 }
 
 fn overlapping_trait_impl(
@@ -228,11 +232,14 @@ fn install_overlapping_trait_impls(
         method_name,
         self_receiver,
     );
-    mono.effective_trait_methods
+    mono.env
+        .effective_trait_methods
         .insert((generic_impl_id, member_id), generic_method_id);
-    mono.effective_trait_methods
+    mono.env
+        .effective_trait_methods
         .insert((concrete_impl_id, member_id), concrete_method_id);
-    mono.trait_impls
+    mono.env
+        .trait_impls
         .insert(trait_id, vec![generic_impl, concrete_impl]);
 }
 
@@ -297,7 +304,7 @@ fn static_method_materialization_rejects_differently_specific_matching_impls() {
         member_id,
         &[generic_impl_id, concrete_impl_id],
     );
-    assert_eq!(mono.instances.len(), 0);
+    assert_eq!(mono.state.instances.len(), 0);
 }
 
 #[test]
@@ -319,9 +326,10 @@ fn constructor_trait_selection_mono_resolves_deferred_authority_to_instance() {
         "pure",
         None,
     );
-    mono.effective_trait_methods
+    mono.env
+        .effective_trait_methods
         .insert((impl_id, member_id), method_id);
-    mono.trait_impls.insert(trait_id, vec![imp]);
+    mono.env.trait_impls.insert(trait_id, vec![imp]);
     let target = HirMethodCallTarget::trait_method(
         trait_id,
         member_id,
@@ -337,7 +345,7 @@ fn constructor_trait_selection_mono_resolves_deferred_authority_to_instance() {
         call_target,
         crate::hir::HirCallTarget::Instance(_)
     ));
-    assert_eq!(mono.instances.len(), 1);
+    assert_eq!(mono.state.instances.len(), 1);
 }
 
 #[test]
@@ -398,6 +406,6 @@ fn trait_method_materialization_rejects_differently_specific_matching_impls() {
         member_id,
         &[generic_impl_id, concrete_impl_id],
     );
-    assert_eq!(mono.instances.len(), 0);
+    assert_eq!(mono.state.instances.len(), 0);
     assert!(matches!(expr.kind, HirExprKind::MethodCall(..)));
 }

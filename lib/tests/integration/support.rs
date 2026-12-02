@@ -165,7 +165,7 @@ pub(crate) fn std_cache_entry_is_ready(
     ready_path.is_file()
         && object_path.is_file()
         && artifact_path.is_file()
-        && rock_lib::products::CompilerProducts::read_artifact_from_path(artifact_path).is_ok()
+        && rock_lib::artifact::CompilerProducts::read_artifact_from_path(artifact_path).is_ok()
 }
 
 pub(crate) fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -309,7 +309,7 @@ pub(crate) fn validate_std_cache_payload(dir: &Path) -> Result<(), String> {
             object_path.display()
         ));
     }
-    rock_lib::products::CompilerProducts::read_artifact_from_path(&artifact_path).map(|_| ())
+    rock_lib::artifact::CompilerProducts::read_artifact_from_path(&artifact_path).map(|_| ())
 }
 
 pub(crate) fn std_artifact_path() -> PathBuf {
@@ -375,7 +375,7 @@ pub(crate) fn std_artifact_path() -> PathBuf {
                 .write_artifact_to_path(&build_artifact_path)
                 .expect("Failed to write std product artifact for integration tests");
 
-            rock_lib::products::CompilerProducts::read_artifact_from_path(&build_artifact_path)
+            rock_lib::artifact::CompilerProducts::read_artifact_from_path(&build_artifact_path)
                 .expect("Failed to validate std product artifact for integration tests");
 
             publish_std_cache_dir(&build_dir, &artifact_dir, &ready_path)

@@ -11,18 +11,20 @@ impl Monomorphizer {
     pub(super) fn collect_impls<'a>(&mut self, impls: impl IntoIterator<Item = &'a HirImpl>) {
         for imp in impls {
             if let Some(trait_id) = imp.trait_id {
-                self.trait_impls
+                self.env
+                    .trait_impls
                     .entry(trait_id)
                     .or_insert_with(Vec::new)
                     .push(imp.clone());
             } else {
-                self.generic_impls.insert(imp.id, imp.clone());
+                self.env.generic_impls.insert(imp.id, imp.clone());
             }
         }
     }
 
     pub(super) fn impl_receiver_pattern_matches(&self, imp: &HirImpl, recv_ty: &Type) -> bool {
         if self
+            .env
             .language_items
             .callable_protocols()
             .any(|(_, id, _)| imp.trait_id == Some(id))
@@ -38,7 +40,7 @@ impl Monomorphizer {
         crate::selection::impl_receiver_pattern_substitution(
             imp,
             recv_ty,
-            self.trait_impls.values().flatten(),
+            self.env.trait_impls.values().flatten(),
         )
         .is_some()
     }
@@ -47,10 +49,12 @@ impl Monomorphizer {
         &self,
         impl_id: DefId,
     ) -> Option<&HirImplReceiverPattern> {
-        self.generic_impls
+        self.env
+            .generic_impls
             .get(&impl_id)
             .or_else(|| {
-                self.trait_impls
+                self.env
+                    .trait_impls
                     .values()
                     .flat_map(|impls| impls.iter())
                     .find(|imp| imp.id == impl_id)

@@ -50,7 +50,7 @@ impl TypeLoweringContext for Lowerer {
     }
 
     fn current_trait_name(&self) -> Option<String> {
-        self.item_scope.trait_name().map(str::to_string)
+        self.traversal.item_scope.trait_name().map(str::to_string)
     }
 
     fn resolve_nominal_type(&self, name: &str) -> Option<ResolvedNominalType> {
@@ -82,7 +82,7 @@ impl TypeLoweringContext for Lowerer {
         name: &str,
         span: crate::lexer::Span,
     ) -> Option<crate::types::GenericParamId> {
-        if let Some(context) = self.body.context() {
+        if let Some(context) = self.traversal.body.context() {
             let id = context.generic_param_id(name)?;
             return (context.generic_param_kind(id) == Some(&Kind::Usize)).then_some(id);
         }
@@ -143,7 +143,7 @@ impl TypeLoweringContext for Lowerer {
                 }
             }
         }
-        if let Some(context) = self.body.context() {
+        if let Some(context) = self.traversal.body.context() {
             for (id, kind) in context.generic_param_kinds() {
                 env.register_generic_kind(*id, kind.clone());
             }

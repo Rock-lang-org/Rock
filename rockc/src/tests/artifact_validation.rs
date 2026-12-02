@@ -43,12 +43,12 @@ fn test_run_config_validate_artifact_reports_missing_object_as_file() {
     std::fs::create_dir_all(&base).unwrap();
     let artifact_path = base.join("dep.rkca");
     let object_path = base.join("missing.o");
-    let products = rock_lib::products::CompilerProducts {
+    let products = rock_lib::artifact::CompilerProducts {
         crate_identity: ProductCrateIdentity::local("dep".to_string()),
         identity_table: Default::default(),
-        interface: rock_lib::products::ProductInterface::default(),
+        interface: rock_lib::artifact::ProductInterface::default(),
         bodies: Default::default(),
-        link: rock_lib::products::ProductLinkData {
+        link: rock_lib::artifact::ProductLinkData {
             object_path: Some(PathBuf::from(object_path.file_name().unwrap())),
             records: Default::default(),
         },
@@ -94,12 +94,12 @@ fn test_run_config_validate_artifact_accepts_sibling_root_relative_object() {
     let artifact_path = artifact_dir.join("dep.rkca");
     std::fs::write(object_dir.join("dep.o"), []).unwrap();
 
-    let products = rock_lib::products::CompilerProducts {
-        crate_identity: rock_lib::products::ProductCrateIdentity::local("dep".to_string()),
+    let products = rock_lib::artifact::CompilerProducts {
+        crate_identity: rock_lib::artifact::ProductCrateIdentity::local("dep".to_string()),
         identity_table: Default::default(),
-        interface: rock_lib::products::ProductInterface::default(),
+        interface: rock_lib::artifact::ProductInterface::default(),
         bodies: Default::default(),
-        link: rock_lib::products::ProductLinkData {
+        link: rock_lib::artifact::ProductLinkData {
             object_path: Some(PathBuf::from("objects/dep.o")),
             records: Default::default(),
         },

@@ -18,17 +18,17 @@ impl Monomorphizer {
     }
 
     pub(super) fn register_concrete_function(&mut self, name: String, func: HirFunction) {
-        self.function_names_by_id.entry(func.id).or_insert(name);
-        self.concrete_functions.insert(func.id, func);
+        self.env.function_names_by_id.entry(func.id).or_insert(name);
+        self.env.concrete_functions.insert(func.id, func);
     }
 
     pub(super) fn concrete_function_by_id(&self, id: DefId) -> Option<HirFunction> {
-        self.concrete_functions.get(&id).cloned()
+        self.env.concrete_functions.get(&id).cloned()
     }
 
     pub(super) fn register_generic_function(&mut self, name: String, func: HirFunction) {
-        self.function_names_by_id.entry(func.id).or_insert(name);
-        self.generic_functions.insert(func.id, func);
+        self.env.function_names_by_id.entry(func.id).or_insert(name);
+        self.env.generic_functions.insert(func.id, func);
     }
 
     pub(super) fn register_external_generic_function(&mut self, name: String, func: HirFunction) {
@@ -45,8 +45,8 @@ impl Monomorphizer {
     }
 
     pub(super) fn generic_function_by_id(&self, id: DefId) -> Option<(String, HirFunction)> {
-        let name = self.function_names_by_id.get(&id)?.clone();
-        let func = self.generic_functions.get(&id)?.clone();
+        let name = self.env.function_names_by_id.get(&id)?.clone();
+        let func = self.env.generic_functions.get(&id)?.clone();
         Some((name, func))
     }
 
@@ -58,7 +58,7 @@ impl Monomorphizer {
     }
 
     pub(super) fn lookup_instance_function(&self, instance_id: InstanceId) -> Option<HirFunction> {
-        self.instances.pre_mir_body(instance_id).cloned()
+        self.state.instances.pre_mir_body(instance_id).cloned()
     }
 
     pub(super) fn instance_callable_expr(
@@ -102,7 +102,7 @@ impl Monomorphizer {
         let body = func.clone();
         let is_specialization = hir::function_reads_overflow_policy(func);
 
-        let instance_id = self.instances.intern(key, |id| InstanceRecord {
+        let instance_id = self.state.instances.intern(key, |id| InstanceRecord {
             id,
             origin,
             substitution: Vec::new(),
@@ -111,7 +111,7 @@ impl Monomorphizer {
             provided_by_object: false,
             is_specialization,
         });
-        self.instances.insert_pre_mir_body(instance_id, body);
+        self.state.instances.insert_pre_mir_body(instance_id, body);
         instance_id
     }
 
@@ -126,7 +126,7 @@ impl Monomorphizer {
         if let Some(id) = self.demand_object(&key) {
             return id;
         }
-        if let Some(instance_id) = self.instances.get(&key) {
+        if let Some(instance_id) = self.state.instances.get(&key) {
             return instance_id;
         }
         let backend_symbol = String::new();
@@ -134,7 +134,7 @@ impl Monomorphizer {
         // Every compilation keeps its own copy, resolved with its own policy.
         let is_specialization = hir::function_reads_overflow_policy(method);
 
-        let instance_id = self.instances.intern(key, |id| InstanceRecord {
+        let instance_id = self.state.instances.intern(key, |id| InstanceRecord {
             id,
             origin,
             substitution: Vec::new(),
@@ -146,7 +146,7 @@ impl Monomorphizer {
             provided_by_object: false,
             is_specialization,
         });
-        self.instances.insert_pre_mir_body(instance_id, body);
+        self.state.instances.insert_pre_mir_body(instance_id, body);
         instance_id
     }
 
@@ -167,14 +167,14 @@ impl Monomorphizer {
             method: method.id,
         };
         let key = InstanceKey::new(origin.clone(), Vec::new());
-        if let Some(instance_id) = self.instances.get(&key) {
+        if let Some(instance_id) = self.state.instances.get(&key) {
             return instance_id;
         }
         let backend_symbol = String::new();
         let body = method.clone();
         let is_specialization = hir::function_reads_overflow_policy(method);
 
-        let instance_id = self.instances.intern(key, |id| InstanceRecord {
+        let instance_id = self.state.instances.intern(key, |id| InstanceRecord {
             id,
             origin,
             substitution: Vec::new(),
@@ -186,7 +186,7 @@ impl Monomorphizer {
             provided_by_object: false,
             is_specialization,
         });
-        self.instances.insert_pre_mir_body(instance_id, body);
+        self.state.instances.insert_pre_mir_body(instance_id, body);
         instance_id
     }
 }

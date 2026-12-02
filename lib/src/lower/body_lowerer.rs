@@ -17,6 +17,7 @@ impl<'a> BodyLowerer<'a> {
     pub(crate) fn lower_root_and_loaded_modules(&mut self, root_module: &ast::Module) {
         let Some(root_module_id) = self
             .lowerer
+            .env
             .item_index
             .modules()
             .iter()
@@ -46,7 +47,7 @@ impl<'a> BodyLowerer<'a> {
             .lowerer
             .items
             .functions()
-            .filter_map(|(id, _)| self.lowerer.current_def_ids.contains(&id).then_some(id))
+            .filter_map(|(id, _)| self.lowerer.env.current_def_ids.contains(&id).then_some(id))
             .collect::<BTreeSet<_>>();
         nodes.extend(
             self.lowerer
@@ -55,6 +56,7 @@ impl<'a> BodyLowerer<'a> {
                 .flat_map(|(_, trait_def)| trait_def.methods.values())
                 .filter_map(|method| {
                     self.lowerer
+                        .env
                         .current_def_ids
                         .contains(&method.id)
                         .then_some(method.id)
@@ -67,18 +69,20 @@ impl<'a> BodyLowerer<'a> {
                 .flat_map(|(_, impl_def)| impl_def.methods.values())
                 .filter_map(|method| {
                     self.lowerer
+                        .env
                         .current_def_ids
                         .contains(&method.id)
                         .then_some(method.id)
                 }),
         );
-        self.lowerer.inference_sccs = crate::lower::inference_scc::components(&nodes, &edges);
+        self.lowerer.env.inference_sccs = crate::lower::inference_scc::components(&nodes, &edges);
         for (_, trait_def) in self.lowerer.items.trait_defs() {
             for method in trait_def.methods.values() {
-                if !self.lowerer.current_def_ids.contains(&method.id) {
+                if !self.lowerer.env.current_def_ids.contains(&method.id) {
                     continue;
                 }
                 self.lowerer
+                    .env
                     .inference_sccs
                     .entry(method.id)
                     .or_insert(method.id);
@@ -86,17 +90,18 @@ impl<'a> BodyLowerer<'a> {
         }
         for (_, impl_def) in self.lowerer.items.impl_defs() {
             for method in impl_def.methods.values() {
-                if !self.lowerer.current_def_ids.contains(&method.id) {
+                if !self.lowerer.env.current_def_ids.contains(&method.id) {
                     continue;
                 }
                 self.lowerer
+                    .env
                     .inference_sccs
                     .entry(method.id)
                     .or_insert(method.id);
             }
         }
-        self.lowerer.inference_scc_order =
-            crate::lower::inference_scc::dependency_order(&self.lowerer.inference_sccs, &edges);
+        self.lowerer.env.inference_scc_order =
+            crate::lower::inference_scc::dependency_order(&self.lowerer.env.inference_sccs, &edges);
 
         self.lower_module(root_module, root_module_id);
         self.lower_loaded_modules();
@@ -305,7 +310,7 @@ fn collect_module_edges(
         let ast::TopLevel::FunctionDecl(function) = top_level else {
             continue;
         };
-        let Some(record) = lowerer.item_index.item_at_source(module_id, ordinal) else {
+        let Some(record) = lowerer.env.item_index.item_at_source(module_id, ordinal) else {
             continue;
         };
         let function_id = record.def_id;
@@ -352,7 +357,7 @@ fn collect_module_edges(
         let ast::TopLevel::Impl(implementation) = top_level else {
             continue;
         };
-        let Some(record) = lowerer.item_index.item_at_source(module_id, ordinal) else {
+        let Some(record) = lowerer.env.item_index.item_at_source(module_id, ordinal) else {
             continue;
         };
         let Some(impl_def) = lowerer.items.impl_def(record.def_id) else {
@@ -409,7 +414,10 @@ fn collect_module_edges(
         let Some(name) = module_decl.0.name.as_ref() else {
             continue;
         };
-        let Some(child_module_id) = lowerer.item_index.child_module_id(module_id, &name.name)
+        let Some(child_module_id) = lowerer
+            .env
+            .item_index
+            .child_module_id(module_id, &name.name)
         else {
             let _ = ordinal;
             continue;

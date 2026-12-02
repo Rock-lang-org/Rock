@@ -5,7 +5,8 @@ fn monomorphize_standalone_method_call_without_selected_target_does_not_speciali
     let mut mono = Monomorphizer::new();
     let impl_id = def_id(90);
     let method_id = def_id(91);
-    mono.generic_impls
+    mono.env
+        .generic_impls
         .insert(impl_id, generic_map_impl("Option", impl_id, method_id));
     let (recv, func_arg, mut expr) = map_expr_for_type("Option");
 
@@ -21,7 +22,7 @@ fn monomorphize_standalone_method_call_without_selected_target_does_not_speciali
         matches!(expr.kind, HirExprKind::MethodCall(..)),
         "targetless standalone methods must not specialize by type and method name"
     );
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
 }
 
 #[test]
@@ -31,7 +32,7 @@ fn monomorphize_trait_method_call_without_selected_target_does_not_specialize_by
     let trait_id = def_id(93);
     let method_id = def_id(94);
     let method = option_println_method(impl_id, method_id);
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         trait_id,
         vec![HirImpl {
             id: impl_id,
@@ -80,7 +81,7 @@ fn monomorphize_trait_method_call_without_selected_target_does_not_specialize_by
         matches!(expr.kind, HirExprKind::MethodCall(..)),
         "targetless trait methods must not specialize by receiver and method name"
     );
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
 }
 
 #[test]
@@ -89,7 +90,7 @@ fn monomorphize_trait_method_call_rejects_target_without_trait_identity() {
     let impl_id = def_id(96);
     let method_id = def_id(97);
     let method = option_println_method(impl_id, method_id);
-    mono.trait_impls.insert(
+    mono.env.trait_impls.insert(
         def_id(98),
         vec![HirImpl {
             id: impl_id,
@@ -133,5 +134,5 @@ fn monomorphize_trait_method_call_rejects_target_without_trait_identity() {
     ));
 
     assert!(matches!(expr.kind, HirExprKind::MethodCall(..)));
-    assert!(mono.instances.records().next().is_none());
+    assert!(mono.state.instances.records().next().is_none());
 }

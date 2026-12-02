@@ -24,7 +24,7 @@ impl Lowerer {
         if let ([ast::IdentOrType::Type(ast::ParseType::Type(name))], true) =
             (inst.name.path.as_slice(), inst.fields.is_empty())
         {
-            let const_param = self.body.context().and_then(|context| {
+            let const_param = self.traversal.body.context().and_then(|context| {
                 let id = context.generic_param_id(&name.name)?;
                 (context.generic_param_kind(id) == Some(&crate::type_services::kind::Kind::Usize))
                     .then_some(id)
@@ -145,8 +145,9 @@ impl Lowerer {
                     crate::source_map::SourceSymbol::Definition(hir_struct.id),
                 );
             }
-            let current_impl_matches = self.item_scope.struct_impl() == Some(type_name.as_str())
-                || self.item_scope.struct_impl().is_some_and(|name| {
+            let current_impl_matches = self.traversal.item_scope.struct_impl()
+                == Some(type_name.as_str())
+                || self.traversal.item_scope.struct_impl().is_some_and(|name| {
                     crate::lower::resolution::LowerResolutionContext::new(self)
                         .resolve_item_id(name)
                         .is_some_and(|id| id == hir_struct.id)

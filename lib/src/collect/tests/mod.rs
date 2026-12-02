@@ -7,7 +7,7 @@ use crate::ast::{
     FunctionDecl, FunctionSig, Ident, Impl, LambdaArrowKind, LambdaDecl, Module, ModuleDecl,
     ParseType, ParseTypeInner, Pattern, PatternKind, Program, StructDecl, TopLevel,
 };
-use crate::crate_artifact::{ArtifactCrateInterface, ArtifactExport};
+use crate::artifact::import::{ArtifactCrateInterface, ArtifactExport};
 use crate::hir::{
     HirBlock, HirEnum, HirFunction, HirFunctionSig, HirMethodLocation, HirStruct, HirTrait,
 };
@@ -16,7 +16,7 @@ use crate::language_items::{
     DropLanguageItems, LanguageItems, SizedLanguageItems, TryLanguageItems,
 };
 use crate::lexer::Span;
-use crate::products::{
+use crate::artifact::{
     CompilerProducts, ProductCrateIdentity, ProductDefId, ProductLinkData, ProductSourceFingerprint,
 };
 use crate::type_services::kind::Kind;

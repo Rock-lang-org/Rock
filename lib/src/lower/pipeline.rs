@@ -6,9 +6,9 @@ use crate::infer::PartialHir;
 use crate::lower::body_lowerer::BodyLowerer;
 use crate::lower::module_context::ModuleLoweringContext;
 use crate::lower::session::LoweringSessionServices;
+use crate::lower::traits::coherence::CoherencePhase;
 use crate::lower::traits::conformance::TraitConformancePhase;
 use crate::lower::{Lowerer, ResolveError};
-use crate::traits::coherence::CoherencePhase;
 
 pub(crate) struct LoweringPipeline<'a> {
     program: &'a ast::Program,
@@ -49,6 +49,7 @@ impl<'a> LoweringPipeline<'a> {
     fn prepare_traits(&self, lowerer: &mut Lowerer) {
         TraitConformancePhase::prepare_explicit_method_selection(lowerer);
         let Some(root_module_id) = lowerer
+            .env
             .item_index
             .modules()
             .iter()
@@ -92,16 +93,16 @@ impl<'a> LoweringPipeline<'a> {
             externs,
             type_aliases,
             engine: lowerer.engine,
-            function_type_vars: lowerer.function_type_vars,
+            function_type_vars: lowerer.env.function_type_vars,
             constraint_store: lowerer.constraint_store,
             resolver: lowerer.resolver,
-            current_def_ids: lowerer.current_def_ids,
-            root_crate_id: lowerer.root_crate_id,
+            current_def_ids: lowerer.env.current_def_ids,
+            root_crate_id: lowerer.env.root_crate_id,
             local_def_ids: lowerer.local_def_ids,
-            language_items: lowerer.language_items,
-            imported_effective_trait_methods: lowerer.imported_effective_trait_methods,
-            inference_sccs: lowerer.inference_sccs.clone(),
-            inference_scc_order: lowerer.inference_scc_order,
+            language_items: lowerer.env.language_items,
+            imported_effective_trait_methods: lowerer.env.imported_effective_trait_methods,
+            inference_sccs: lowerer.env.inference_sccs.clone(),
+            inference_scc_order: lowerer.env.inference_scc_order,
             source_map: lowerer.source_map,
         })
     }

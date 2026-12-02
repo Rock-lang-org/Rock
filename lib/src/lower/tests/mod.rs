@@ -3,7 +3,7 @@ use crate::ast::{Ident, IdentOrType, IdentifierPath, Program};
 use crate::collect::item_index::{IndexingIds, ItemIndex};
 use crate::collect::resolver::ResolverTables;
 use crate::collect::{DeclarationItems, DeclarationTypeVars, Declarations};
-use crate::crate_artifact::ArtifactExport;
+use crate::artifact::ArtifactExport;
 use crate::crate_system::CrateContext;
 use crate::ids::{DefId, LocalDefId, ModuleId};
 

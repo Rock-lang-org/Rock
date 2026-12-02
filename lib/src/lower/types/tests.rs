@@ -406,7 +406,10 @@ fn test_lower_parse_fixed_array_type_preserves_length_without_error() {
 fn lower_parse_type_creates_implicit_generic_only_in_open_context() {
     let owner = def_id(60);
     let mut lowerer = Lowerer::new_for_test();
-    let _open_frame = lowerer.item_scope.enter_open_generics(owner, Vec::new());
+    let _open_frame = lowerer
+        .traversal
+        .item_scope
+        .enter_open_generics(owner, Vec::new());
 
     let ty = lowerer.lower_parse_type(&named_type("T"));
 
@@ -427,6 +430,7 @@ fn lower_parse_type_rejects_implicit_generic_in_closed_item_and_body_scopes() {
     let owner = def_id(61);
     let mut lowerer = Lowerer::new_for_test();
     let _closed_frame = lowerer
+        .traversal
         .item_scope
         .enter_generics(owner, vec!["T".to_string()]);
 

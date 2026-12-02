@@ -200,7 +200,7 @@ fn rejects_all_symbolic_length_forms_in_body_only_types() {
             mono.register_function_instance("body_only", &function(body));
             mono.check_instance_array_lengths();
             assert!(
-                mono.diagnostics.return_if_err().is_err(),
+                mono.state.diagnostics.return_if_err().is_err(),
                 "{len:?}, case {case}"
             );
         }
@@ -214,7 +214,7 @@ fn permits_concrete_body_lengths_including_zero() {
             let mut mono = Monomorphizer::new();
             mono.register_function_instance("body_only", &function(body));
             mono.check_instance_array_lengths();
-            assert!(mono.diagnostics.return_if_err().is_ok());
+            assert!(mono.state.diagnostics.return_if_err().is_ok());
         }
     }
 }
@@ -234,9 +234,9 @@ fn preserves_symbolic_generic_templates_outside_instance_registry() {
     let mut mono = Monomorphizer::new();
     mono.register_generic_function("template".to_string(), template);
     mono.check_instance_array_lengths();
-    assert!(mono.diagnostics.return_if_err().is_ok());
+    assert!(mono.state.diagnostics.return_if_err().is_ok());
     assert!(matches!(
-        mono.generic_functions[&id()].body.ty,
+        mono.env.generic_functions[&id()].body.ty,
         Type::Array(_, ArrayLen::Param(_))
     ));
 }
@@ -256,14 +256,14 @@ fn diagnoses_symbol_substitutions_before_using_recovery_identity() {
     let first = mono.backend_symbol_for_origin(&origin, &[a]);
     let second = mono.backend_symbol_for_origin(&origin, &[b]);
     assert_ne!(first, second);
-    assert!(mono.diagnostics.return_if_err().is_err());
+    assert!(mono.state.diagnostics.return_if_err().is_err());
 }
 
 #[test]
 fn validates_substituted_nominal_fields_reached_only_from_body() {
     for args in [Vec::new(), vec![Type::ConstValue(3)]] {
         let mut mono = Monomorphizer::new();
-        mono.nominal_field_types.insert(
+        mono.env.nominal_field_types.insert(
             id(),
             vec![Type::Array(
                 Box::new(Type::I64),
@@ -283,7 +283,7 @@ fn validates_substituted_nominal_fields_reached_only_from_body() {
         };
         mono.register_function_instance("body_only", &function(body));
         mono.check_instance_array_lengths();
-        assert_eq!(mono.diagnostics.return_if_err().is_ok(), valid);
+        assert_eq!(mono.state.diagnostics.return_if_err().is_ok(), valid);
     }
 }
 
@@ -317,7 +317,7 @@ fn distinct_bound_constructor_lengths_have_distinct_symbol_identities() {
     let first = mono.backend_symbol_for_origin(&origin, &ids[..1]);
     let second = mono.backend_symbol_for_origin(&origin, &ids[1..]);
     assert_ne!(first, second);
-    assert!(mono.diagnostics.return_if_err().is_ok());
+    assert!(mono.state.diagnostics.return_if_err().is_ok());
 }
 
 #[test]
@@ -325,7 +325,7 @@ fn rejects_invalid_substitution_on_object_provided_instance_without_body() {
     let mut mono = Monomorphizer::new();
     let ty = mono.intern_type(&Type::Array(Box::new(Type::I64), ArrayLen::Error));
     let origin = crate::mono::InstanceOrigin::Function(id());
-    mono.instances.intern(
+    mono.state.instances.intern(
         crate::mono::InstanceKey::new(origin.clone(), vec![ty]),
         |instance| {
             crate::mono::InstanceRecord::new(
@@ -340,7 +340,7 @@ fn rejects_invalid_substitution_on_object_provided_instance_without_body() {
         },
     );
     mono.check_instance_array_lengths();
-    assert!(mono.diagnostics.return_if_err().is_err());
+    assert!(mono.state.diagnostics.return_if_err().is_err());
 }
 
 #[test]
@@ -349,6 +349,7 @@ fn h3_invalid_bodies_and_closures_never_receive_backend_symbols() {
         let mut mono = Monomorphizer::new();
         let instance = mono.register_function_instance("body_only", &function(body));
         assert!(mono
+            .state
             .instances
             .record(instance)
             .unwrap()
@@ -356,8 +357,9 @@ fn h3_invalid_bodies_and_closures_never_receive_backend_symbols() {
             .backend_symbol
             .is_empty());
         mono.finish_instance_symbols();
-        assert!(mono.diagnostics.return_if_err().is_err());
+        assert!(mono.state.diagnostics.return_if_err().is_err());
         assert!(mono
+            .state
             .instances
             .record(instance)
             .unwrap()
@@ -378,6 +380,7 @@ fn h3_valid_symbols_remain_identical_after_deferred_materialization() {
     let expected = mono.backend_symbol_for_function("body_only", &origin, &[]);
     let instance = mono.register_function_instance("body_only", &function);
     assert!(mono
+        .state
         .instances
         .record(instance)
         .unwrap()
@@ -385,9 +388,10 @@ fn h3_valid_symbols_remain_identical_after_deferred_materialization() {
         .backend_symbol
         .is_empty());
     mono.finish_instance_symbols();
-    assert!(mono.diagnostics.return_if_err().is_ok());
+    assert!(mono.state.diagnostics.return_if_err().is_ok());
     assert_eq!(
-        mono.instances
+        mono.state
+            .instances
             .record(instance)
             .unwrap()
             .symbols
@@ -404,7 +408,7 @@ fn h3_recursive_nominals_check_distinct_const_instantiations_and_exact_cycles() 
     };
     for next_arg in [Type::Error, Type::ConstValue(2)] {
         let mut mono = Monomorphizer::new();
-        mono.nominal_field_types.insert(
+        mono.env.nominal_field_types.insert(
             id(),
             vec![
                 Type::Array(Box::new(Type::I64), ArrayLen::Param(param)),
@@ -427,11 +431,12 @@ fn h3_recursive_nominals_check_distinct_const_instantiations_and_exact_cycles() 
         let instance = mono.register_function_instance("recursive", &function(body));
         mono.finish_instance_symbols();
         assert_eq!(
-            mono.diagnostics.return_if_err().is_ok(),
+            mono.state.diagnostics.return_if_err().is_ok(),
             next_arg != Type::Error
         );
         assert_eq!(
-            mono.instances
+            mono.state
+                .instances
                 .record(instance)
                 .unwrap()
                 .symbols
@@ -449,7 +454,7 @@ fn h3_unbounded_distinct_nominal_expansion_fails_closed() {
         index: 0,
     };
     let mut mono = Monomorphizer::new();
-    mono.nominal_field_types.insert(
+    mono.env.nominal_field_types.insert(
         id(),
         vec![Type::Pointer(Box::new(Type::Struct {
             id: id(),
@@ -465,8 +470,9 @@ fn h3_unbounded_distinct_nominal_expansion_fails_closed() {
     };
     mono.register_function_instance("growing", &function(body));
     mono.finish_instance_symbols();
-    assert!(mono.diagnostics.return_if_err().is_err());
+    assert!(mono.state.diagnostics.return_if_err().is_err());
     assert!(mono
+        .state
         .diagnostics
         .contains("128 distinct nested nominal instantiations"));
 }
@@ -481,7 +487,7 @@ fn h3_phantom_substitutions_and_declared_signatures_are_validated_before_symbols
             ty: Type::Unit,
         });
         declared.ret_type = invalid.clone();
-        mono.nominal_field_types.insert(id(), vec![invalid]);
+        mono.env.nominal_field_types.insert(id(), vec![invalid]);
         let argument = mono.intern_type(&Type::Struct {
             id: id(),
             args: Vec::new(),
@@ -492,7 +498,7 @@ fn h3_phantom_substitutions_and_declared_signatures_are_validated_before_symbols
         } else {
             vec![argument]
         };
-        let instance = mono.instances.intern(
+        let instance = mono.state.instances.intern(
             crate::mono::InstanceKey::new(origin.clone(), substitution.clone()),
             |instance| {
                 crate::mono::InstanceRecord::new(
@@ -506,7 +512,7 @@ fn h3_phantom_substitutions_and_declared_signatures_are_validated_before_symbols
                 )
             },
         );
-        mono.instances.insert_pre_mir_body(
+        mono.state.instances.insert_pre_mir_body(
             instance,
             function(HirBlock {
                 stmts: Vec::new(),
@@ -514,8 +520,9 @@ fn h3_phantom_substitutions_and_declared_signatures_are_validated_before_symbols
             }),
         );
         mono.finish_instance_symbols();
-        assert!(mono.diagnostics.return_if_err().is_err());
+        assert!(mono.state.diagnostics.return_if_err().is_err());
         assert!(mono
+            .state
             .instances
             .record(instance)
             .unwrap()
