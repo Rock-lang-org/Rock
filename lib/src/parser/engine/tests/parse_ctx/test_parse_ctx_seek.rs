@@ -16,3 +16,19 @@ fn test_parse_ctx_seek() {
     // Seek should not consume the token
     assert_eq!(ctx.len(), 2);
 }
+
+#[test]
+fn test_parse_ctx_seek_nth_at_len_returns_unexpected_eof() {
+    let ctx = make_ctx("foo bar");
+    let len = ctx.len();
+
+    assert!(ctx.seek_nth(len - 1).is_ok());
+    assert!(matches!(
+        ctx.seek_nth(len),
+        Err(crate::parser::ParseError::UnexpectedEOF(_))
+    ));
+    assert!(matches!(
+        ctx.seek_nth(len + 1),
+        Err(crate::parser::ParseError::UnexpectedEOF(_))
+    ));
+}

@@ -187,7 +187,7 @@ impl ParseCtx<'_> {
             return Err(ParseError::UnexpectedIndent(level, span.clone()));
         }
 
-        if self.tokens.len() < n {
+        if self.tokens.len() <= n {
             return Err(ParseError::UnexpectedEOF(self.eof_span()));
         }
 

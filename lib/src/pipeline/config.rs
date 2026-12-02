@@ -14,20 +14,22 @@ pub enum DebugPrint {
     Llvm,
 }
 
-impl From<&str> for DebugPrint {
-    fn from(s: &str) -> Self {
+impl std::str::FromStr for DebugPrint {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "ast" => DebugPrint::Ast,
-            "ast-full" => DebugPrint::AstFull,
-            "expanded" => DebugPrint::Expanded,
-            "tokens" => DebugPrint::Tokens,
-            "hir" => DebugPrint::Hir,
-            "mir" => DebugPrint::Mir,
-            "llvm" => DebugPrint::Llvm,
-            _ => panic!(
+            "ast" => Ok(DebugPrint::Ast),
+            "ast-full" => Ok(DebugPrint::AstFull),
+            "expanded" => Ok(DebugPrint::Expanded),
+            "tokens" => Ok(DebugPrint::Tokens),
+            "hir" => Ok(DebugPrint::Hir),
+            "mir" => Ok(DebugPrint::Mir),
+            "llvm" => Ok(DebugPrint::Llvm),
+            _ => Err(format!(
                 "Unknown debug print: {}\nValid options are: ast, ast-full, expanded, tokens, hir, mir, llvm",
                 s
-            ),
+            )),
         }
     }
 }
