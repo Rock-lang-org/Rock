@@ -608,3 +608,20 @@ fn type_context_uses_identities_for_nominal_generic_projection_and_type_vars() {
         })
     );
 }
+
+#[test]
+fn type_context_clone_preserves_id_counter_and_hkt_gate() {
+    let mut context = TypeContext::new();
+    let i64_id = context.intern_type(&Type::I64);
+    let str_id = context.intern_type(&Type::Str);
+    context.accepting_normalized_hkt = true;
+
+    let mut cloned = context.clone();
+    assert_eq!(cloned.ids.next_raw(), context.ids.next_raw());
+    assert!(cloned.accepting_normalized_hkt);
+    assert_eq!(cloned.id_for_type(&Type::I64), Some(i64_id));
+    assert_eq!(cloned.id_for_type(&Type::Str), Some(str_id));
+
+    let next_id = cloned.intern_type(&Type::Bool);
+    assert_eq!(next_id.index(), 2);
+}

@@ -103,17 +103,12 @@ pub struct TypeContext {
 
 impl Clone for TypeContext {
     fn clone(&self) -> Self {
-        let mut ids = IdGen::new();
-        for _ in 0..self.tys.len() {
-            ids.fresh();
-        }
-
         Self {
             tys: self.tys.clone(),
             kinds: self.kinds.clone(),
             interned: self.interned.clone(),
-            ids,
-            accepting_normalized_hkt: false,
+            ids: IdGen::with_next_raw(self.ids.next_raw()),
+            accepting_normalized_hkt: self.accepting_normalized_hkt,
             normalization_env: self.normalization_env.clone(),
         }
     }

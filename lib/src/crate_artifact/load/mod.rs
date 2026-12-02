@@ -33,9 +33,9 @@ pub(super) struct ProductIdentityRemap {
 
 impl ProductIdentityRemap {
     pub(super) fn from_products(
-        ctx: &mut CrateContext,
+        ctx: &CrateContext,
         products: &CompilerProducts,
-    ) -> Result<Self, String> {
+    ) -> Result<(Self, crate::crate_system::StagedProductCrateIds), String> {
         let local_crate = products.identity_table.local_crate.ok_or_else(|| {
             format!(
                 "Product artifact for crate '{}' has no local product crate ID",
@@ -43,10 +43,11 @@ impl ProductIdentityRemap {
             )
         })?;
 
+        let mut staged_ids = ctx.stage_product_crate_ids();
         let mut crate_ids = BTreeMap::new();
         crate_ids.insert(
             local_crate,
-            ctx.consumer_crate_id_for_product_identity(&products.crate_identity),
+            staged_ids.resolve_or_allocate(ctx, &products.crate_identity),
         );
 
         for (product_crate_id, identity) in &products.identity_table.dependencies {
@@ -59,11 +60,7 @@ impl ProductIdentityRemap {
                 ));
             }
 
-            if let Some(loaded_identity) = ctx
-                .product_crate_ids
-                .keys()
-                .find(|loaded_identity| loaded_identity.name == identity.name)
-            {
+            if let Some(loaded_identity) = staged_ids.find_by_name(ctx, &identity.name) {
                 if loaded_identity != identity {
                     return Err(format!(
                         "Product artifact dependency identity mismatch for crate '{}': artifact expects {:?}, loaded {:?}",
@@ -74,14 +71,17 @@ impl ProductIdentityRemap {
 
             crate_ids.insert(
                 *product_crate_id,
-                ctx.consumer_crate_id_for_product_identity(identity),
+                staged_ids.resolve_or_allocate(ctx, identity),
             );
         }
 
-        Ok(Self {
-            local_crate,
-            crate_ids,
-        })
+        Ok((
+            Self {
+                local_crate,
+                crate_ids,
+            },
+            staged_ids,
+        ))
     }
 
     pub(super) fn def_id(&self, id: ProductDefId) -> Result<DefId, String> {
@@ -113,26 +113,27 @@ impl CrateContext {
         context: &mut crate::type_context::TypeContext,
     ) -> Result<(), String> {
         let header = ProductArtifactHeader::read_from_path_bounded(&artifact_path)?;
-        let products =
-            PortableProductArtifact::read_payload_from_path_bounded(&artifact_path, &header)?
-                .into_products()?;
-        let mut staged_crate_context = self.clone();
-        let remap = ProductIdentityRemap::from_products(&mut staged_crate_context, &products)?;
-        let extern_record =
-            extern_crate_from_products(&products, &artifact_path, &remap, &staged_crate_context)?;
-        let mut staged_context = context.clone();
-        intern_loaded_extern_crate_types(&extern_record, Some(&mut staged_context))?;
-        staged_crate_context.add_extern_crate(extern_record)?;
-
-        *self = staged_crate_context;
-        *context = staged_context;
-
-        Ok(())
+        self.load_product_artifact_from_header_inner(None, artifact_path, &header, Some(context))
     }
 
     pub(crate) fn load_product_artifact_from_header_as_with_type_context(
         &mut self,
         expected_name: &str,
+        artifact_path: PathBuf,
+        header: &ProductArtifactHeader,
+        context: Option<&mut crate::type_context::TypeContext>,
+    ) -> Result<(), String> {
+        self.load_product_artifact_from_header_inner(
+            Some(expected_name),
+            artifact_path,
+            header,
+            context,
+        )
+    }
+
+    fn load_product_artifact_from_header_inner(
+        &mut self,
+        expected_name: Option<&str>,
         artifact_path: PathBuf,
         header: &ProductArtifactHeader,
         context: Option<&mut crate::type_context::TypeContext>,
@@ -143,27 +144,28 @@ impl CrateContext {
         timer.lap("extern/decode");
         let products = portable.into_products()?;
         timer.lap("extern/products");
-        let crate_name = products.crate_identity.name.clone();
-        if crate_name != expected_name {
-            return Err(format!(
-                "Product artifact {} declares crate '{}', but --extern-artifact used name '{}'",
-                artifact_path.display(),
-                crate_name,
-                expected_name
-            ));
+        if let Some(expected_name) = expected_name {
+            let crate_name = &products.crate_identity.name;
+            if crate_name != expected_name {
+                return Err(format!(
+                    "Product artifact {} declares crate '{}', but --extern-artifact used name '{}'",
+                    artifact_path.display(),
+                    crate_name,
+                    expected_name
+                ));
+            }
         }
 
-        let mut staged_crate_context = self.clone();
-        let remap = ProductIdentityRemap::from_products(&mut staged_crate_context, &products)?;
-        let extern_record =
-            extern_crate_from_products(&products, &artifact_path, &remap, &staged_crate_context)?;
+        // Stage only newly minted crate-ID mappings so rollback on error never
+        // clones previously loaded ExternCrateRecords.
+        let (remap, staged_ids) = ProductIdentityRemap::from_products(self, &products)?;
+        let extern_record = extern_crate_from_products(&products, &artifact_path, &remap, self)?;
         timer.lap("extern/remap");
         let mut staged_context = context.as_deref().cloned();
         intern_loaded_extern_crate_types(&extern_record, staged_context.as_mut())?;
         timer.lap("extern/intern");
-        staged_crate_context.add_extern_crate(extern_record)?;
-
-        *self = staged_crate_context;
+        self.add_extern_crate(extern_record)?;
+        staged_ids.commit(self);
         if let (Some(context), Some(staged)) = (context, staged_context) {
             *context = staged;
         }

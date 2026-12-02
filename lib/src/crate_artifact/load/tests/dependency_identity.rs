@@ -46,9 +46,11 @@ fn product_crate_id_remap_reuses_shared_transitive_dependency_identity() {
         .insert(ProductCrateId(1), shared);
 
     let mut ctx = CrateContext::new();
-    let first_remap = super::super::ProductIdentityRemap::from_products(&mut ctx, &first).unwrap();
-    let second_remap =
-        super::super::ProductIdentityRemap::from_products(&mut ctx, &second).unwrap();
+    let (first_remap, first_staged) =
+        super::super::ProductIdentityRemap::from_products(&ctx, &first).unwrap();
+    first_staged.commit(&mut ctx);
+    let (second_remap, _second_staged) =
+        super::super::ProductIdentityRemap::from_products(&ctx, &second).unwrap();
 
     assert_ne!(
         first_remap.crate_ids[&ProductCrateId(0)],
@@ -159,4 +161,12 @@ fn load_product_artifact_rejects_unmapped_product_crate_id() {
         .unwrap_err();
 
     assert!(err.contains("unmapped product DefId 9::0"), "{err}");
+    assert!(
+        ctx.product_crate_ids.is_empty(),
+        "failed artifact load must not commit staged product crate IDs"
+    );
+    assert!(
+        !ctx.has_crate("dep"),
+        "failed artifact load must not register the extern crate"
+    );
 }
