@@ -115,7 +115,6 @@ fn test_build_profile_flags_compile_unit_main_with_zero_exit_status() {
             entry.display().to_string(),
             "--output-dir".to_string(),
             output_dir.display().to_string(),
-            "--no-std".to_string(),
             "--no-prelude".to_string(),
         ];
         if let Some(flag) = flag {

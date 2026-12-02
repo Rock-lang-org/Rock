@@ -227,7 +227,6 @@ fn publish_operator_crate(
         output_dir: dir.to_path_buf(),
         current_crate_name: Some(name.to_string()),
         extern_artifacts: deps,
-        no_std: true,
         no_prelude: true,
         no_link: true,
         ..Default::default()
@@ -250,7 +249,6 @@ fn compile_operator_root(
         entry_file: entry,
         output_dir: dir.to_path_buf(),
         extern_artifacts: deps,
-        no_std: true,
         no_prelude: true,
         no_link: true,
         ..Default::default()

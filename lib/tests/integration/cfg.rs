@@ -33,7 +33,6 @@ fn write_project(dir: &Path) -> std::path::PathBuf {
 fn no_std_config(entry: std::path::PathBuf, dir: &Path, target: &str) -> rock_lib::Config {
     let mut config = test_config(entry, dir.join("build"));
     config.extern_artifacts.clear();
-    config.no_std = true;
     config.no_prelude = true;
     config.target = Some(target.to_string());
     config.no_link = true;
@@ -190,7 +189,6 @@ fn test_std_compiles_for_every_supported_target() {
         let object = out.join("std.o");
         let mut config = test_config(std_path().join("src/lib.rk"), out.clone());
         config.extern_artifacts.clear();
-        config.no_std = true;
         config.no_link = true;
         config.crate_kind = rock_lib::CrateKind::Lib;
         config.current_crate_name = Some("std".to_string());

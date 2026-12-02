@@ -24,7 +24,7 @@ function write(file, source) {
 function compile(entry, directory, dependencies, extra = []) {
     fs.mkdirSync(directory, { recursive: true });
     const run = spawnSync(compiler, [
-        "--entry-file", entry, "--output-dir", directory, "--no-std", "--no-link",
+        "--entry-file", entry, "--output-dir", directory, "--no-link",
         ...dependencies.flatMap(([name, artifact]) => ["--extern-artifact", `${name}=${artifact}`]),
         ...extra,
     ], { encoding: "utf8", timeout: 120000, maxBuffer: 16 * 1024 * 1024 });

@@ -12,7 +12,6 @@ fn collect_uses_source_graph_for_source_backed_modules() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -52,7 +51,6 @@ fn collect_uses_source_graph_path_for_directory_modules() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -115,7 +113,6 @@ fn nested_modules_resolve_later_nominals_and_collect_private_children() {
     .unwrap();
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()

@@ -4,18 +4,6 @@ fn build_std_product_artifact(std_dir: &PathBuf, artifact_path: &PathBuf) -> Pat
     build_product_artifact(std_dir, "std", artifact_path, true, false)
 }
 
-fn write_sysroot_std_product_bundle(std_dir: &PathBuf, sysroot: &PathBuf) -> PathBuf {
-    let layout =
-        crate::sysroot::SysrootLayout::new(sysroot.clone(), crate::sysroot::host_target_triple());
-    fs::create_dir_all(&layout.target_libdir).unwrap();
-
-    let artifact_path = layout.std_artifact.clone();
-    let object_path = build_std_product_artifact(std_dir, &artifact_path);
-    fs::copy(object_path, &layout.std_object).unwrap();
-
-    artifact_path
-}
-
 #[test]
 fn test_compile_with_std_artifact() {
     let hello_path = workspace_root().join("examples").join("hello.rk");
@@ -27,7 +15,6 @@ fn test_compile_with_std_artifact() {
         entry_file: hello_path,
         output_dir: temp_dir.join("out"),
         debug_print: vec![],
-        meta_files: vec![],
         extern_artifacts: vec![("std".to_string(), artifact_path.clone())],
         source_providers: Vec::new(),
         current_crate_name: None,
@@ -37,8 +24,6 @@ fn test_compile_with_std_artifact() {
         no_link: true,
         emit_object: None,
         no_prelude: false,
-        no_std: false,
-        sysroot: None,
         target: None,
         crate_kind: crate::CrateKind::Lib,
         lint_levels: Default::default(),
@@ -192,7 +177,6 @@ fn test_std_product_artifact_links_arithmetic_operator_impl_methods() {
         entry_file: arithmetic_path,
         output_dir: temp_dir.join("out"),
         debug_print: vec![],
-        meta_files: vec![],
         extern_artifacts: vec![("std".to_string(), artifact_path)],
         source_providers: Vec::new(),
         current_crate_name: None,
@@ -202,8 +186,6 @@ fn test_std_product_artifact_links_arithmetic_operator_impl_methods() {
         no_link: true,
         emit_object: None,
         no_prelude: false,
-        no_std: false,
-        sysroot: None,
         target: None,
         crate_kind: crate::CrateKind::Lib,
         lint_levels: Default::default(),
@@ -230,22 +212,18 @@ main = ->
 }
 
 #[test]
-fn test_compile_requires_explicit_std_artifact_even_with_sysroot() {
-    let temp_dir = temp_test_dir("sysroot_std_compile");
-    let sysroot = temp_dir.join("toolchain");
-    let std_dir = temp_dir.join("std");
+fn test_compile_requires_explicit_std_artifact() {
+    let temp_dir = temp_test_dir("explicit_std_required");
     let entry_file = temp_dir.join("main.rk");
     let output_dir = temp_dir.join("out");
 
-    write_answer_std(&std_dir, 7);
-    write_sysroot_std_product_bundle(&std_dir, &sysroot);
+    fs::create_dir_all(&temp_dir).unwrap();
     fs::write(&entry_file, "main = -> answer!\n").unwrap();
 
     let config = Config {
         entry_file,
         output_dir: output_dir.clone(),
         debug_print: vec![],
-        meta_files: vec![],
         extern_artifacts: vec![],
         source_providers: Vec::new(),
         current_crate_name: None,
@@ -255,8 +233,6 @@ fn test_compile_requires_explicit_std_artifact_even_with_sysroot() {
         no_link: true,
         emit_object: None,
         no_prelude: false,
-        no_std: false,
-        sysroot: Some(sysroot),
         target: None,
         crate_kind: crate::CrateKind::Lib,
         lint_levels: Default::default(),
@@ -268,66 +244,23 @@ fn test_compile_requires_explicit_std_artifact_even_with_sysroot() {
 }
 
 #[test]
-fn test_explicit_std_artifact_works_when_sysroot_is_set() {
-    let temp_dir = temp_test_dir("sysroot_std_override");
-    let sysroot = temp_dir.join("toolchain");
-    let sysroot_std = temp_dir.join("sysroot_std");
+fn test_explicit_std_artifact_runs_standalone() {
+    let temp_dir = temp_test_dir("explicit_std_standalone");
     let explicit_std = temp_dir.join("explicit_std");
     let explicit_artifact_path = temp_dir.join("explicit_std.rkca");
 
-    write_answer_std(&sysroot_std, 7);
     write_answer_std(&explicit_std, 5);
-
-    write_sysroot_std_product_bundle(&sysroot_std, &sysroot);
-
     build_std_product_artifact(&explicit_std, &explicit_artifact_path);
     CompilerProducts::read_artifact_from_path(&explicit_artifact_path).unwrap();
 
     let exit_code = write_and_run_artifact_app_with_options(
         "> std::math::answer\n\nmain = -> answer!\n",
         vec![("std".to_string(), explicit_artifact_path)],
-        Some(sysroot),
+        None,
         false,
         false,
     );
     assert_eq!(exit_code, 5);
-
-    let _ = fs::remove_dir_all(temp_dir);
-}
-
-#[test]
-fn test_compile_without_explicit_std_artifact_fails_with_no_std() {
-    let temp_dir = temp_test_dir("sysroot_no_std");
-    let sysroot = temp_dir.join("toolchain");
-    let std_dir = temp_dir.join("std");
-    let entry_file = temp_dir.join("main.rk");
-
-    write_answer_std(&std_dir, 7);
-    write_sysroot_std_product_bundle(&std_dir, &sysroot);
-    fs::write(&entry_file, "main = -> answer!\n").unwrap();
-
-    let config = Config {
-        entry_file,
-        output_dir: temp_dir.join("out"),
-        debug_print: vec![],
-        meta_files: vec![],
-        extern_artifacts: vec![],
-        source_providers: Vec::new(),
-        current_crate_name: None,
-        opt_level: 0,
-        overflow_checks: None,
-        emit_llvm: false,
-        no_link: true,
-        emit_object: None,
-        no_prelude: false,
-        no_std: true,
-        sysroot: Some(sysroot),
-        target: None,
-        crate_kind: crate::CrateKind::Lib,
-        lint_levels: Default::default(),
-    };
-
-    assert!(crate::compile(&config).is_err());
 
     let _ = fs::remove_dir_all(temp_dir);
 }

@@ -114,7 +114,6 @@ identity: *I64 -> *I64
         output_dir: dir.clone(),
         current_crate_name: Some("loans".to_string()),
         crate_kind: rock_lib::CrateKind::Lib,
-        no_std: true,
         no_prelude: true,
         no_link: true,
         ..Default::default()
@@ -415,7 +414,6 @@ unsafe borrow_mut: Holder -> (&mut I64, I64)
         output_dir: dir.clone(),
         current_crate_name: Some("loans".to_string()),
         crate_kind: rock_lib::CrateKind::Lib,
-        no_std: true,
         no_prelude: true,
         no_link: true,
         ..Default::default()
@@ -531,7 +529,6 @@ unsafe second: *I64 -> *I64 -> &mut I64
         output_dir: dir.clone(),
         current_crate_name: Some("loans".to_string()),
         crate_kind: rock_lib::CrateKind::Lib,
-        no_std: true,
         no_prelude: true,
         no_link: true,
         ..Default::default()

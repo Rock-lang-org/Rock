@@ -349,7 +349,6 @@ pub(crate) fn std_artifact_path() -> PathBuf {
                 entry_file: std_dir.join("src/lib.rk"),
                 output_dir: build_dir.clone(),
                 debug_print: vec![],
-                meta_files: vec![],
                 extern_artifacts: vec![],
                 source_providers: Vec::new(),
                 current_crate_name: Some("std".to_string()),
@@ -360,8 +359,6 @@ pub(crate) fn std_artifact_path() -> PathBuf {
                 no_link: true,
                 emit_object: Some(build_object_path),
                 no_prelude: false,
-                no_std: true,
-                sysroot: None,
                 target: None,
                 crate_kind: rock_lib::CrateKind::Lib,
                 lint_levels: Default::default(),
@@ -393,7 +390,6 @@ pub(crate) fn test_config(entry_file: PathBuf, output_dir: PathBuf) -> rock_lib:
         entry_file,
         output_dir,
         debug_print: vec![],
-        meta_files: vec![],
         extern_artifacts: vec![("std".to_string(), std_artifact_path())],
         source_providers: Vec::new(),
         current_crate_name: None,
@@ -403,8 +399,6 @@ pub(crate) fn test_config(entry_file: PathBuf, output_dir: PathBuf) -> rock_lib:
         no_link: false,
         emit_object: None,
         no_prelude: false,
-        no_std: false,
-        sysroot: None,
         target: None,
         crate_kind: Default::default(),
         lint_levels: Default::default(),
@@ -667,7 +661,6 @@ pub(crate) fn compile_and_run_without_std(source: &str) -> i32 {
 
     let mut config = test_config(source_path, dir.clone());
     config.extern_artifacts.clear();
-    config.no_std = true;
     config.no_prelude = true;
     rock_lib::compile(&config).expect("no-std compilation failed");
 
@@ -830,7 +823,6 @@ pub(crate) fn compile_should_fail_with_exact_diagnostic(source: &str, expected_e
 
     let mut config = test_config(source_path, dir.clone());
     config.extern_artifacts.clear();
-    config.no_std = true;
     config.no_prelude = true;
     config.no_link = true;
     let diagnostics = rock_lib::compile(&config).expect_err("expected compilation to fail");
@@ -870,7 +862,6 @@ pub(crate) fn compile_should_pass_without_std(source: &str) {
 
     let mut config = test_config(source_path, dir.clone());
     config.extern_artifacts.clear();
-    config.no_std = true;
     config.no_prelude = true;
     rock_lib::check(&config).expect("expected compilation to pass");
     let _ = fs::remove_dir_all(dir);

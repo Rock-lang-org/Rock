@@ -6,7 +6,6 @@ fn config(source: &str, kind: CrateKind) -> Config {
     Config {
         entry_file: entry_file.clone(),
         crate_kind: kind,
-        no_std: true,
         no_prelude: true,
         no_link: true,
         source_providers: vec![SourceProvider::Virtual {

@@ -41,7 +41,7 @@ def main():
             output = root / f"{label}-{repeat}"
             result = subprocess.run(
                 [str(compiler.resolve()), "--entry-file", str(entry), "--output-dir", str(output),
-                 "--no-std", "--no-prelude", "--no-link", "--emit-llvm", "-A", "unused"],
+                 "--no-prelude", "--no-link", "--emit-llvm", "-A", "unused"],
                 env={**os.environ, "ROCK_TIME_PHASES": "1"},
                 capture_output=True, text=True,
             )

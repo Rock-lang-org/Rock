@@ -75,7 +75,6 @@ unsafe borrow_mut: *I64 -> I64 -> &mut [I64]
             crate_kind: rock_lib::CrateKind::Lib,
             output_dir: dir.clone(),
             opt_level,
-            no_std: true,
             no_prelude: true,
             no_link: true,
             emit_object: Some(dir.join("raw_slices.o")),

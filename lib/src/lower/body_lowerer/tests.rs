@@ -26,7 +26,6 @@ fn body_lowerer_attaches_bodies_by_source_id_despite_resolver_name_changes() {
 
     let config = crate::Config {
         entry_file: entry,
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()
@@ -310,7 +309,6 @@ fn body_lowerer_lowers_source_backed_body_diagnostic_once() {
 
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("demo".to_string()),
         ..crate::Config::default()

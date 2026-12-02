@@ -234,7 +234,6 @@ main = ->
     .unwrap();
     let mut config = test_config(source, dir.clone());
     config.extern_artifacts.clear();
-    config.no_std = true;
     config.no_prelude = true;
     config.no_link = true;
 
@@ -390,7 +389,6 @@ main = !->
             config.emit_llvm = true;
             if !with_std {
                 config.extern_artifacts.clear();
-                config.no_std = true;
                 config.no_prelude = true;
             }
             rock_lib::compile(&config)

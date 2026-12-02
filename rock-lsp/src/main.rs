@@ -624,7 +624,6 @@ fn analysis_config(
             || project
                 .map(|project| project.no_prelude)
                 .unwrap_or(!has_std),
-        no_std: project.map(|project| project.no_std).unwrap_or(true),
         target: settings.target.clone(),
         ..Config::default()
     }

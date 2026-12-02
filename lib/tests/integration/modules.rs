@@ -413,7 +413,6 @@ fn test_unresolved_import_in_source_module_reports_one_diagnostic() {
     std::fs::write(dir.join("util.rk"), "> missing::answer\n").unwrap();
 
     let mut config = test_config(dir.join("test.rk"), dir.clone());
-    config.no_std = true;
     config.no_prelude = true;
     let diagnostics =
         rock_lib::compile(&config).expect_err("an import of a missing item should fail");

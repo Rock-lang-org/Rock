@@ -69,7 +69,6 @@ pub(super) fn load_source_program(
     std::fs::write(&entry, source).unwrap();
     let config = crate::Config {
         entry_file: entry.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: current_crate_name.map(ToString::to_string),
         ..crate::Config::default()
@@ -679,7 +678,6 @@ pub(super) fn current_crate_canonical_fixture() -> CurrentCrateCanonicalFixture 
     std::fs::write(&io_path, "struct Writer\n").unwrap();
     let config = crate::Config {
         entry_file: root_path.clone(),
-        no_std: true,
         no_prelude: true,
         current_crate_name: Some("test".to_string()),
         ..crate::Config::default()
