@@ -95,6 +95,8 @@ main = !->
 
 At the first call, inference chooses `T = I64`; at the second, it chooses `T = Bool`. The output is `42` and `true` on separate lines. The signature says that the result has exactly the same type as the argument.
 
+Single uppercase ASCII letters (`T`, `A`, `N`, ...) introduce implicit generic parameters only in open declaration headers: function and method signatures (such as `identity: T -> T`) and `impl` headers (such as `impl Show for Wrapper T`). Everywhere else—struct and enum fields, type alias targets, trait header bounds, `impl` associated types, and function or method bodies—only type parameters declared by the enclosing item are in scope, and any undeclared single-letter type name reports an unknown-type error.
+
 ## Trait Bounds
 
 A generic body may only use operations promised by its bounds. Put bounds in a `where` clause.

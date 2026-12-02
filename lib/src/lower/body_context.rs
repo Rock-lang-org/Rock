@@ -19,15 +19,40 @@ pub(crate) enum BodyOwner {
     },
 }
 
+/// Controls whether an item-level generic scope may introduce fresh implicit
+/// single-uppercase-letter generic parameters (e.g. `T` in `id: T -> T`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GenericScopeMode {
+    /// Only already-declared parameters in scope are recognized; unknown names
+    /// report `unknown type`.
+    Closed,
+    /// Open declaration-header scope (standalone function signatures): unknown
+    /// single ASCII uppercase letters introduce fresh generic parameters.
+    OpenImplicit,
+}
+
 #[derive(Clone)]
 pub(crate) struct GenericLoweringContext {
     owner: DefId,
     params: Vec<String>,
+    mode: GenericScopeMode,
 }
 
 impl GenericLoweringContext {
-    pub(crate) fn new(owner: DefId, params: Vec<String>) -> Self {
-        Self { owner, params }
+    pub(crate) fn closed(owner: DefId, params: Vec<String>) -> Self {
+        Self {
+            owner,
+            params,
+            mode: GenericScopeMode::Closed,
+        }
+    }
+
+    pub(crate) fn open_implicit(owner: DefId, params: Vec<String>) -> Self {
+        Self {
+            owner,
+            params,
+            mode: GenericScopeMode::OpenImplicit,
+        }
     }
 
     pub(crate) fn owner(&self) -> DefId {
@@ -38,8 +63,14 @@ impl GenericLoweringContext {
         &self.params
     }
 
-    pub(crate) fn params_mut(&mut self) -> &mut Vec<String> {
-        &mut self.params
+    pub(crate) fn allows_implicit_generics(&self) -> bool {
+        self.mode == GenericScopeMode::OpenImplicit
+    }
+
+    pub(crate) fn push_implicit(&mut self, name: String) -> usize {
+        debug_assert!(self.allows_implicit_generics());
+        self.params.push(name);
+        self.params.len() - 1
     }
 }
 
@@ -86,10 +117,6 @@ impl BodyLoweringContext {
 
     pub(crate) fn generic_params(&self) -> &[String] {
         &self.generic_params
-    }
-
-    pub(crate) fn generic_params_mut(&mut self) -> &mut Vec<String> {
-        &mut self.generic_params
     }
 
     pub(crate) fn generic_param_id(&self, name: &str) -> Option<GenericParamId> {

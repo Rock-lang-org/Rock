@@ -422,6 +422,7 @@ pub(crate) fn build_impl_with_id(
     let all_type_generic_names = context.generics.params().to_vec();
     let all_type_generic_kinds = context.generics.kinds().to_vec();
 
+    let was_closed = context.generics.set_closed(true);
     let mut associated_types = Vec::new();
     for (index, assoc) in imp.associated_types.iter().enumerate() {
         let declaration = trait_associated_types
@@ -476,6 +477,7 @@ pub(crate) fn build_impl_with_id(
             ty,
         });
     }
+    context.generics.set_closed(was_closed);
     context.projection_bounds = previous_projection_bounds;
     context.pop_generic_context_with_kinds(previous_generics);
     let type_generics = all_type_generic_names

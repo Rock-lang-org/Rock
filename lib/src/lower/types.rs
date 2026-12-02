@@ -83,9 +83,8 @@ impl TypeLoweringContext for Lowerer {
         span: crate::lexer::Span,
     ) -> Option<crate::types::GenericParamId> {
         if let Some(context) = self.body.context() {
-            if let Some(id) = context.generic_param_id(name) {
-                return (context.generic_param_kind(id) == Some(&Kind::Usize)).then_some(id);
-            }
+            let id = context.generic_param_id(name)?;
+            return (context.generic_param_kind(id) == Some(&Kind::Usize)).then_some(id);
         }
         match self.current_generic_type_for_name(name, span)? {
             Type::Generic(id) => Some(id),

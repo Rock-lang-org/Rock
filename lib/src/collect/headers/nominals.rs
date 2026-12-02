@@ -112,8 +112,10 @@ pub(crate) fn build_type_alias_with_id(
         generic_kinds,
         &generic_spans,
     );
+    let was_closed = context.generics.set_closed(true);
     crate::type_lowering::lower_param_defaults(context, &mut generic_params, params, None);
     let mut ty = crate::type_lowering::TypeLowerer::lower_parse_type_term(context, target);
+    context.generics.set_closed(was_closed);
     context.pop_generic_context_with_kinds(previous);
     if !generic_params.is_empty() {
         struct AliasBinder<'a> {

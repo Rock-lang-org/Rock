@@ -153,10 +153,9 @@ impl TypeLoweringContext for CollectContext {
                 index
             }
             None => {
-                let mut chars = name.chars();
-                let is_implicit_generic = matches!(chars.next(), Some(ch) if ch.is_ascii_uppercase())
-                    && chars.next().is_none();
-                if !is_implicit_generic || self.generics.is_closed() {
+                if !crate::type_lowering::is_implicit_generic_name(name)
+                    || self.generics.is_closed()
+                {
                     return None;
                 }
                 self.generics
@@ -266,10 +265,7 @@ impl CollectContext {
         };
 
         let Some(index) = self.generics.position(name).or_else(|| {
-            let mut chars = name.chars();
-            let is_implicit_generic = matches!(chars.next(), Some(ch) if ch.is_ascii_uppercase())
-                && chars.next().is_none();
-            if is_implicit_generic && !self.generics.is_closed() {
+            if crate::type_lowering::is_implicit_generic_name(name) && !self.generics.is_closed() {
                 Some(
                     self.generics
                         .declare(name.to_string(), crate::type_services::kind::Kind::Type),

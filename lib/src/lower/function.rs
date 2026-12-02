@@ -196,35 +196,24 @@ impl Lowerer {
             }
         }
 
-        let (lowered_type, receiver_ty, generic_owner, generic_context_params) =
-            if let Some(owner) = self.current_generic_owner() {
-                let ty = self.lower_parse_type(&sig.sig);
-                let receiver_ty = sig.self_receiver.map(|self_receiver| {
-                    self.receiver_ty_for_self(self_receiver, sig.name.span.clone())
-                });
-                (
-                    ty,
-                    receiver_ty,
-                    owner,
-                    self.current_generic_params().to_vec(),
-                )
+        let (generic_owner, initial_params) = if let Some(owner) = self.current_generic_owner() {
+            (owner, self.current_generic_params().to_vec())
+        } else {
+            let params = if sig.self_receiver.is_some() {
+                vec!["Self".to_string()]
             } else {
-                let owner = signature_id;
-                let params = if sig.self_receiver.is_some() {
-                    vec!["Self".to_string()]
-                } else {
-                    Vec::new()
-                };
-                let ((ty, receiver_ty), params) =
-                    self.with_generic_context(owner, params, |lowerer| {
-                        let ty = lowerer.lower_parse_type(&sig.sig);
-                        let receiver_ty = sig.self_receiver.map(|self_receiver| {
-                            lowerer.receiver_ty_for_self(self_receiver, sig.name.span.clone())
-                        });
-                        (ty, receiver_ty)
-                    });
-                (ty, receiver_ty, owner, params)
+                Vec::new()
             };
+            (signature_id, params)
+        };
+        let ((lowered_type, receiver_ty), generic_context_params) =
+            self.with_open_generic_context(generic_owner, initial_params, |lowerer| {
+                let ty = lowerer.lower_parse_type(&sig.sig);
+                let receiver_ty = sig.self_receiver.map(|self_receiver| {
+                    lowerer.receiver_ty_for_self(self_receiver, sig.name.span.clone())
+                });
+                (ty, receiver_ty)
+            });
         let mut generic_param_ids = Vec::new();
         Self::collect_generic_ids_from_type(&lowered_type, &mut generic_param_ids);
         if let Some(receiver_ty) = &receiver_ty {

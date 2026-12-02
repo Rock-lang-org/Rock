@@ -403,10 +403,10 @@ fn test_lower_parse_fixed_array_type_preserves_length_without_error() {
 }
 
 #[test]
-fn lower_parse_type_creates_implicit_generic_in_current_context() {
+fn lower_parse_type_creates_implicit_generic_only_in_open_context() {
     let owner = def_id(60);
     let mut lowerer = Lowerer::new_for_test();
-    let _outer_frame = lowerer.item_scope.enter_generics(owner, Vec::new());
+    let _open_frame = lowerer.item_scope.enter_open_generics(owner, Vec::new());
 
     let ty = lowerer.lower_parse_type(&named_type("T"));
 
@@ -416,4 +416,114 @@ fn lower_parse_type_creates_implicit_generic_in_current_context() {
     );
     assert_eq!(lowerer.current_generic_params(), &["T".to_string()]);
     assert!(lowerer.errors().is_empty());
+}
+
+#[test]
+fn lower_parse_type_rejects_implicit_generic_in_closed_item_and_body_scopes() {
+    use crate::hir::HirGenericBounds;
+    use crate::lower::body_context::{BodyLoweringContext, BodyOwner};
+    use crate::types::GenericParamDecl;
+
+    let owner = def_id(61);
+    let mut lowerer = Lowerer::new_for_test();
+    let _closed_frame = lowerer
+        .item_scope
+        .enter_generics(owner, vec!["T".to_string()]);
+
+    // Declared parameter resolves normally.
+    assert_eq!(
+        lowerer.lower_parse_type(&named_type("T")),
+        Type::Generic(crate::types::GenericParamId { owner, index: 0 })
+    );
+    assert!(lowerer.errors().is_empty());
+
+    // Undeclared single-letter name in closed item scope produces an error.
+    assert_eq!(lowerer.lower_parse_type(&named_type("Z")), Type::Error);
+    assert_eq!(lowerer.current_generic_params(), &["T".to_string()]);
+    assert!(
+        lowerer
+            .errors()
+            .iter()
+            .any(|err| err.message.contains("unknown type 'Z'")),
+        "expected unknown type 'Z' error, got {:?}",
+        lowerer.errors()
+    );
+
+    // Body scope is also closed: declared `T` resolves, undeclared `Q` errors.
+    let mut lowerer = Lowerer::new_for_test();
+    let mut body_ctx = BodyLoweringContext::new(
+        BodyOwner::Function(owner),
+        Some(owner),
+        vec!["T".to_string()],
+        HirGenericBounds::new(),
+        false,
+    );
+    body_ctx.register_generic_param(&GenericParamDecl::new(
+        crate::types::GenericParamId { owner, index: 0 },
+        "T".to_string(),
+        crate::type_services::kind::Kind::Type,
+    ));
+    let (known, unknown) = lowerer.with_body_context(body_ctx, |lowerer| {
+        (
+            lowerer.lower_parse_type(&named_type("T")),
+            lowerer.lower_parse_type(&named_type("Q")),
+        )
+    });
+    assert_eq!(
+        known,
+        Type::Generic(crate::types::GenericParamId { owner, index: 0 })
+    );
+    assert_eq!(unknown, Type::Error);
+    assert!(
+        lowerer
+            .errors()
+            .iter()
+            .any(|err| err.message.contains("unknown type 'Q'")),
+        "expected unknown type 'Q' error in body, got {:?}",
+        lowerer.errors()
+    );
+}
+
+#[test]
+fn undeclared_single_letter_types_error_in_body_alias_trait_where_and_impl_assoc() {
+    let cases = [
+        (
+            "generic function body",
+            "id: T -> T\nid = x ->\n    y: Z = x\n    y\nmain = -> id 1\n",
+            "unknown type 'Z'",
+        ),
+        (
+            "type alias target",
+            "struct Pair A, B\n    a: A\n    b: B\ntype Bad T = Pair T, Z\nmain = -> 0\n",
+            "unknown type 'Z'",
+        ),
+        (
+            "trait header where clause",
+            "trait Show\n    @show: I64\ntrait Bad T where Z: Show\n    @run: T\nmain = -> 0\n",
+            "unknown type 'Z'",
+        ),
+        (
+            "impl associated type",
+            "trait Producer\n    type Item\nstruct Unit\n    x: I64\nimpl Producer for Unit\n    type Item = Z\nmain = -> 0\n",
+            "unknown type 'Z'",
+        ),
+    ];
+
+    for (label, source, expected) in cases {
+        let program = crate::parser::parse_string(source, &crate::Config::default())
+            .unwrap_or_else(|err| panic!("{label} should parse: {err:?}"));
+        let crate_ctx = crate::crate_system::CrateContext::new();
+        let result = crate::collect::collect(&program, &crate_ctx, false, None).and_then(|decls| {
+            crate::lower::pipeline::LoweringPipeline::new(&program, &crate_ctx, None)
+                .lower_from_declarations(decls)
+        });
+        let Err(errors) = result else {
+            panic!("{label} must reject undeclared single-letter type");
+        };
+        assert!(
+            errors.iter().any(|err| err.message.contains(expected)),
+            "{label}: expected diagnostic containing `{expected}`, got {:?}",
+            errors
+        );
+    }
 }
