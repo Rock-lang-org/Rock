@@ -47,19 +47,7 @@ impl<'a> LoweringSessionServices<'a> {
         }
     }
 
-    pub(crate) fn lower_dependency_trait_bodies(&self, lowerer: &mut Lowerer) {
-        lowerer.lower_crate_trait_bodies(self.ctx);
-    }
-
-    pub(crate) fn lower_dependency_module_bodies(&self, lowerer: &mut Lowerer) {
-        lowerer.lower_crate_module_bodies(self.ctx);
-    }
-
     fn register_crate_resolvers(&self, lowerer: &mut Lowerer) {
-        for message in self.ctx.dependency_errors_for_phase("lowering") {
-            lowerer.diagnostics.push_toolchain_once(message);
-        }
-
         for dep in self.ctx.extern_crates() {
             let resolver = dep.metadata().resolver().clone();
             lowerer.resolver.merge_global_inputs(&resolver);

@@ -156,9 +156,6 @@ pub(super) fn merge_provided_language_items(
     let providers = std::iter::once((current_crate_name.unwrap_or("<current>"), provided)).chain(
         crate_ctx
             .extern_crates()
-            .filter(|dependency| {
-                !crate_ctx.is_current_source_self_artifact(current_crate_name, dependency.name())
-            })
             .map(|dependency| (dependency.name(), dependency.metadata().language_items())),
     );
 

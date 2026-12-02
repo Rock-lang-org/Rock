@@ -1,27 +1,10 @@
 //! Crate body lowering methods
 
 use crate::ast;
-use crate::crate_system::CrateContext;
 
 use crate::lower::Lowerer;
 
 impl Lowerer {
-    /// Report dependency capability errors before trait conformance.
-    /// Executable dependency bodies remain accepted HIR and enter at monomorphization.
-    pub(crate) fn lower_crate_trait_bodies(&mut self, ctx: &CrateContext) {
-        for message in ctx.dependency_errors_for_phase("lowering") {
-            self.diagnostics.push_toolchain_once(message);
-        }
-    }
-
-    /// Report dependency capability errors before local body lowering.
-    /// Dependency interfaces already supply declarations for name and type resolution.
-    pub(crate) fn lower_crate_module_bodies(&mut self, ctx: &CrateContext) {
-        for message in ctx.dependency_errors_for_phase("lowering") {
-            self.diagnostics.push_toolchain_once(message);
-        }
-    }
-
     /// Inject module-local items as short-name aliases.
     /// Returns the list of alias keys added (for cleanup after body lowering).
     pub(crate) fn inject_module_local_aliases(

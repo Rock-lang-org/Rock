@@ -14,7 +14,6 @@ fn crate_context_adds_artifact_records_to_extern_store() {
     .expect("extern crate should insert");
 
     assert!(ctx.has_crate("dep"));
-    assert!(!ctx.has_source_crate("dep"));
     assert!(ctx.has_extern_crate("dep"));
     assert_eq!(ctx.extern_crate("dep").unwrap().crate_id(), crate_id);
     assert_eq!(ctx.extern_crates().count(), 1);

@@ -1,7 +1,6 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use crate::ast::Module;
 use crate::collect::resolver::ResolverTables;
 use crate::crate_artifact::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
 use crate::hir::{
@@ -13,50 +12,6 @@ use crate::ids::{CrateId, DefId};
 use crate::macro_expansion::proc_macro::ProcMacroArtifact;
 use crate::products::ProductMacroExport;
 use crate::types::Type;
-
-use super::{CrateManifest, ModuleTree};
-
-#[derive(Debug, Clone)]
-pub(crate) struct CurrentCrateSource {
-    pub manifest: CrateManifest,
-    pub root_dir: PathBuf,
-    pub ast: Module,
-    pub module_tree: Option<ModuleTree>,
-    pub file_cache: HashMap<PathBuf, Module>,
-    pub loaded_module_paths: Vec<(String, PathBuf)>,
-}
-
-impl CurrentCrateSource {
-    pub(crate) fn new(manifest: CrateManifest, root_dir: PathBuf, ast: Module) -> Self {
-        Self {
-            manifest,
-            root_dir,
-            ast,
-            module_tree: None,
-            file_cache: HashMap::new(),
-            loaded_module_paths: Vec::new(),
-        }
-    }
-
-    pub(crate) fn root_module_path(&self) -> PathBuf {
-        self.ast
-            .filepath
-            .clone()
-            .unwrap_or_else(|| self.root_dir.join(self.manifest.primary_target().path()))
-    }
-
-    pub(crate) fn lib_path(&self) -> PathBuf {
-        self.root_dir.join(self.manifest.primary_target().path())
-    }
-
-    pub(crate) fn build_module_tree(&self) -> Result<ModuleTree, String> {
-        if let Some(module_tree) = &self.module_tree {
-            return Ok(module_tree.clone());
-        }
-
-        crate::crate_system::module_tree::build_module_tree(&self.ast, &self.manifest.crate_.name)
-    }
-}
 
 #[derive(Debug, Clone)]
 pub(crate) struct ExternCrateMetadata {

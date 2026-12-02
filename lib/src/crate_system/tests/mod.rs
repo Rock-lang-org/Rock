@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
-use crate::ast::Module;
 use crate::collect::resolver::ResolverTables;
 use crate::crate_artifact::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
 use crate::hir::{
@@ -10,16 +9,13 @@ use crate::hir::{
 };
 use crate::ids::{CrateId, DefId, LocalDefId};
 use crate::types::{GenericParamDecl, GenericParamId, Type};
-use crate::SourceProvider;
 
 use super::*;
 
-mod compilation_order;
 mod context;
 mod extern_artifact_loading;
 mod extern_crate_ref;
 mod extern_store;
-mod source_loading;
 
 fn hir_function_with_id(
     id: DefId,

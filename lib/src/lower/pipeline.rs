@@ -41,15 +41,13 @@ impl<'a> LoweringPipeline<'a> {
         );
         session.prepare_lowerer(&mut lowerer);
         lowerer.refresh_type_display_context();
-        self.prepare_traits(&session, &mut lowerer);
-        self.lower_dependency_bodies(&session, &mut lowerer);
+        self.prepare_traits(&mut lowerer);
         self.lower_current_crate_bodies(&mut lowerer);
         self.finish(lowerer)
     }
 
-    fn prepare_traits(&self, session: &LoweringSessionServices<'_>, lowerer: &mut Lowerer) {
+    fn prepare_traits(&self, lowerer: &mut Lowerer) {
         TraitConformancePhase::prepare_explicit_method_selection(lowerer);
-        session.lower_dependency_trait_bodies(lowerer);
         let Some(root_module_id) = lowerer
             .item_index
             .modules()
@@ -71,14 +69,6 @@ impl<'a> LoweringPipeline<'a> {
         lowerer.lower_loaded_module_trait_defaults();
         TraitConformancePhase::run(lowerer);
         CoherencePhase::run(lowerer);
-    }
-
-    fn lower_dependency_bodies(
-        &self,
-        session: &LoweringSessionServices<'_>,
-        lowerer: &mut Lowerer,
-    ) {
-        session.lower_dependency_module_bodies(lowerer);
     }
 
     fn lower_current_crate_bodies(&self, lowerer: &mut Lowerer) {

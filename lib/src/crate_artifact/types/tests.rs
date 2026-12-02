@@ -11,12 +11,6 @@ impl ArtifactCrateInterface {
             .insert(function.id, ProductFunctionInterface::from(&function));
     }
 
-    pub(crate) fn insert_struct(&mut self, canonical_name: String, strukt: HirStruct) {
-        self.canonical_names.insert(strukt.id, canonical_name);
-        self.structs
-            .insert(strukt.id, ProductStructInterface::from(&strukt));
-    }
-
     pub(crate) fn insert_trait<P: crate::hir::HirPhase>(
         &mut self,
         canonical_name: String,

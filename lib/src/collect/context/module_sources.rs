@@ -88,14 +88,6 @@ impl ModuleSources {
         self.file_cache.entry(path).or_insert(module);
     }
 
-    pub(crate) fn cache_module_with(
-        &mut self,
-        path: PathBuf,
-        module: impl FnOnce() -> ast::Module,
-    ) {
-        self.file_cache.entry(path).or_insert_with(module);
-    }
-
     pub(crate) fn paths(&self) -> &[(String, PathBuf)] {
         &self.paths
     }

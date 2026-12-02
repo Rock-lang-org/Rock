@@ -4,7 +4,6 @@
 //! signatures) without lowering function bodies. Produces `Declarations`
 //! which is consumed by the `lower` stage.
 
-mod artifact;
 mod collector;
 mod context;
 mod declarations;
@@ -31,10 +30,6 @@ use crate::lower::ResolveError;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
-pub use artifact::{
-    collect_artifact_declarations, collect_artifact_hir_declarations, ArtifactBootstrap,
-    ArtifactDeclarations, ArtifactHirDeclarations,
-};
 use member_ids::{collected_id_environment_from_index, populate_member_id_environment};
 use source_discovery::{
     current_def_ids_from_item_index, discover_source_modules_for_indexing,

@@ -82,9 +82,6 @@ impl CollectContext {
 
     pub(crate) fn register_crate_functions(&mut self, ctx: &CrateContext) {
         for dep in ctx.extern_crates() {
-            if ctx.is_current_source_self_artifact(self.current_crate_name.as_deref(), dep.name()) {
-                continue;
-            }
             self.register_extern_crate(dep);
         }
     }
