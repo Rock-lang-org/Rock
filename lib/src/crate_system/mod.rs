@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use crate::products::ProductCrateIdentity;
 
+pub(crate) use context::StagedProductCrateIds;
 pub(crate) use extern_artifacts::{load_extern_artifacts, validate_extern_artifact_names};
 
 pub(crate) use extern_store::{

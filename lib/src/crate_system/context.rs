@@ -13,6 +13,52 @@ impl Default for CrateContext {
     }
 }
 
+pub(crate) struct StagedProductCrateIds {
+    pending: BTreeMap<crate::products::ProductCrateIdentity, crate::ids::CrateId>,
+    next_product_crate_id: u32,
+}
+
+impl StagedProductCrateIds {
+    pub(crate) fn find_by_name<'a>(
+        &'a self,
+        ctx: &'a CrateContext,
+        name: &str,
+    ) -> Option<&'a crate::products::ProductCrateIdentity> {
+        ctx.product_crate_ids
+            .keys()
+            .chain(self.pending.keys())
+            .find(|loaded_identity| loaded_identity.name == name)
+    }
+
+    pub(crate) fn resolve_or_allocate(
+        &mut self,
+        ctx: &CrateContext,
+        identity: &crate::products::ProductCrateIdentity,
+    ) -> crate::ids::CrateId {
+        if let Some(crate_id) = ctx
+            .product_crate_ids
+            .get(identity)
+            .or_else(|| self.pending.get(identity))
+            .copied()
+        {
+            return crate_id;
+        }
+
+        let crate_id = crate::ids::CrateId(self.next_product_crate_id);
+        self.next_product_crate_id = self
+            .next_product_crate_id
+            .checked_add(1)
+            .expect("consumer product crate ID generator exhausted u32 ID space");
+        self.pending.insert(identity.clone(), crate_id);
+        crate_id
+    }
+
+    pub(crate) fn commit(self, ctx: &mut CrateContext) {
+        ctx.product_crate_ids.extend(self.pending);
+        ctx.next_product_crate_id = self.next_product_crate_id;
+    }
+}
+
 impl CrateContext {
     pub fn new() -> Self {
         Self {
@@ -22,21 +68,11 @@ impl CrateContext {
         }
     }
 
-    pub(crate) fn consumer_crate_id_for_product_identity(
-        &mut self,
-        identity: &crate::products::ProductCrateIdentity,
-    ) -> crate::ids::CrateId {
-        if let Some(crate_id) = self.product_crate_ids.get(identity).copied() {
-            return crate_id;
+    pub(crate) fn stage_product_crate_ids(&self) -> StagedProductCrateIds {
+        StagedProductCrateIds {
+            pending: BTreeMap::new(),
+            next_product_crate_id: self.next_product_crate_id,
         }
-
-        let crate_id = crate::ids::CrateId(self.next_product_crate_id);
-        self.next_product_crate_id = self
-            .next_product_crate_id
-            .checked_add(1)
-            .expect("consumer product crate ID generator exhausted u32 ID space");
-        self.product_crate_ids.insert(identity.clone(), crate_id);
-        crate_id
     }
 
     #[cfg(test)]
