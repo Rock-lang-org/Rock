@@ -7,8 +7,36 @@ use crate::types::Type;
 use super::{authority, generalize, solve, ConstraintOwner, ObligationState, PartialHir};
 
 pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), Vec<ResolveError>> {
-    fn declaration_bounds(hir: &PartialHir) -> crate::hir::HirGenericBounds {
-        let mut result = crate::hir::HirGenericBounds::new();
+    fn declaration_bounds(hir: &PartialHir) -> solve::ScopedAssumptions {
+        let mut base = crate::hir::HirGenericBounds::new();
+        let mut owner_predicates =
+            std::collections::HashMap::<DefId, Vec<crate::types::Predicate>>::new();
+        let mut push_predicates = |owner: DefId, predicates: &[crate::types::Predicate]| {
+            if predicates.is_empty() {
+                return;
+            }
+            let entry = owner_predicates.entry(owner).or_default();
+            for predicate in predicates {
+                if !entry.contains(predicate) {
+                    entry.push(predicate.clone());
+                }
+            }
+        };
+        for function in hir.functions.values() {
+            push_predicates(function.id, &function.generic_bounds.predicates);
+        }
+        for imp in hir.impls.values() {
+            for method in imp.methods.values() {
+                push_predicates(method.id, &imp.bounds.predicates);
+                push_predicates(method.id, &method.generic_bounds.predicates);
+            }
+        }
+        for tr in hir.traits.values() {
+            for method in tr.methods.values() {
+                push_predicates(method.id, &tr.predicates);
+                push_predicates(method.id, &method.generic_bounds.predicates);
+            }
+        }
         for bounds in hir
             .functions
             .values()
@@ -26,17 +54,11 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
             )
         {
             for (param, bounds) in bounds {
-                let existing = result.entry(*param).or_default();
+                let existing = base.entry(*param).or_default();
                 for bound in bounds {
                     if !existing.contains(bound) {
                         existing.push(bound.clone());
                     }
-                }
-            }
-            // Concrete-subject clauses (`where String: From T`) are assumptions too.
-            for predicate in &bounds.predicates {
-                if !result.predicates.contains(predicate) {
-                    result.predicates.push(predicate.clone());
                 }
             }
         }
@@ -55,7 +77,7 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
                             trait_id: sized.trait_id,
                             type_args: Vec::new(),
                         };
-                        let bounds = result.entry(*id).or_default();
+                        let bounds = base.entry(*id).or_default();
                         if !bounds.contains(&bound) {
                             bounds.push(bound);
                         }
@@ -63,7 +85,10 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
                 }
             }
         }
-        result
+        solve::ScopedAssumptions {
+            base,
+            owner_predicates,
+        }
     }
     #[derive(Clone, Copy)]
     enum WorkItem {
@@ -76,7 +101,7 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
         owners: &HashSet<ConstraintOwner>,
         authority_obligations: &mut [authority::AuthorityObligation],
         strict: bool,
-        assumptions: &crate::hir::HirGenericBounds,
+        assumptions: &solve::ScopedAssumptions,
     ) -> Result<(), Vec<ResolveError>> {
         if strict {
             for obligation in authority_obligations.iter_mut() {

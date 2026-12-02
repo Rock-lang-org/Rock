@@ -15,7 +15,7 @@ use super::impl_lookup::{callable_trait_impossible, impl_exists_for};
 use super::structural::{solve_structural_constraints_to_fixed_point, unify_argument_coercion};
 use super::trait_bounds::trait_bounds_with_supertraits;
 use super::type_predicates::{contains_inference_pending_type, contains_unresolved_type};
-use super::{BuiltinTraitIds, SolveError, SolveErrorKind, SolveResult};
+use super::{BuiltinTraitIds, ScopedAssumptions, SolveError, SolveErrorKind, SolveResult};
 
 /// std implements the callable traits for `&F` when `F: Fn`, `FnOnce` and
 /// `FnMut` for `&mut F` when `F: FnMut`, and `Fn` for `&mut F` when `F: Fn`.
@@ -148,38 +148,16 @@ pub(super) fn solve_constraints_in_place_mode(
     language_items: &LanguageItems<DefId>,
     finalize_pending: bool,
     owners: Option<&HashSet<ConstraintOwner>>,
-    assumptions: &crate::hir::HirGenericBounds,
+    assumptions: &ScopedAssumptions,
     // Free constructor-kinded variables that generalization will abstract
     // (`F` in an inferred `F A -> ...` signature); others stay errors.
     generalizable: &HashSet<TypeVarId>,
 ) -> SolveResult {
     let builtin_traits = BuiltinTraitIds::from_language_items(language_items);
     // Structural proofs and conditional impl bounds must retain the same
-    // declaration evidence as top-level trait selection.
-    let assumed = |ty: &Type, trait_id: DefId, args: &[Type]| {
-        let declared_predicate = assumptions.predicates.iter().any(|predicate| {
-            let crate::types::Predicate::Trait {
-                subject,
-                trait_id: predicate_trait,
-                args: predicate_args,
-            } = predicate;
-            *predicate_trait == trait_id && subject == ty && predicate_args.as_slice() == args
-        });
-        if declared_predicate {
-            return true;
-        }
-        let Type::Generic(param) = ty else {
-            return false;
-        };
-        let required = TraitBound {
-            trait_id,
-            type_args: args.to_vec(),
-        };
-        assumptions.get(param).is_some_and(|bounds| {
-            bounds
-                .iter()
-                .any(|bound| trait_bounds_with_supertraits(ty, bound, traits).contains(&required))
-        })
+    // declaration evidence as top-level trait selection, scoped per owner.
+    let assumed = |owner: Option<ConstraintOwner>, ty: &Type, trait_id: DefId, args: &[Type]| {
+        assumptions.is_assumed(owner, ty, trait_id, args, traits)
     };
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
@@ -298,6 +276,10 @@ pub(super) fn solve_constraints_in_place_mode(
                 span,
                 context,
             } => {
+                let owner = store.owner(id);
+                let owner_bounds = assumptions.bounds_for_owner(owner);
+                let owner_assumed =
+                    |ty: &Type, trait_id: DefId, args: &[Type]| assumed(owner, ty, trait_id, args);
                 let normalization_env = engine.shared_normalization_env();
                 // Impl projections whose base was inferred late
                 // (`&<String as Index Range>::Output`) reduce here as well.
@@ -306,7 +288,7 @@ pub(super) fn solve_constraints_in_place_mode(
                     impls,
                     builtin_traits.sized,
                     None,
-                    assumptions,
+                    &owner_bounds,
                 );
                 let normalize = |ty: &Type| {
                     let resolved = engine.resolve(ty);
@@ -326,7 +308,7 @@ pub(super) fn solve_constraints_in_place_mode(
                         structs,
                         enums,
                         builtin_traits,
-                        &assumed,
+                        &owner_assumed,
                     ) {
                         AutoTraitResidual::Holds(residual) => {
                             for (var, trait_id) in residual {
@@ -429,7 +411,7 @@ pub(super) fn solve_constraints_in_place_mode(
                                 impls,
                                 builtin_traits.sized,
                                 None,
-                                assumptions,
+                                &owner_bounds,
                             )
                             .select_trait_impl_strict(
                                 concrete_ty,
@@ -446,7 +428,7 @@ pub(super) fn solve_constraints_in_place_mode(
                                 structs,
                                 enums,
                                 builtin_traits,
-                                &assumed,
+                                &owner_assumed,
                             );
                         // `String: From ?x` with `?x` still free is not a violation yet:
                         // it may become a where clause of the owning function when the

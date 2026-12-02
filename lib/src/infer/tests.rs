@@ -617,6 +617,180 @@ fn finalize_reports_function_key_payload_id_mismatch() {
         .any(|error| error.message.contains("function declaration ID mismatch")));
 }
 
+#[test]
+fn concrete_where_predicate_does_not_leak_to_unrelated_function() {
+    let trait_id = DefId::new(CrateId(0), LocalDefId(70));
+    let struct_id = DefId::new(CrateId(0), LocalDefId(71));
+    let fn_with_clause_id = DefId::new(CrateId(0), LocalDefId(72));
+    let fn_without_clause_id = DefId::new(CrateId(0), LocalDefId(73));
+
+    let foo_ty = Type::Struct {
+        id: struct_id,
+        args: Vec::new(),
+    };
+    let marker_trait = HirTrait {
+        id: trait_id,
+        name: "Marker".to_string(),
+        generic_params: Vec::new(),
+        target: None,
+        predicates: Vec::new(),
+        associated_types: Vec::new(),
+        methods: HashMap::new(),
+        signatures: HashMap::new(),
+    };
+    let mut fn_with_clause = empty_function(fn_with_clause_id, "with_clause");
+    fn_with_clause
+        .generic_bounds
+        .predicates
+        .push(crate::types::Predicate::Trait {
+            subject: foo_ty.clone(),
+            trait_id,
+            args: Vec::new(),
+        });
+    let fn_without_clause = empty_function(fn_without_clause_id, "without_clause");
+
+    let mut partial = partial_hir_with_traits(HashMap::from([(trait_id, marker_trait)]));
+    partial.structs.insert(
+        struct_id,
+        HirStruct {
+            id: struct_id,
+            name: "Foo".to_string(),
+            generic_params: Vec::new(),
+            fields: Vec::new(),
+        },
+    );
+    partial.functions.insert(fn_with_clause_id, fn_with_clause);
+    partial
+        .functions
+        .insert(fn_without_clause_id, fn_without_clause);
+    // Put both functions in the same SCC to verify per-owner (not just per-SCC) isolation.
+    partial
+        .inference_sccs
+        .insert(fn_with_clause_id, fn_with_clause_id);
+    partial
+        .inference_sccs
+        .insert(fn_without_clause_id, fn_with_clause_id);
+    partial.inference_scc_order = vec![fn_with_clause_id];
+
+    partial
+        .constraint_store
+        .replace_owner(ConstraintOwner::Body(fn_without_clause_id));
+    partial.constraint_store.add_trait(
+        foo_ty,
+        crate::types::TraitBound {
+            trait_id,
+            type_args: Vec::new(),
+        },
+        crate::lexer::Span::test(),
+        "unrelated function must not inherit concrete where clause",
+    );
+
+    let errors = finalize(partial).expect_err(
+        "concrete-subject where predicate on one function must not satisfy obligation in another",
+    );
+    assert!(
+        errors.iter().any(|e| e.message.contains("Marker")),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn concrete_where_predicate_satisfies_obligation_in_declaring_function_and_impl_method() {
+    let trait_id = DefId::new(CrateId(0), LocalDefId(80));
+    let struct_id = DefId::new(CrateId(0), LocalDefId(81));
+    let fn_id = DefId::new(CrateId(0), LocalDefId(82));
+    let impl_id = DefId::new(CrateId(0), LocalDefId(83));
+    let method_id = DefId::new(CrateId(0), LocalDefId(84));
+
+    let foo_ty = Type::Struct {
+        id: struct_id,
+        args: Vec::new(),
+    };
+    let predicate = crate::types::Predicate::Trait {
+        subject: foo_ty.clone(),
+        trait_id,
+        args: Vec::new(),
+    };
+    let marker_trait = HirTrait {
+        id: trait_id,
+        name: "Marker".to_string(),
+        generic_params: Vec::new(),
+        target: None,
+        predicates: Vec::new(),
+        associated_types: Vec::new(),
+        methods: HashMap::new(),
+        signatures: HashMap::new(),
+    };
+    let mut fn_with_clause = empty_function(fn_id, "with_clause");
+    fn_with_clause
+        .generic_bounds
+        .predicates
+        .push(predicate.clone());
+
+    let method = empty_function(method_id, "check");
+    let mut impl_bounds = crate::hir::HirGenericBounds::new();
+    impl_bounds.predicates.push(predicate);
+    let imp = HirImpl {
+        id: impl_id,
+        owner: HirImplOwner::Named("Foo".to_string()),
+        type_name: "Foo".to_string(),
+        type_generics: Vec::new(),
+        receiver_pattern: HirImplReceiverPattern::Exact(foo_ty.clone()),
+        trait_name: None,
+        trait_id: None,
+        trait_generics: Vec::new(),
+        trait_arg_types: Vec::new(),
+        associated_types: Vec::new(),
+        bounds: impl_bounds,
+        methods: HashMap::from([("check".to_string(), method)]),
+    };
+
+    let mut partial = partial_hir_with_traits(HashMap::from([(trait_id, marker_trait)]));
+    partial.structs.insert(
+        struct_id,
+        HirStruct {
+            id: struct_id,
+            name: "Foo".to_string(),
+            generic_params: Vec::new(),
+            fields: Vec::new(),
+        },
+    );
+    partial.functions.insert(fn_id, fn_with_clause);
+    partial.impls.insert(impl_id, imp);
+    partial.inference_sccs.insert(fn_id, fn_id);
+    partial.inference_sccs.insert(method_id, method_id);
+    partial.inference_scc_order = vec![fn_id, method_id];
+
+    partial
+        .constraint_store
+        .replace_owner(ConstraintOwner::Body(fn_id));
+    partial.constraint_store.add_trait(
+        foo_ty.clone(),
+        crate::types::TraitBound {
+            trait_id,
+            type_args: Vec::new(),
+        },
+        crate::lexer::Span::test(),
+        "declaring function body",
+    );
+
+    partial
+        .constraint_store
+        .replace_owner(ConstraintOwner::Body(method_id));
+    partial.constraint_store.add_trait(
+        foo_ty,
+        crate::types::TraitBound {
+            trait_id,
+            type_args: Vec::new(),
+        },
+        crate::lexer::Span::test(),
+        "impl method body inheriting impl where clause",
+    );
+
+    finalize(partial)
+        .expect("declaring function and impl method should satisfy their own concrete predicates");
+}
+
 impl ResolvedHirProgram {
     pub fn new(
         program: HirProgram,
