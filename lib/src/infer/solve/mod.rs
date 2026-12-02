@@ -17,17 +17,98 @@ mod trait_bounds;
 mod type_predicates;
 mod worklist;
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use crate::hir::{HirEnum, HirImpl, HirStruct};
+use crate::hir::{HirEnum, HirGenericBounds, HirImpl, HirStruct};
 use crate::ids::DefId;
 use crate::ids::TypeVarId;
 use crate::infer::constraints::{ConstraintOwner, ConstraintStore};
 use crate::infer::{InferenceEngine, UnifyError};
 use crate::language_items::LanguageItems;
-use crate::types::{TraitBound, Type};
+use crate::types::{Predicate, TraitBound, Type};
 pub(crate) use copy::{validate_copy_impls, CopyOracle};
 use worklist::solve_constraints_in_place_mode;
+
+/// Declaration bounds available during constraint solving.
+///
+/// Generic-parameter bounds (`T: Trait`) are already scoped by `GenericParamId.owner`,
+/// whereas concrete-subject predicates (`where String: From T` or `where Foo: Bar`)
+/// must stay scoped to their declaring item so one declaration's `where` clause cannot
+/// satisfy obligations in an unrelated body.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ScopedAssumptions {
+    pub(crate) base: HirGenericBounds,
+    pub(crate) owner_predicates: HashMap<DefId, Vec<Predicate>>,
+}
+
+impl ScopedAssumptions {
+    pub(crate) fn predicates_for_owner(&self, owner: Option<ConstraintOwner>) -> &[Predicate] {
+        match owner {
+            Some(ConstraintOwner::Body(def_id)) => self
+                .owner_predicates
+                .get(&def_id)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]),
+            _ => &[],
+        }
+    }
+
+    pub(crate) fn bounds_for_owner(
+        &self,
+        owner: Option<ConstraintOwner>,
+    ) -> Cow<'_, HirGenericBounds> {
+        let extra = self.predicates_for_owner(owner);
+        if extra.is_empty() {
+            return Cow::Borrowed(&self.base);
+        }
+        let mut combined = self.base.clone();
+        for predicate in extra {
+            if !combined.predicates.contains(predicate) {
+                combined.predicates.push(predicate.clone());
+            }
+        }
+        Cow::Owned(combined)
+    }
+
+    pub(crate) fn is_assumed(
+        &self,
+        owner: Option<ConstraintOwner>,
+        ty: &Type,
+        trait_id: DefId,
+        args: &[Type],
+        traits: &HashMap<DefId, crate::hir::HirTrait>,
+    ) -> bool {
+        let matches_predicate = |predicate: &Predicate| {
+            let Predicate::Trait {
+                subject,
+                trait_id: predicate_trait,
+                args: predicate_args,
+            } = predicate;
+            *predicate_trait == trait_id && subject == ty && predicate_args.as_slice() == args
+        };
+        if self.base.predicates.iter().any(matches_predicate)
+            || self
+                .predicates_for_owner(owner)
+                .iter()
+                .any(matches_predicate)
+        {
+            return true;
+        }
+        let Type::Generic(param) = ty else {
+            return false;
+        };
+        let required = TraitBound {
+            trait_id,
+            type_args: args.to_vec(),
+        };
+        self.base.get(param).is_some_and(|bounds| {
+            bounds.iter().any(|bound| {
+                trait_bounds::trait_bounds_with_supertraits(ty, bound, traits).contains(&required)
+            })
+        })
+    }
+}
 
 #[derive(Debug, Clone)]
 pub enum SolveErrorKind {
@@ -228,7 +309,7 @@ pub fn solve_constraints_in_place(
         language_items,
         true,
         None,
-        &crate::hir::HirGenericBounds::new(),
+        &ScopedAssumptions::default(),
         &HashSet::new(),
     )
 }
@@ -243,7 +324,7 @@ pub(crate) fn solve_constraints_in_place_for_owners(
     language_items: &LanguageItems<DefId>,
     owners: &HashSet<ConstraintOwner>,
     finalize_pending: bool,
-    assumptions: &crate::hir::HirGenericBounds,
+    assumptions: &ScopedAssumptions,
     generalizable: &HashSet<TypeVarId>,
 ) -> SolveResult {
     solve_constraints_in_place_mode(

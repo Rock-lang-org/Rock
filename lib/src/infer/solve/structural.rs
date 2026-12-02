@@ -26,7 +26,7 @@ pub(super) fn solve_structural_constraints_to_fixed_point(
     finalize_pending: bool,
     owners: Option<&HashSet<ConstraintOwner>>,
     changed_type_vars: &mut HashSet<TypeVarId>,
-    assumed: &dyn Fn(&Type, DefId, &[Type]) -> bool,
+    assumed: &dyn Fn(Option<ConstraintOwner>, &Type, DefId, &[Type]) -> bool,
 ) {
     let mut queue = VecDeque::from(store.selected_ids(owners));
     let mut queued = queue.iter().copied().collect::<HashSet<_>>();
@@ -46,6 +46,10 @@ pub(super) fn solve_structural_constraints_to_fixed_point(
         if store.last_generation(id) == Some(generation) {
             continue;
         }
+        let owner = store.owner(id);
+        let assumed =
+            |ty: &Type, trait_id: DefId, args: &[Type]| assumed(owner, ty, trait_id, args);
+        let assumed: &dyn Fn(&Type, DefId, &[Type]) -> bool = &assumed;
         let Some(constraint) = store.constraint(id).cloned() else {
             continue;
         };
