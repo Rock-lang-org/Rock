@@ -12,7 +12,6 @@ use crate::{
         ROCK_BIN_NAME, ROCK_LSP_BIN_NAME, STD_ARTIFACT_NAME, STD_OBJECT_NAME,
         TOOLCHAIN_MANIFEST_NAME,
     },
-    fsutil::copy_directory_recursive,
     home::{installed_toolchain_names, RockupHome},
     layout::{cargo_build_dir_layout, CargoBuildDirLayout, ToolchainLayout},
     selection::{current_env_toolchain, default_toolchain_name, resolve_active_toolchain},
@@ -73,7 +72,7 @@ pub(crate) fn install_toolchain(
 
     match install_source.kind {
         InstallSourceKind::ToolchainRoot => {
-            copy_directory_recursive(&install_source.root, &destination)?
+            rock_shared::fs::copy_directory_recursive(&install_source.root, &destination)?
         }
         InstallSourceKind::CargoBuildDir => {
             install_from_cargo_build_dir(&install_source.root, &destination)?
@@ -292,15 +291,15 @@ fn install_from_cargo_build_dir(source: &Path, destination: &Path) -> Result<(),
         )
     })?;
 
-    crate::fsutil::copy_file_with_permissions(
+    rock_shared::fs::copy_file_with_permissions(
         source.join(exe_name(ROCK_BIN_NAME)),
         destination.join(BIN_DIR).join(exe_name(ROCK_BIN_NAME)),
     )?;
-    crate::fsutil::copy_file_with_permissions(
+    rock_shared::fs::copy_file_with_permissions(
         source.join(exe_name(ROCKC_BIN_NAME)),
         destination.join(BIN_DIR).join(exe_name(ROCKC_BIN_NAME)),
     )?;
-    crate::fsutil::copy_file_with_permissions(
+    rock_shared::fs::copy_file_with_permissions(
         source.join(exe_name(ROCK_LSP_BIN_NAME)),
         destination.join(BIN_DIR).join(exe_name(ROCK_LSP_BIN_NAME)),
     )?;
@@ -308,7 +307,10 @@ fn install_from_cargo_build_dir(source: &Path, destination: &Path) -> Result<(),
     for optional_dir in [LIB_DIR, "share", "src"] {
         let source_dir = source.join(optional_dir);
         if source_dir.exists() {
-            copy_directory_recursive(&source_dir, &destination.join(optional_dir))?;
+            rock_shared::fs::copy_directory_recursive(
+                &source_dir,
+                &destination.join(optional_dir),
+            )?;
         }
     }
 

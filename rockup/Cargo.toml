@@ -14,7 +14,7 @@ sha2 = "0.10"
 tar = { version = "0.4", default-features = false }
 flate2 = "1.0"
 toml.workspace = true
-rock-shared = { path = "../rock-shared", features = ["manifest", "sysroot", "process"] }
+rock-shared = { path = "../rock-shared", features = ["manifest", "sysroot", "fs", "process"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 [target.'cfg(windows)'.dependencies]

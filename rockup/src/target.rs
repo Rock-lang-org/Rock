@@ -132,7 +132,7 @@ pub(crate) fn install_target_component_dir(
         crate::constants::TOOLCHAIN_MANIFEST_NAME,
         crate::constants::COMPONENTS_MANIFEST_NAME,
     ] {
-        crate::fsutil::copy_file_with_permissions(
+        rock_shared::fs::copy_file_with_permissions(
             source_dir.join(file_name),
             destination_dir.join(file_name),
         )?;

@@ -5,9 +5,10 @@ use std::{
 
 use serde::Deserialize;
 
+use rock_shared::fs::make_executable;
+
 use crate::{
     download::{Endpoints, Patience},
-    fsutil::make_executable,
     home::{installed_toolchain_names, validate_name, RockupHome},
     layout::ToolchainLayout,
     shell::{ensure_shell_setup, ensure_shims, link_proxies},

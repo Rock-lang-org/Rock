@@ -5,7 +5,9 @@ use std::{
     process::Command,
 };
 
-use crate::{fsutil::copy_directory_recursive, layout::host_target_triple};
+use rock_shared::fs::copy_directory_recursive;
+
+use crate::layout::host_target_triple;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RockcInvocation {

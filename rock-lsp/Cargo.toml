@@ -9,6 +9,7 @@ homepage.workspace = true
 dunce = "1.0"
 clap = { workspace = true }
 rock-lib = { path = "../lib" }
+rock-shared = { path = "../rock-shared", default-features = false }
 rock = { path = "../rock" }
 tokio = { version = "1.40", features = ["io-std", "macros", "rt-multi-thread", "sync", "time"] }
 tower-lsp = "0.20"

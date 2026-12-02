@@ -1,6 +1,6 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, ExitStatus};
 
 /// A `cargo` command for building workspace binaries from a process Cargo
 /// itself launched (a test binary, a `cargo run`).
@@ -125,6 +125,11 @@ pub fn dev_target_binary_from_exe(
         binary_name.to_string()
     };
     Ok(profile_dir.join(executable_name))
+}
+
+/// Returns the child process exit code, or `1` when terminated by signal.
+pub fn exit_code(status: ExitStatus) -> i32 {
+    status.code().unwrap_or(1)
 }
 
 #[cfg(test)]

@@ -6,9 +6,11 @@ use tower_lsp::lsp_types::{
     DiagnosticSeverity, InlayHintKind, InlayHintLabel, Position, Range, Url,
 };
 
-use super::{
-    analysis_config, byte_offset, diagnostic_to_lsp, position_at, type_hints_to_lsp, Settings,
-};
+use crate::cli::Settings;
+use crate::diagnostics::{diagnostic_to_lsp, type_hints_to_lsp};
+use crate::handlers::Backend;
+use crate::position::{byte_offset, position_at};
+use crate::state::{analysis_config, Document, State};
 
 #[test]
 fn regression_clears_cross_file_diagnostics_only_for_the_publishing_target() {
@@ -18,10 +20,10 @@ fn regression_clears_cross_file_diagnostics_only_for_the_publishing_target() {
     let other_trigger = Url::from_file_path(&other_entry).unwrap();
     let helper_path = virtual_path("helpers.rk");
     let helper = Url::from_file_path(&helper_path).unwrap();
-    let mut state = super::State::default();
+    let mut state = State::default();
     state.documents.insert(
         helper.clone(),
-        super::Document {
+        Document {
             version: 7,
             text: "helper = -> 1\n".into(),
         },
@@ -61,11 +63,11 @@ fn regression_retires_diagnostics_when_the_last_document_leaves_a_target() {
     let another_a = Url::from_file_path(virtual_path("a_module.rk")).unwrap();
     let shared_path = virtual_path("shared.rk");
     let shared = Url::from_file_path(&shared_path).unwrap();
-    let mut state = super::State::default();
+    let mut state = State::default();
     for uri in [&a_uri, &b_uri, &another_a, &shared] {
         state.documents.insert(
             uri.clone(),
-            super::Document {
+            Document {
                 version: 7,
                 text: "helper = -> 1\n".into(),
             },
@@ -235,7 +237,7 @@ fn editing_an_open_module_updates_hints_in_an_unchanged_buffer() {
 
     super::runtime().unwrap().block_on(async {
         let (service, _socket) = LspService::new(|client| {
-            super::Backend::new(
+            Backend::new(
                 client,
                 Settings {
                     extern_artifacts: Vec::new(),
@@ -308,7 +310,7 @@ fn open_buffers_for_the_same_target_share_analysis() {
 
     super::runtime().unwrap().block_on(async {
         let (service, _socket) = LspService::new(|client| {
-            super::Backend::new(
+            Backend::new(
                 client,
                 Settings {
                     extern_artifacts: Vec::new(),
