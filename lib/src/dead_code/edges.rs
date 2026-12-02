@@ -1,13 +1,15 @@
 //! The item ids a piece of accepted HIR refers to: callees, constructed and
 //! mentioned types, traits named in bounds and method dispatch.
 
+use crate::hir::visit::{
+    walk_call_target, walk_expr, walk_method_target, walk_pattern, HirVisitor,
+};
 use crate::hir::{
-    AcceptedHirExpr, AcceptedHirFunction, HirCallTarget, HirExprKindFor, HirFunctionSig,
-    HirGenericBounds, HirImplReceiverPattern, HirMethodCallTarget, HirPattern,
-    HirSelectedMethodTarget, HirVarTarget,
+    AcceptedHir, AcceptedHirExpr, AcceptedHirFunction, HirCallTarget, HirExprKindFor,
+    HirFunctionSig, HirGenericBounds, HirImplReceiverPattern, HirMethodCallTarget, HirPattern,
+    HirSelectedMethodTarget, HirVarRef, HirVarTarget,
 };
 use crate::ids::{DefId, VariantId};
-use crate::lint::walk::{walk_function, HirVisitor};
 use crate::type_services::visit::visit_type;
 use crate::types::{Predicate, Type};
 
@@ -26,6 +28,7 @@ impl Edges {
             }
         }
     }
+
     pub(super) fn ty(&mut self, ty: &Type) {
         let ids = &mut self.ids;
         visit_type(ty, &mut |ty: &Type| match ty {
@@ -66,12 +69,7 @@ impl Edges {
     }
 
     pub(super) fn receiver(&mut self, pattern: &HirImplReceiverPattern) {
-        match pattern {
-            HirImplReceiverPattern::Exact(ty) | HirImplReceiverPattern::Constructor(ty) => {
-                self.ty(ty)
-            }
-            HirImplReceiverPattern::SliceFamily { element } => self.ty(element),
-        }
+        pattern.visit_types(&mut |ty| self.ty(ty));
     }
 
     pub(super) fn signature(&mut self, signature: &HirFunctionSig) {
@@ -82,14 +80,38 @@ impl Edges {
     }
 
     pub(super) fn function(&mut self, function: &AcceptedHirFunction) {
-        self.generics(&function.generic_params);
-        function.params.iter().for_each(|param| self.ty(&param.ty));
-        self.ty(&function.ret_type);
-        self.bounds(&function.generic_bounds);
-        walk_function(self, function);
+        self.visit_function(function);
+    }
+}
+
+impl HirVisitor<AcceptedHir> for Edges {
+    fn visit_type(&mut self, ty: &Type) {
+        self.ty(ty);
     }
 
-    fn method(&mut self, target: &HirMethodCallTarget) {
+    fn visit_generic_bounds(&mut self, bounds: &HirGenericBounds) {
+        self.bounds(bounds);
+    }
+
+    fn visit_var_ref(&mut self, var: &HirVarRef) {
+        match var.target {
+            HirVarTarget::Function(id) | HirVarTarget::Extern(id) => self.ids.push(id),
+            HirVarTarget::Local(_) | HirVarTarget::Instance(_) => {}
+        }
+    }
+
+    fn visit_call_target(&mut self, target: &HirCallTarget) {
+        match target {
+            HirCallTarget::Function(id) | HirCallTarget::Extern(id) => self.ids.push(*id),
+            HirCallTarget::StaticMethod(_)
+            | HirCallTarget::Instance(_)
+            | HirCallTarget::Local(_)
+            | HirCallTarget::Intrinsic(_) => {}
+        }
+        walk_call_target(self, target);
+    }
+
+    fn visit_method_target(&mut self, target: &HirMethodCallTarget) {
         match &target.target {
             HirSelectedMethodTarget::ImplMethod {
                 impl_id,
@@ -101,74 +123,28 @@ impl Edges {
                 if let Some(selected) = selected_trait {
                     self.ids.push(selected.trait_id);
                     self.ids.push(selected.member_id);
-                    selected.trait_args.iter().for_each(|ty| self.ty(ty));
                 }
             }
             HirSelectedMethodTarget::TraitMethod {
                 trait_id,
                 member_id,
-                trait_args,
                 ..
             } => {
                 self.ids.push(*trait_id);
                 self.ids.push(*member_id);
-                trait_args.iter().for_each(|ty| self.ty(ty));
             }
         }
-        for binding in target
-            .owner_substitution
-            .iter()
-            .chain(&target.method_substitution)
-        {
-            self.ty(&binding.ty);
-        }
+        walk_method_target(self, target);
     }
 
-    fn call(&mut self, target: &HirCallTarget) {
-        match target {
-            HirCallTarget::Function(id) | HirCallTarget::Extern(id) => self.ids.push(*id),
-            HirCallTarget::StaticMethod(target) => {
-                self.ty(&target.owner_ty);
-                self.method(&target.method);
-            }
-            HirCallTarget::Instance(_) | HirCallTarget::Local(_) | HirCallTarget::Intrinsic(_) => {}
-        }
-    }
-}
-
-impl HirVisitor for Edges {
-    fn visit_type(&mut self, ty: &Type) {
-        self.ty(ty);
-    }
-    fn enter_expr(&mut self, expr: &AcceptedHirExpr) -> bool {
-        self.ty(&expr.ty);
+    fn visit_expr(&mut self, expr: &AcceptedHirExpr) {
         match &expr.kind {
-            HirExprKindFor::ResolvedVar(var) => match var.target {
-                HirVarTarget::Function(id) | HirVarTarget::Extern(id) => self.ids.push(id),
-                HirVarTarget::Local(_) | HirVarTarget::Instance(_) => {}
-            },
-            HirExprKindFor::Call(_, _, Some(target)) => self.call(target),
-            HirExprKindFor::MethodCall(_, _, _, _, target) => self.method(target),
             HirExprKindFor::Try {
-                branch_method,
-                branch_target,
-                from_residual_target,
-                output_ty,
-                residual_ty,
-                return_ty,
                 control_flow_enum,
                 break_variant,
                 continue_variant,
                 ..
             } => {
-                self.method(branch_method);
-                if let Some(target) = branch_target {
-                    self.call(target);
-                }
-                self.call(from_residual_target);
-                for ty in [output_ty, residual_ty, return_ty] {
-                    self.ty(ty);
-                }
                 self.ids.extend([
                     *control_flow_enum,
                     break_variant.owner,
@@ -189,23 +165,15 @@ impl HirVisitor for Edges {
                 self.ids.push(variant.owner);
                 self.constructed.push((variant.owner, variant.variant_id));
             }
-            HirExprKindFor::Cast(_, ty) => self.ty(ty),
-            HirExprKindFor::Lambda {
-                params, captures, ..
-            } => {
-                params.iter().for_each(|param| self.ty(&param.ty));
-                captures.iter().for_each(|capture| self.ty(&capture.ty));
-            }
             _ => {}
         }
-        true
+        walk_expr(self, expr);
     }
 
     fn visit_pattern(&mut self, pattern: &HirPattern) {
         match pattern {
-            HirPattern::Struct(_, id, args, fields) => {
+            HirPattern::Struct(_, id, _, fields) => {
                 self.ids.extend(*id);
-                args.iter().for_each(|ty| self.ty(ty));
                 self.ids.extend(
                     fields
                         .iter()
@@ -216,5 +184,6 @@ impl HirVisitor for Edges {
             HirPattern::Enum(_, _, Some(variant), _) => self.ids.push(variant.owner),
             _ => {}
         }
+        walk_pattern(self, pattern);
     }
 }

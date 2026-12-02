@@ -11,13 +11,11 @@ mod hir_types {
     pub type HirStmt = crate::hir::HirStmtFor<crate::hir::AcceptedHir>;
     pub type HirExpr = crate::hir::HirExprFor<crate::hir::AcceptedHir>;
     pub type HirExprKind = crate::hir::HirExprKindFor<crate::hir::AcceptedHir>;
-    pub type HirMatchArm = crate::hir::HirMatchArmFor<crate::hir::AcceptedHir>;
-    pub type HirStructLiteralField = crate::hir::HirStructLiteralFieldFor<crate::hir::AcceptedHir>;
 
     pub(crate) use crate::hir::{
         hir_function_is_codegen_concrete, impl_requires_downstream_specialization, HirCallTarget,
-        HirImplOwner, HirImplReceiverPattern, HirMethodCallTarget, HirParam, HirPattern,
-        HirSelectedMethodTarget, HirStructPatternField, HirVarRef, HirVarTarget, HirVariantFields,
+        HirImplOwner, HirImplReceiverPattern, HirMethodCallTarget, HirParam,
+        HirSelectedMethodTarget, HirVarRef, HirVarTarget, HirVariantFields,
     };
 }
 

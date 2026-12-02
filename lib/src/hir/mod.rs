@@ -109,6 +109,7 @@ mod program;
 mod receiver_shape;
 mod type_ids;
 mod typevar_substitution;
+pub(crate) mod visit;
 
 pub use accepted::{
     AcceptedHirBlock, AcceptedHirExpr, AcceptedHirFunction, AcceptedHirImpl, AcceptedHirProgram,

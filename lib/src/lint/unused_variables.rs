@@ -7,13 +7,13 @@
 use std::collections::{BTreeMap, HashSet};
 
 use crate::diagnostic::Diagnostic;
+use crate::hir::visit::{walk_expr, walk_function, HirVisitor};
 use crate::hir::{
-    AcceptedHirExpr, AcceptedHirFunction, HirCallTarget, HirExprKindFor, HirVarTarget,
+    AcceptedHir, AcceptedHirExpr, AcceptedHirFunction, HirCallTarget, HirExprKindFor, HirVarTarget,
 };
 use crate::ids::{DefId, HirLocalId};
 use crate::infer::ResolvedHirProgram;
 
-use super::walk::{walk_expr, walk_function, HirVisitor};
 use super::{is_intentionally_unused, Lint, LintSink};
 
 pub(crate) fn check_unused_variables(hir: &ResolvedHirProgram, sink: &mut LintSink<'_>) {
@@ -66,8 +66,8 @@ struct LocalUses {
     read: HashSet<HirLocalId>,
 }
 
-impl HirVisitor for LocalUses {
-    fn enter_expr(&mut self, expr: &AcceptedHirExpr) -> bool {
+impl HirVisitor<AcceptedHir> for LocalUses {
+    fn visit_expr(&mut self, expr: &AcceptedHirExpr) {
         match &expr.kind {
             HirExprKindFor::ResolvedVar(var) => {
                 if let HirVarTarget::Local(local) = var.target {
@@ -83,12 +83,12 @@ impl HirVisitor for LocalUses {
             }
             // Writing a local is not reading it: only the assigned value is walked.
             HirExprKindFor::Assign(target, value) if is_local(target) => {
-                walk_expr(self, value);
-                return false;
+                self.visit_expr(value);
+                return;
             }
             _ => {}
         }
-        true
+        walk_expr(self, expr);
     }
 
     fn bind_local(&mut self, name: &str, local: HirLocalId) {
