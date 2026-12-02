@@ -6,26 +6,26 @@ use std::{
 
 use rock_shared::manifest::{self, CrateManifest, CrateTarget};
 
-pub(crate) const BUILD_DIR: &str = "build";
-pub(crate) const ARTIFACTS_DIR: &str = "artifacts";
-pub(crate) const OBJECTS_DIR: &str = "objects";
+pub const BUILD_DIR: &str = "build";
+pub const ARTIFACTS_DIR: &str = "artifacts";
+pub const OBJECTS_DIR: &str = "objects";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum BuildProfile {
+pub enum BuildProfile {
     #[default]
     Debug,
     Release,
 }
 
 impl BuildProfile {
-    pub(crate) fn directory(self) -> &'static str {
+    pub fn directory(self) -> &'static str {
         match self {
             Self::Debug => "debug",
             Self::Release => "release",
         }
     }
 
-    pub(crate) fn flag(self) -> &'static str {
+    pub fn flag(self) -> &'static str {
         match self {
             Self::Debug => "--debug",
             Self::Release => "--release",
@@ -34,21 +34,21 @@ impl BuildProfile {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Package {
-    pub(crate) root_dir: PathBuf,
-    pub(crate) manifest: CrateManifest,
-    pub(crate) profile: BuildProfile,
-    pub(crate) target: CrateTarget,
+pub struct Package {
+    pub root_dir: PathBuf,
+    pub manifest: CrateManifest,
+    pub profile: BuildProfile,
+    pub target: CrateTarget,
     /// `-A/-W/-D` arguments forwarded to rockc, in command-line order.
-    pub(crate) lint_args: Vec<String>,
+    pub lint_args: Vec<String>,
     /// Target triple for cross builds; `None` builds for the host.
-    pub(crate) target_triple: Option<String>,
+    pub target_triple: Option<String>,
     build_root: PathBuf,
     dependency_key: Option<String>,
 }
 
 impl Package {
-    pub(crate) fn load(root_dir: PathBuf) -> Result<Self, String> {
+    pub fn load(root_dir: PathBuf) -> Result<Self, String> {
         let canonical_root = dunce::canonicalize(&root_dir).map_err(|e| {
             format!(
                 "Failed to resolve package root {}: {}",
@@ -77,7 +77,7 @@ impl Package {
         self.dependency_key.is_none()
     }
 
-    pub(crate) fn use_project_build(&mut self, project_root: &Path) {
+    pub fn use_project_build(&mut self, project_root: &Path) {
         self.build_root = project_root.join(BUILD_DIR);
         self.dependency_key = if self.root_dir == project_root {
             None
@@ -93,7 +93,7 @@ impl Package {
         };
     }
 
-    pub(crate) fn build_dir(&self) -> PathBuf {
+    pub fn build_dir(&self) -> PathBuf {
         // Host builds keep `build/<profile>`; each foreign target gets its own
         // tree so artifacts for different targets never mix.
         let directory = match &self.target_triple {
@@ -107,7 +107,7 @@ impl Package {
         }
     }
 
-    pub(crate) fn artifact_path(&self) -> PathBuf {
+    pub fn artifact_path(&self) -> PathBuf {
         self.build_dir().join(ARTIFACTS_DIR).join(format!(
             "{}-{}.rkca",
             filename_component(&self.manifest.crate_.name),
@@ -119,7 +119,7 @@ impl Package {
         self.build_dir().join(OBJECTS_DIR)
     }
 
-    pub(crate) fn object_path(&self) -> PathBuf {
+    pub fn object_path(&self) -> PathBuf {
         let entry_file = self.entry_file();
         let stem = entry_file
             .file_stem()
@@ -128,7 +128,7 @@ impl Package {
         self.object_dir().join(format!("{}.o", stem))
     }
 
-    pub(crate) fn entry_file(&self) -> PathBuf {
+    pub fn entry_file(&self) -> PathBuf {
         self.root_dir.join(self.target.path())
     }
 

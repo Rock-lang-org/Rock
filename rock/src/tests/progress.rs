@@ -1,6 +1,6 @@
 use std::{fs, path::Path, process::Command};
 
-use crate::rockc::resolve_rockc_path;
+use rock_workspace::rockc::resolve_rockc_path;
 
 use super::support::{run_command_output, temp_test_dir, write_package_with_options};
 

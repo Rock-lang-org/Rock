@@ -1,7 +1,7 @@
 use std::fs;
 
 use super::support::{build_project, run_project};
-use crate::package::BuildProfile;
+use rock_workspace::package::BuildProfile;
 
 use super::support::{
     assert_executable_exit_code, load_dependency_package, load_package, run_command_output,
@@ -36,7 +36,7 @@ fn write_multi_target_package(root: &std::path::Path, library: bool) {
 fn check_resolves_sibling_library_and_checks_every_binary() {
     let root = temp_test_dir("check_multiple_targets");
     write_multi_target_package(&root, true);
-    let check = || crate::build::check_project(&root, BuildProfile::Release, Vec::new(), None);
+    let check = || rock_workspace::build::check_project(&root, BuildProfile::Release, Vec::new(), None);
     check().unwrap();
     let output = root.join("build/release");
     assert!(!output.join("bins").exists());
@@ -55,7 +55,7 @@ fn test_multiple_binaries_with_or_without_a_library_build_in_both_profiles() {
         write_multi_target_package(&root, library);
         for profile in [BuildProfile::Debug, BuildProfile::Release] {
             let products =
-                crate::build::build_project_for_target(&root, profile, Vec::new(), None).unwrap();
+                rock_workspace::build::build_project_for_target(&root, profile, Vec::new(), None).unwrap();
             assert_eq!(products.library.is_some(), library);
             assert_eq!(products.binaries.len(), 2);
             for (binary, expected) in products.binaries.iter().zip([40, 41]) {
@@ -67,7 +67,7 @@ fn test_multiple_binaries_with_or_without_a_library_build_in_both_profiles() {
                 );
                 assert_executable_exit_code(&binary.path, expected);
                 assert_eq!(
-                    crate::build::run_project(&root, profile, Vec::new(), &[], Some(&binary.name))
+                    rock_workspace::build::run_project(&root, profile, Vec::new(), &[], Some(&binary.name))
                         .unwrap(),
                     expected
                 );
@@ -85,14 +85,14 @@ fn test_run_requires_a_known_binary_when_multiple_targets_exist() {
         (None, "rock run --bin <name>"),
         (Some("unknown"), "No binary named 'unknown'"),
     ] {
-        let error = crate::build::run_project(&root, BuildProfile::Debug, Vec::new(), &[], name)
+        let error = rock_workspace::build::run_project(&root, BuildProfile::Debug, Vec::new(), &[], name)
             .unwrap_err();
         assert!(error.contains(message), "{error}");
         assert!(!root.join("build").exists());
     }
     fs::write(root.join("client/main.rk"), "main = -> missing_name\n").unwrap();
     assert_eq!(
-        crate::build::run_project(&root, BuildProfile::Debug, Vec::new(), &[], Some("server"))
+        rock_workspace::build::run_project(&root, BuildProfile::Debug, Vec::new(), &[], Some("server"))
             .unwrap(),
         40
     );
@@ -102,7 +102,7 @@ fn test_run_requires_a_known_binary_when_multiple_targets_exist() {
         .join(exe("client"))
         .exists());
     assert!(
-        crate::build::build_project_for_target(&root, BuildProfile::Debug, Vec::new(), None)
+        rock_workspace::build::build_project_for_target(&root, BuildProfile::Debug, Vec::new(), None)
             .is_err()
     );
     fs::remove_dir_all(root).unwrap();

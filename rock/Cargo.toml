@@ -8,5 +8,6 @@ homepage.workspace = true
 [dependencies]
 dunce = "1.0"
 rock-shared = { path = "../rock-shared", features = ["manifest", "sysroot", "fs", "process"] }
+rock-workspace = { path = "../rock-workspace" }
 
 clap = { workspace = true }

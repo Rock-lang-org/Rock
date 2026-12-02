@@ -6,8 +6,8 @@ use std::process::{Command as ProcessCommand, Output};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
-use crate::{
-    bundled_sysroot::{tests::current_sysroot_layout, STD_CRATE_NAME},
+use rock_workspace::{
+    bundled_sysroot::{current_sysroot_layout, STD_CRATE_NAME},
     package::Package,
 };
 
@@ -19,7 +19,7 @@ static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
 pub(crate) fn prepare_dev_tools() {
     static PREPARED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     PREPARED.get_or_init(|| {
-        crate::progress::set_capture_tool_output(true);
+        rock_workspace::progress::set_capture_tool_output(true);
         ensure_dev_binary_built("rockc").unwrap();
         ensure_dev_binary_built("rockup").unwrap();
     });
@@ -94,7 +94,7 @@ pub(crate) fn run_isolated_test(name: &str, env: &[(&str, &OsStr)]) -> bool {
         .args([name, "--exact", "--nocapture"])
         .env(ISOLATED_TEST, name)
         .env(DEV_TOOLS_BUILT, "1")
-        .env("ROCKC", crate::rockc::resolve_rockc_path().unwrap());
+        .env("ROCKC", rock_workspace::rockc::resolve_rockc_path().unwrap());
     for (key, value) in env {
         command.env(key, value);
     }
@@ -168,9 +168,9 @@ pub(crate) fn write_package_with_options(
 
 pub(crate) fn build_project(
     root: &Path,
-    profile: crate::package::BuildProfile,
+    profile: rock_workspace::package::BuildProfile,
 ) -> Result<PathBuf, String> {
-    let products = crate::build::build_project_for_target(root, profile, Vec::new(), None)?;
+    let products = rock_workspace::build::build_project_for_target(root, profile, Vec::new(), None)?;
     let paths = products.paths().cloned().collect::<Vec<_>>();
     assert_eq!(
         paths.len(),
@@ -182,10 +182,10 @@ pub(crate) fn build_project(
 
 pub(crate) fn run_project(
     root: &Path,
-    profile: crate::package::BuildProfile,
+    profile: rock_workspace::package::BuildProfile,
     args: &[String],
 ) -> Result<i32, String> {
-    crate::build::run_project(root, profile, Vec::new(), args, None)
+    rock_workspace::build::run_project(root, profile, Vec::new(), args, None)
 }
 
 pub(super) fn assert_sysroot_std_files_exist() {

@@ -855,6 +855,7 @@ dependencies = [
  "clap",
  "dunce",
  "rock-shared",
+ "rock-workspace",
 ]
 
 [[package]]
@@ -879,9 +880,9 @@ version = "0.8.0"
 dependencies = [
  "clap",
  "dunce",
- "rock",
  "rock-lib",
  "rock-shared",
+ "rock-workspace",
  "tokio",
  "tower-lsp",
 ]
@@ -892,6 +893,14 @@ version = "0.8.0"
 dependencies = [
  "serde",
  "toml",
+]
+
+[[package]]
+name = "rock-workspace"
+version = "0.8.0"
+dependencies = [
+ "dunce",
+ "rock-shared",
 ]
 
 [[package]]

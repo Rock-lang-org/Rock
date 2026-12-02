@@ -24,7 +24,7 @@ pub(crate) struct State {
     pub(crate) analyses: HashMap<Url, (bool, Arc<Analysis>)>,
     pub(crate) pending: HashMap<Url, u64>,
     pub(crate) overlay_revision: u64,
-    pub(crate) projects: HashMap<(PathBuf, PathBuf), rock::project::AnalysisProject>,
+    pub(crate) projects: HashMap<(PathBuf, PathBuf), rock_workspace::project::AnalysisProject>,
     diagnostic_entries: HashMap<Url, BTreeMap<PathBuf, Vec<Diagnostic>>>,
     diagnostic_targets: HashMap<Url, PathBuf>,
 }
@@ -39,7 +39,7 @@ impl State {
             let Ok(path) = uri.to_file_path() else {
                 continue;
             };
-            let root = rock::project::find_project_root(&path);
+            let root = rock_workspace::project::find_project_root(&path);
             let project = root
                 .as_ref()
                 .and_then(|root| self.projects.get(&(root.clone(), path.clone())));
@@ -166,7 +166,7 @@ pub(crate) fn analysis_config(
     source_path: PathBuf,
     providers: Vec<SourceProvider>,
     settings: &Settings,
-    project: Option<&rock::project::AnalysisProject>,
+    project: Option<&rock_workspace::project::AnalysisProject>,
 ) -> Config {
     let mut artifacts = BTreeMap::new();
     if let Some(project) = project {

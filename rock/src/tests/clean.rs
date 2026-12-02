@@ -1,9 +1,10 @@
 use std::{fs, process::Command};
 
+use rock_workspace::rockc::resolve_rockc_path;
+
 use crate::{
     cli::{Command as CliCommand, Config},
     commands::clean_project,
-    rockc::resolve_rockc_path,
 };
 
 use super::support::{run_command_output, temp_test_dir, write_package_with_options};

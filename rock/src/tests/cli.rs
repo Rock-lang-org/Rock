@@ -1,9 +1,10 @@
 use std::fs;
 
+use rock_workspace::package::{BuildProfile, Package};
+
 use crate::{
     cli::{Command, Config},
     commands::{expand_project, format_project},
-    package::{BuildProfile, Package},
 };
 
 use super::support::{run_isolated_test, temp_test_dir, write_package};

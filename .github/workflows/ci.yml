@@ -29,8 +29,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y llvm-18-dev libpolly-18-dev libzstd-dev libxml2-dev zlib1g-dev libffi-dev libedit-dev libncurses-dev build-essential
           echo "LLVM_SYS_180_PREFIX=/usr/lib/llvm-18" >> "$GITHUB_ENV"
 
-      - name: Clippy (strict on CLI, LSP, shared, and rockup)
-        run: cargo clippy --locked --no-deps -p rock-shared -p rock -p rockup -p rockc -p rock-lsp --all-targets -- -D warnings
+      - name: Clippy (strict on CLI, LSP, shared, workspace, and rockup)
+        run: cargo clippy --locked --no-deps -p rock-shared -p rock-workspace -p rock -p rockup -p rockc -p rock-lsp --all-targets -- -D warnings
 
       - name: Clippy (rock-lib advisory)
         run: cargo clippy --locked -p rock-lib --all-targets

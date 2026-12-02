@@ -1,0 +1,10 @@
+[package]
+name = "rock-workspace"
+version = "0.8.0"
+edition = "2021"
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+dunce = "1.0"
+rock-shared = { path = "../rock-shared", features = ["manifest", "sysroot", "fs", "process"] }

@@ -15,19 +15,19 @@ use crate::{
 };
 
 #[derive(Debug, Default)]
-pub(crate) struct BuildProducts {
-    pub(crate) library: Option<PathBuf>,
-    pub(crate) binaries: Vec<BinaryProduct>,
+pub struct BuildProducts {
+    pub library: Option<PathBuf>,
+    pub binaries: Vec<BinaryProduct>,
 }
 
 #[derive(Debug)]
-pub(crate) struct BinaryProduct {
-    pub(crate) name: String,
-    pub(crate) path: PathBuf,
+pub struct BinaryProduct {
+    pub name: String,
+    pub path: PathBuf,
 }
 
 impl BuildProducts {
-    pub(crate) fn paths(&self) -> impl Iterator<Item = &PathBuf> {
+    pub fn paths(&self) -> impl Iterator<Item = &PathBuf> {
         self.library
             .iter()
             .chain(self.binaries.iter().map(|binary| &binary.path))
@@ -36,7 +36,7 @@ impl BuildProducts {
 
 /// Builds every target of the project for `target_triple`, or for the host
 /// when it is `None`. Foreign-target outputs go under `build/<triple>/`.
-pub(crate) fn build_project_for_target(
+pub fn build_project_for_target(
     project_root: &Path,
     profile: BuildProfile,
     lint_args: Vec<String>,
@@ -64,7 +64,7 @@ fn load_project(
     Ok(package)
 }
 
-pub(crate) fn check_project(
+pub fn check_project(
     project_root: &Path,
     profile: BuildProfile,
     lint_args: Vec<String>,
@@ -172,7 +172,7 @@ fn build_targets(
     Ok(products)
 }
 
-pub(crate) fn run_project(
+pub fn run_project(
     project_root: &Path,
     profile: BuildProfile,
     lint_args: Vec<String>,
