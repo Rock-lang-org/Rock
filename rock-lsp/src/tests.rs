@@ -268,6 +268,7 @@ fn editing_an_open_module_updates_hints_in_an_unchanged_buffer() {
                 })
                 .await;
         }
+        backend.flush_refresh().await;
         let request = || InlayHintParams {
             work_done_progress_params: Default::default(),
             text_document: TextDocumentIdentifier::new(main.clone()),
@@ -287,6 +288,7 @@ fn editing_an_open_module_updates_hints_in_an_unchanged_buffer() {
                 }],
             })
             .await;
+        backend.flush_refresh().await;
         let hints = backend.inlay_hint(request()).await.unwrap().unwrap();
         assert!(matches!(&hints[0].label, InlayHintLabel::String(label) if label == ": Bool"));
         let state = backend.state.read().await;
@@ -336,6 +338,7 @@ fn open_buffers_for_the_same_target_share_analysis() {
         backend
             .did_open(open(helper.clone(), "< value = -> 42\n"))
             .await;
+        backend.flush_refresh().await;
         let state = backend.state.read().await;
         let (main_current, main_analysis) = &state.analyses[&main];
         let (helper_current, helper_analysis) = &state.analyses[&helper];
@@ -427,6 +430,69 @@ fn analysis_follows_the_configured_target() {
 
     assert!(analyze_for(Some("x86_64-pc-windows-msvc")).is_ok());
     assert!(analyze_for(Some("x86_64-unknown-linux-gnu")).is_err());
+}
+
+#[test]
+fn rapid_did_change_returns_immediately_and_supersedes_stale_revisions() {
+    use tower_lsp::lsp_types::{
+        DidChangeTextDocumentParams, DidOpenTextDocumentParams, InlayHintParams,
+        TextDocumentContentChangeEvent, TextDocumentIdentifier, TextDocumentItem,
+        VersionedTextDocumentIdentifier,
+    };
+    use tower_lsp::{LanguageServer, LspService};
+
+    super::runtime().unwrap().block_on(async {
+        let (service, _socket) = LspService::new(|client| {
+            Backend::new(
+                client,
+                Settings {
+                    extern_artifacts: Vec::new(),
+                    no_prelude: true,
+                    target: None,
+                },
+            )
+        });
+        let backend = service.inner();
+        let main = Url::from_file_path(virtual_path("rapid.rk")).unwrap();
+
+        let started = std::time::Instant::now();
+        backend
+            .did_open(DidOpenTextDocumentParams {
+                text_document: TextDocumentItem::new(
+                    main.clone(),
+                    "rock".into(),
+                    1,
+                    "main = !->\n    x = 1\n".into(),
+                ),
+            })
+            .await;
+        backend
+            .did_change(DidChangeTextDocumentParams {
+                text_document: VersionedTextDocumentIdentifier::new(main.clone(), 2),
+                content_changes: vec![TextDocumentContentChangeEvent {
+                    range: None,
+                    range_length: None,
+                    text: "main = !->\n    x = true\n".into(),
+                }],
+            })
+            .await;
+        assert!(
+            started.elapsed() < std::time::Duration::from_millis(50),
+            "notification handlers must schedule background refreshes without waiting on the 75ms debounce"
+        );
+
+        backend.flush_refresh().await;
+        let hints = backend
+            .inlay_hint(InlayHintParams {
+                work_done_progress_params: Default::default(),
+                text_document: TextDocumentIdentifier::new(main),
+                range: Range::new(Position::new(1, 0), Position::new(1, 15)),
+            })
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(&hints[0].label, InlayHintLabel::String(label) if label == ": Bool"));
+    });
 }
 
 // The tools report resolved paths: Darwin's temp dir is a symlink into

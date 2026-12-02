@@ -13,6 +13,7 @@ pub use mir_prep::{prepare_mir_program, PreparedMirProgram};
 use crate::analysis;
 use crate::artifact::CompilerProducts;
 use crate::ast::Program;
+use crate::crate_system::ExternArtifactCache;
 use crate::diagnostic::Diagnostics;
 
 #[derive(Debug, Clone)]
@@ -33,6 +34,15 @@ pub fn check(config: &Config) -> Result<CompileOutput, Diagnostics> {
 /// Run the source frontend through finalized HIR without MIR or code generation.
 pub fn analyze(config: &Config) -> Result<analysis::Analysis, Diagnostics> {
     frontend::compile_frontend(config).map(|frontend| frontend.analysis)
+}
+
+/// Run the source frontend while reusing already-decoded external `.rkca`
+/// artifact contexts from `cache` when artifact metadata is unchanged.
+pub fn analyze_with_extern_cache(
+    config: &Config,
+    cache: &ExternArtifactCache,
+) -> Result<analysis::Analysis, Diagnostics> {
+    frontend::compile_frontend_with_cache(config, Some(cache)).map(|frontend| frontend.analysis)
 }
 
 pub fn module_name_from_entry(entry_file: &std::path::Path) -> String {
