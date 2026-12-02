@@ -1,5 +1,5 @@
-use super::{visit::*, *};
-use crate::fmt::{FormatContext, FormatNode};
+use super::{FormatContext, FormatNode};
+use crate::ast::{visit::*, *};
 use crate::walk_list;
 use paste::paste;
 

@@ -167,7 +167,7 @@ fn filtered_type_locations_match_full_recollection() {
     };
     let reachable = super::Reachability::compute(&analysis.hir, &modules, &config, []);
     reachable.prune(&mut analysis.hir);
-    let expected = crate::hir::collect_hir_type_ids(
+    let expected = crate::type_context::collect_hir_type_ids(
         analysis.hir.program.program(),
         &mut analysis.hir.type_context,
     );

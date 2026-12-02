@@ -26,7 +26,7 @@ impl Monomorphizer {
             ]
             .into_iter()
             .flatten()
-            .map(|function| crate::hir::collect_function_type_ids(function, &mut observed_types))
+            .map(|function| crate::type_context::collect_function_type_ids(function, &mut observed_types))
             .collect::<Vec<_>>();
             if ids.iter().flat_map(|ids| ids.iter()).any(|(location, id)| {
                 let Ok(ty) = TypeNormalizer::new(&self.normalization_env)
@@ -36,7 +36,7 @@ impl Monomorphizer {
                 };
                 if matches!(
                     location,
-                    crate::hir::HirTypeLocation::ArrayRepeatLength { .. }
+                    crate::type_context::HirTypeLocation::ArrayRepeatLength { .. }
                 ) {
                     return !matches!(ty, Type::ConstValue(_));
                 }

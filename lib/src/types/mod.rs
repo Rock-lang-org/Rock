@@ -3,10 +3,13 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+mod facts;
+pub mod kind;
+pub mod visit;
+
 use crate::ids::{AssocTypeId, DefId, TypeVarId};
-use crate::type_services::facts::TypeFacts;
-use crate::type_services::kind::Kind;
-use crate::type_services::visit::{
+use kind::Kind;
+use visit::{
     fold_type, fold_type_children, fold_type_in_place, visit_type, visit_type_children, TypeFolder,
     TypeVisitor,
 };
@@ -159,7 +162,7 @@ impl CallableKind {
             .map(|capture| match capture.effect {
                 CaptureEffect::Read => Self::Fn,
                 CaptureEffect::Mutate => Self::FnMut,
-                CaptureEffect::Consume if TypeFacts::is_copy(&capture.ty) => Self::Fn,
+                CaptureEffect::Consume if capture.ty.is_copy() => Self::Fn,
                 CaptureEffect::Consume => Self::FnOnce,
             })
             .max()
@@ -582,43 +585,6 @@ impl Type {
         fold_type_in_place(self, &mut DefIdRemapper { remap });
     }
 
-    pub fn is_integer(&self) -> bool {
-        TypeFacts::is_integer(self)
-    }
-
-    pub fn is_signed_integer(&self) -> bool {
-        TypeFacts::is_signed_integer(self)
-    }
-
-    pub fn is_unsigned_integer(&self) -> bool {
-        TypeFacts::is_unsigned_integer(self)
-    }
-
-    pub fn is_float(&self) -> bool {
-        TypeFacts::is_float(self)
-    }
-
-    pub fn is_numeric(&self) -> bool {
-        TypeFacts::is_numeric(self)
-    }
-
-    pub fn is_type_var(&self) -> bool {
-        TypeFacts::is_type_var(self)
-    }
-
-    pub fn is_concrete(&self) -> bool {
-        TypeFacts::is_concrete(self)
-    }
-
-    /// Check if this type implements Copy (can be implicitly copied)
-    pub fn is_copy(&self) -> bool {
-        TypeFacts::is_copy(self)
-    }
-
-    pub fn contains_reference(&self) -> bool {
-        TypeFacts::contains_reference(self)
-    }
-
     /// Substitute type variables with concrete types using a substitution map
     pub fn substitute(&self, subst: &HashMap<TypeVarId, Type>) -> Type {
         fold_type(self.clone(), &mut TypeVarSubstituter { subst })
@@ -663,12 +629,6 @@ impl Type {
                 composite_types,
             },
         )
-    }
-}
-
-impl fmt::Display for Type {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        crate::type_services::display::write_type(self, f)
     }
 }
 

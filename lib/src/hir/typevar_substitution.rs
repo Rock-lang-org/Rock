@@ -11,7 +11,7 @@ pub fn substitute_typevars_in_function(
 ) {
     let mut target_ids: HashSet<TypeVarId> = HashSet::new();
     let mut target_generic_ids: HashSet<GenericParamId> = HashSet::new();
-    crate::type_services::visit::visit_type(source_ty, &mut |nested: &Type| match nested {
+    crate::types::visit::visit_type(source_ty, &mut |nested: &Type| match nested {
         Type::TypeVar(id) => {
             target_ids.insert(*id);
         }
@@ -31,7 +31,7 @@ pub fn substitute_typevars_in_function(
         concrete_ty,
     };
     visit_function_types_mut(func, |ty| {
-        crate::type_services::visit::fold_type_in_place(ty, &mut folder);
+        crate::types::visit::fold_type_in_place(ty, &mut folder);
     });
 }
 
@@ -41,12 +41,12 @@ struct TargetSelfFolder<'a> {
     concrete_ty: &'a Type,
 }
 
-impl crate::type_services::visit::TypeFolder for TargetSelfFolder<'_> {
+impl crate::types::visit::TypeFolder for TargetSelfFolder<'_> {
     fn fold_type(&mut self, ty: Type) -> Type {
         match ty {
             Type::TypeVar(id) if self.target_ids.contains(&id) => self.concrete_ty.clone(),
             Type::Generic(id) if self.target_generic_ids.contains(&id) => self.concrete_ty.clone(),
-            other => crate::type_services::visit::fold_type_children(other, self),
+            other => crate::types::visit::fold_type_children(other, self),
         }
     }
 }

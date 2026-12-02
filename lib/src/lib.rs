@@ -28,6 +28,7 @@ pub mod source_loader;
 pub(crate) mod source_map;
 pub use rock_shared::sysroot;
 pub use rock_shared::target;
+pub(crate) mod timing;
 pub(crate) mod traits;
 pub(crate) mod type_context;
 pub(crate) mod type_lowering;
@@ -39,3 +40,6 @@ pub use pipeline::{
     CrateKind, DebugPrint, SourceProvider,
 };
 pub use source_loader::source_load_errors_to_diagnostics;
+
+#[cfg(test)]
+mod layering_tests;

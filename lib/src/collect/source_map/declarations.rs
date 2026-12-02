@@ -8,7 +8,7 @@ use crate::lexer::Span;
 use super::declaration_spans::{
     collect_parse_type_name_spans, top_level_declaration_span, top_level_name_span,
 };
-use super::{SemanticSourceMap, SourceSymbol};
+use crate::source_map::{SemanticSourceMap, SourceSymbol};
 
 impl SemanticSourceMap {
     pub fn from_item_index(index: &ItemIndex) -> Self {
@@ -75,7 +75,7 @@ impl SemanticSourceMap {
                 declaration_span,
                 None,
             );
-            let reference_start = self.references.len();
+            let reference_start = self.references().len();
             let module_name = resolver
                 .module_names_by_id
                 .get(&module_id)
@@ -89,7 +89,7 @@ impl SemanticSourceMap {
             );
             // Preserve ownership of annotation references after normalization
             // erases aliases from HIR types.
-            for reference in &mut self.references[reference_start..] {
+            for reference in &mut self.references_mut()[reference_start..] {
                 if reference.lexical_owner.is_none() {
                     reference.lexical_owner = Some(item.def_id);
                 }

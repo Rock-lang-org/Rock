@@ -19,24 +19,11 @@ pub struct AcceptedHirProgram {
     program: HirProgramFor<AcceptedHir>,
 }
 
-impl TryFrom<HirProgram> for AcceptedHirProgram {
-    type Error = Vec<String>;
-
-    fn try_from(program: HirProgram) -> Result<Self, Self::Error> {
-        let mut errors = program.validate_method_authorities();
-        errors.extend(super::language_items::validate_language_items(&program));
-        errors.extend(program.validate_accepted_types());
-        if !errors.is_empty() {
-            return Err(errors);
-        }
-
-        Ok(Self {
-            program: convert_program(program)?,
-        })
-    }
-}
-
 impl AcceptedHirProgram {
+    pub(crate) fn from_validated(program: HirProgramFor<AcceptedHir>) -> Self {
+        Self { program }
+    }
+
     pub(crate) fn program_mut(&mut self) -> &mut HirProgramFor<AcceptedHir> {
         &mut self.program
     }
@@ -58,7 +45,7 @@ impl Deref for AcceptedHirProgram {
     }
 }
 
-fn convert_program(program: HirProgram) -> Result<HirProgramFor<AcceptedHir>, Vec<String>> {
+pub(crate) fn convert_program(program: HirProgram) -> Result<HirProgramFor<AcceptedHir>, Vec<String>> {
     let accepted = HirProgramFor {
         functions: convert_map(program.functions, convert_function)?,
         structs: program.structs,

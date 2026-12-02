@@ -93,7 +93,7 @@ pub type HirTrait = HirTraitFor<UnresolvedHir>;
 pub struct HirAssociatedTypeDecl {
     pub id: AssocTypeId,
     pub name: String,
-    pub kind: crate::type_services::kind::Kind,
+    pub kind: crate::types::kind::Kind,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -147,6 +147,6 @@ pub enum HirImplOwner {
 pub struct HirAssociatedTypeDef {
     pub id: AssocTypeId,
     pub name: String,
-    pub kind: crate::type_services::kind::Kind,
+    pub kind: crate::types::kind::Kind,
     pub ty: Type,
 }

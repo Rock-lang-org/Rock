@@ -5,7 +5,7 @@ use crate::ids::DefId;
 use crate::lexer::Span;
 use crate::types::GenericParamId;
 
-use super::{SemanticSourceMap, SourceSymbol};
+use crate::source_map::{SemanticSourceMap, SourceSymbol};
 
 impl SemanticSourceMap {
     pub(super) fn record_top_level_type_references(

@@ -32,7 +32,7 @@ fn build_monomorphized_backend_contract_type_ids_use_final_mir_context() {
         .insert("main".to_string(), function_id);
     program.rebuild_indexes();
     let mut type_context = crate::type_context::TypeContext::new();
-    let _ = crate::hir::collect_hir_type_ids(&program, &mut type_context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, &mut type_context);
     let mut pre_mir_instance_bodies = crate::mono::PreMirInstanceBodies::new();
     pre_mir_instance_bodies.insert(instance_id, function);
     let mono = crate::mono::MonomorphizedProgram {
@@ -132,7 +132,7 @@ fn build_monomorphized_rejects_direct_static_method_function_target() {
         .insert("caller".to_string(), caller_id);
     program.rebuild_indexes();
     let mut type_context = crate::type_context::TypeContext::new();
-    let _ = crate::hir::collect_hir_type_ids(&program, &mut type_context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, &mut type_context);
     let mut pre_mir_instance_bodies = crate::mono::PreMirInstanceBodies::new();
     pre_mir_instance_bodies.insert(caller_instance, caller);
     let mono = crate::mono::MonomorphizedProgram {
@@ -239,7 +239,7 @@ fn backend_contract_records_one_canonical_layout_without_visiting_display_aliase
     program.rebuild_indexes_with_canonical_names(&canonical_names);
 
     let mut type_context = crate::type_context::TypeContext::new();
-    let _ = crate::hir::collect_hir_type_ids(&program, &mut type_context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, &mut type_context);
     let mono = crate::mono::MonomorphizedProgram {
         program,
         instances: std::collections::BTreeMap::new(),

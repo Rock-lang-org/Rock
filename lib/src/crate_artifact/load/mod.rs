@@ -138,7 +138,7 @@ impl CrateContext {
         header: &ProductArtifactHeader,
         context: Option<&mut crate::type_context::TypeContext>,
     ) -> Result<(), String> {
-        let mut timer = crate::pipeline::timing::PhaseTimer::from_env();
+        let mut timer = crate::timing::PhaseTimer::from_env();
         let portable =
             PortableProductArtifact::read_payload_from_path_bounded(&artifact_path, header)?;
         timer.lap("extern/decode");

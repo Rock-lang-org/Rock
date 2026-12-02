@@ -17,6 +17,24 @@ fn diagnostic_source(source: source_loader::SourceFile) -> diagnostic::Diagnosti
     }
 }
 
+impl diagnostic::DiagnosticSourceMap {
+    pub fn from_source_database(database: &source_loader::SourceDatabase) -> Self {
+        let mut sources = Self::default();
+        for file in database.source_files() {
+            let source = diagnostic_source(file.clone());
+            sources.insert_source(
+                [
+                    file.original_path.as_path(),
+                    file.canonical_path.as_path(),
+                    file.display_path.as_path(),
+                ],
+                source,
+            );
+        }
+        sources
+    }
+}
+
 pub fn source_load_errors_to_diagnostics(
     errors: Vec<source_loader::SourceLoadError>,
 ) -> Diagnostics {

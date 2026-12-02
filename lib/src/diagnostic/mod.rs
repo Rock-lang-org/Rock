@@ -286,7 +286,7 @@ impl Diagnostic {
         }
     }
 
-    fn from_source_parts(
+    pub(crate) fn from_source_parts(
         message: String,
         primary_message: String,
         span: Span,
@@ -306,7 +306,7 @@ impl Diagnostic {
         }
     }
 
-    fn internal(message: impl Into<String>) -> Self {
+    pub(crate) fn internal(message: impl Into<String>) -> Self {
         Self::at_location_with_code(
             message.into(),
             DiagnosticLocation::Toolchain,

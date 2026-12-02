@@ -114,7 +114,7 @@ pub(crate) fn intern_loaded_interface_types(
     );
     program.type_aliases = type_aliases;
     program.rebuild_indexes_with_canonical_names(&canonical_names);
-    let _ = crate::hir::collect_hir_type_ids(&program, context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, context);
     Ok(())
 }
 
@@ -247,7 +247,7 @@ pub(crate) fn intern_loaded_body_types(
         HirNameTables::default(),
         &HashMap::new(),
     );
-    let _ = crate::hir::collect_hir_type_ids(&program, context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, context);
 }
 
 /// Validates the record's interface and, given a context, interns its types.

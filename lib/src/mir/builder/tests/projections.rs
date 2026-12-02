@@ -69,7 +69,7 @@ fn build_monomorphized_lowers_trait_impl_projection_contract() {
         &std::collections::HashMap::from([(function_id, "project".to_string())]),
     );
     let mut type_context = crate::type_context::TypeContext::new();
-    let _ = crate::hir::collect_hir_type_ids(&program, &mut type_context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, &mut type_context);
     let mut pre_mir_instance_bodies = crate::mono::PreMirInstanceBodies::new();
     pre_mir_instance_bodies.insert(instance_id, function);
     let mono = crate::mono::MonomorphizedProgram {
@@ -252,7 +252,7 @@ fn build_monomorphized_lowers_projection_output_for_concrete_projection_type() {
         &std::collections::HashMap::from([(function_id, "project".to_string())]),
     );
     let mut type_context = crate::type_context::TypeContext::new();
-    let _ = crate::hir::collect_hir_type_ids(&program, &mut type_context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, &mut type_context);
     let mut pre_mir_instance_bodies = crate::mono::PreMirInstanceBodies::new();
     pre_mir_instance_bodies.insert(InstanceId(0), function);
     let mono = crate::mono::MonomorphizedProgram {
@@ -416,7 +416,7 @@ fn projection_output_contract_matches_named_impl_owner() {
         ]),
     );
     let mut type_context = crate::type_context::TypeContext::new();
-    let _ = crate::hir::collect_hir_type_ids(&program, &mut type_context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, &mut type_context);
     let mut pre_mir_instance_bodies = crate::mono::PreMirInstanceBodies::new();
     pre_mir_instance_bodies.insert(InstanceId(0), function);
     let mono = crate::mono::MonomorphizedProgram {

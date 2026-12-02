@@ -4,10 +4,6 @@ use crate::ids::{AssocTypeId, DefId, FieldId, HirLocalId, VariantId};
 use crate::lexer::Span;
 use crate::types::GenericParamId;
 
-mod declaration_spans;
-mod declarations;
-mod type_references;
-
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SourceSymbol {
     Definition(DefId),
@@ -109,7 +105,7 @@ impl SemanticSourceMap {
             });
     }
 
-    fn insert_definition_symbol(
+    pub(crate) fn insert_definition_symbol(
         &mut self,
         symbol: SourceSymbol,
         name_span: Span,
@@ -264,6 +260,10 @@ impl SemanticSourceMap {
 
     pub fn references(&self) -> &[SourceReference] {
         &self.references
+    }
+
+    pub(crate) fn references_mut(&mut self) -> &mut [SourceReference] {
+        &mut self.references
     }
 
     pub fn reference_spans<'a>(

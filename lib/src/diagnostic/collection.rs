@@ -5,10 +5,6 @@ use crate::parser::ParseError;
 pub struct Diagnostics(pub Vec<Diagnostic>);
 
 impl Diagnostics {
-    pub fn from_resolve_errors(errors: Vec<crate::lower::ResolveError>) -> Self {
-        Self(errors.iter().map(Diagnostic::from_resolve_error).collect())
-    }
-
     pub fn push<T: Into<Diagnostic>>(&mut self, diagnostic: T) -> Self {
         let diagnostic = diagnostic.into();
 
@@ -92,16 +88,6 @@ impl From<ParseError> for Diagnostics {
 
         diagnostics.push(Diagnostic::from(err));
 
-        diagnostics
-    }
-}
-
-impl From<Vec<crate::lower::ResolveError>> for Diagnostics {
-    fn from(errors: Vec<crate::lower::ResolveError>) -> Self {
-        let mut diagnostics = Diagnostics::default();
-        for err in errors {
-            diagnostics.push(Diagnostic::from_resolve_error(&err));
-        }
         diagnostics
     }
 }

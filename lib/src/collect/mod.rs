@@ -14,6 +14,7 @@ mod member_ids;
 pub mod resolver;
 mod scope;
 mod source_discovery;
+mod source_map;
 mod validation;
 
 use crate::ast;

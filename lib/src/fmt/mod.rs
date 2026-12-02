@@ -1,3 +1,4 @@
+mod debug_ast;
 mod decl;
 mod expr;
 mod macros;
@@ -8,6 +9,7 @@ use std::fmt::{self, Write};
 
 use crate::ast::*;
 
+pub use debug_ast::debug_ast;
 pub use source::format_source;
 
 #[derive(Debug, Clone, Default)]

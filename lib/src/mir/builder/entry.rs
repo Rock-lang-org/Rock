@@ -68,7 +68,7 @@ impl<'a> MirBuilder<'a> {
     pub fn build(program: &HirProgram) -> Result<MirProgram, crate::diagnostic::Diagnostics> {
         let mut functions = std::collections::BTreeMap::new();
         let mut initial_type_context = TypeContext::new();
-        let _ = crate::hir::collect_hir_type_ids(program, &mut initial_type_context);
+        let _ = crate::type_context::collect_hir_type_ids(program, &mut initial_type_context);
         let type_context = RefCell::new(initial_type_context);
 
         for (id, name, func) in program.functions_by_id() {

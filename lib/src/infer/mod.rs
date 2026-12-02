@@ -1,5 +1,6 @@
 //! Type inference finalization — converts PartialHir (with type variables)
 //! into a fully-typed HirProgram.
+mod accepted_validation;
 mod authority;
 pub(crate) mod constants;
 pub mod constraints;
@@ -7,6 +8,7 @@ mod engine;
 mod finalize;
 mod generalize;
 mod helpers;
+mod method_authority;
 pub mod solve;
 mod type_vars;
 
@@ -25,12 +27,12 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::collect::resolver::ResolverTables;
 use crate::hir::{
-    collect_hir_type_ids, AcceptedHirProgram, HirEnum, HirExtern, HirFunction, HirImpl,
-    HirLanguageItems, HirStruct, HirTrait, HirTypeAlias, HirTypeIds, HirTypeLocation,
+    AcceptedHirProgram, HirEnum, HirExtern, HirFunction, HirImpl, HirLanguageItems, HirStruct,
+    HirTrait, HirTypeAlias,
 };
 use crate::ids::{DefId, IdGen, LocalDefId, TypeId, TypeVarId};
 use crate::lower::ResolveError;
-use crate::type_context::TypeContext;
+use crate::type_context::{collect_hir_type_ids, HirTypeIds, HirTypeLocation, TypeContext};
 use crate::type_services::normalize::TypeNormalizationEnv;
 use crate::types::Type;
 
