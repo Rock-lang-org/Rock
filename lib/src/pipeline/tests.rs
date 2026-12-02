@@ -635,6 +635,53 @@ fn compile_reports_output_directory_creation_failure() {
     let _ = fs::remove_dir_all(&base);
 }
 
+#[test]
+fn check_validates_borrowck_without_emitting_output_files() {
+    let base = canonical_temp_dir().join(format!("rock_check_no_llvm_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    let output_dir = base.join("never_created");
+
+    let ok_entry = base.join("ok.rk");
+    fs::write(&ok_entry, "main = ->\n    42\n").unwrap();
+    let ok_output = crate::check(&Config {
+        entry_file: ok_entry,
+        output_dir: output_dir.clone(),
+        no_prelude: true,
+        emit_llvm: true,
+        ..Config::default()
+    })
+    .expect("check should succeed");
+    assert!(ok_output.products.is_none());
+    assert!(
+        !output_dir.exists(),
+        "check must not create output directories or emit files"
+    );
+
+    let bad_entry = base.join("bad_move.rk");
+    fs::write(
+        &bad_entry,
+        "struct Boxed\n    < v: I64\n\nconsume: Boxed -> I64\nconsume = b -> b.v\n\nmain = ->\n    b = Boxed\n        v: 1\n    x = consume b\n    y = consume b\n    ~IntWrappingAdd x, y\n",
+    )
+    .unwrap();
+    let err = crate::check(&Config {
+        entry_file: bad_entry,
+        output_dir,
+        no_prelude: true,
+        ..Config::default()
+    })
+    .expect_err("check must still run borrow checking");
+    assert!(
+        err.0
+            .iter()
+            .any(|d| d.message.to_lowercase().contains("move")),
+        "expected move diagnostic from borrowck, got: {:?}",
+        err.0
+    );
+
+    let _ = fs::remove_dir_all(&base);
+}
+
 // The tools report resolved paths: Darwin's temp dir is a symlink into
 // /private, and Windows' may use 8.3 short names.
 fn canonical_temp_dir() -> std::path::PathBuf {
