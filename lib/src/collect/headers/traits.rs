@@ -72,6 +72,7 @@ pub(crate) fn build_trait_with_id(
             .map(|param| crate::type_lowering::lower_generic_param_kind(param.kind.as_ref()))
             .unwrap_or(crate::type_services::kind::Kind::Type),
     );
+    let was_closed = context.generics.set_closed(true);
     crate::type_lowering::lower_param_defaults(
         context,
         &mut generic_params,
@@ -99,6 +100,7 @@ pub(crate) fn build_trait_with_id(
         )
     });
     let predicates = lower_where_clauses(context, &td.where_clauses).predicates;
+    context.generics.set_closed(was_closed);
     let previous_trait = context.traits.insert(
         td.name.name.clone(),
         HirTrait {

@@ -20,6 +20,25 @@ pub(crate) use kinds::{
 };
 pub(crate) use type_aliases::register_type_aliases;
 
+/// Whether `name` is eligible for implicit generic parameter introduction
+/// (a single ASCII uppercase letter such as `T`, `A`, `N`).
+///
+/// Implicit generic parameters are intentionally restricted to **open**
+/// declaration-header scopes:
+/// - function and method signatures (where Rock omits an explicit `<T>` binder list), and
+/// - `impl` headers (`impl Trait A for Target T where ...`).
+///
+/// All other scopes are **closed** so typos or missing imports emit `unknown type`:
+/// - `struct` / `enum` fields and parameter defaults,
+/// - `type` alias targets and parameter defaults,
+/// - `trait` header parameter defaults and trait-level `where` clauses,
+/// - `impl` associated type definitions, and
+/// - all function, method, and trait-default bodies.
+pub(crate) fn is_implicit_generic_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(ch) if ch.is_ascii_uppercase()) && chars.next().is_none()
+}
+
 #[derive(Debug, Clone)]
 pub(crate) enum ResolvedNominalType {
     Struct(HirStruct),

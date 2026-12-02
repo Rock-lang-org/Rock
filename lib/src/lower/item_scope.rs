@@ -25,7 +25,7 @@ pub(crate) struct ItemFrame {
 
 impl ItemScope {
     /// Enters a trait: sets its name/id so method lookups on `Self` see sibling methods,
-    /// and replaces the generic context with `params` owned by `generic_owner`.
+    /// and replaces the generic context with a closed scope of `params` owned by `generic_owner`.
     pub(crate) fn enter_trait(
         &mut self,
         name: String,
@@ -36,14 +36,23 @@ impl ItemScope {
         let frame = self.frame();
         self.trait_name = Some(name);
         self.trait_id = Some(id);
-        self.generics = Some(GenericLoweringContext::new(generic_owner, params));
+        self.generics = Some(GenericLoweringContext::closed(generic_owner, params));
         frame
     }
 
-    /// Replaces only the generic context; trait and impl identity stay as they were.
+    /// Replaces only the generic context with a closed scope (no implicit generics);
+    /// trait and impl identity stay as they were.
     pub(crate) fn enter_generics(&mut self, owner: DefId, params: Vec<String>) -> ItemFrame {
         let frame = self.frame();
-        self.generics = Some(GenericLoweringContext::new(owner, params));
+        self.generics = Some(GenericLoweringContext::closed(owner, params));
+        frame
+    }
+
+    /// Replaces only the generic context with an open declaration-header scope that
+    /// accepts implicit single-uppercase-letter generic parameters.
+    pub(crate) fn enter_open_generics(&mut self, owner: DefId, params: Vec<String>) -> ItemFrame {
+        let frame = self.frame();
+        self.generics = Some(GenericLoweringContext::open_implicit(owner, params));
         frame
     }
 

@@ -389,16 +389,6 @@ impl Lowerer {
             .is_some_and(BodyLoweringContext::in_unsafe)
     }
 
-    fn current_generic_params_mut(&mut self) -> Option<&mut Vec<String>> {
-        if let Some(context) = self.body.context_mut() {
-            Some(context.generic_params_mut())
-        } else {
-            self.item_scope
-                .generics_mut()
-                .map(GenericLoweringContext::params_mut)
-        }
-    }
-
     pub(crate) fn has_errors(&self) -> bool {
         let has_errors = !self.diagnostics.is_empty();
         debug_assert_eq!(has_errors, !self.errors().is_empty());
@@ -420,31 +410,50 @@ impl Lowerer {
         None
     }
 
+    /// Resolves a generic parameter name in the active body or item generic scope.
+    ///
+    /// Bodies are always closed: only parameters already declared by the enclosing
+    /// function, impl, or trait resolve here; unknown single-letter type names return
+    /// `None` so callers emit `unknown type`.
+    ///
+    /// Outside a body, fresh single-uppercase-letter implicit generics are introduced
+    /// only when the active item generic scope was explicitly opened for declaration
+    /// header lowering (e.g. `with_open_generic_context`).
     pub(crate) fn current_generic_type_for_name(
         &mut self,
         name: &str,
         _span: crate::lexer::Span,
     ) -> Option<Type> {
-        if let Some(param) = self
-            .body
-            .context()
-            .and_then(|context| context.generic_param_id(name))
-        {
-            return Some(Type::Generic(param));
-        }
-        let owner = self.current_generic_owner()?;
-        let params = self.current_generic_params_mut()?;
-        let index = params.iter().position(|param| param == name).or_else(|| {
-            let mut chars = name.chars();
-            let is_implicit_generic = matches!(chars.next(), Some(ch) if ch.is_ascii_uppercase())
-                && chars.next().is_none();
-            if is_implicit_generic {
-                params.push(name.to_string());
-                Some(params.len() - 1)
-            } else {
-                None
+        if let Some(context) = self.body.context() {
+            if let Some(param) = context.generic_param_id(name) {
+                return Some(Type::Generic(param));
             }
-        })?;
+            let owner = context.generic_owner()?;
+            let index = context
+                .generic_params()
+                .iter()
+                .position(|param| param == name)?;
+            return Some(Type::Generic(crate::types::GenericParamId {
+                owner,
+                index: index as u32,
+            }));
+        }
+
+        let generics = self.item_scope.generics_mut()?;
+        let owner = generics.owner();
+        let index = generics
+            .params()
+            .iter()
+            .position(|param| param == name)
+            .or_else(|| {
+                if generics.allows_implicit_generics()
+                    && crate::type_lowering::is_implicit_generic_name(name)
+                {
+                    Some(generics.push_implicit(name.to_string()))
+                } else {
+                    None
+                }
+            })?;
 
         Some(Type::Generic(crate::types::GenericParamId {
             owner,
@@ -456,6 +465,25 @@ impl Lowerer {
         &mut self,
         owner: DefId,
         params: Vec<String>,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> (T, Vec<String>) {
+        self.with_generic_context_mode(owner, params, false, f)
+    }
+
+    pub(crate) fn with_open_generic_context<T>(
+        &mut self,
+        owner: DefId,
+        params: Vec<String>,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> (T, Vec<String>) {
+        self.with_generic_context_mode(owner, params, true, f)
+    }
+
+    fn with_generic_context_mode<T>(
+        &mut self,
+        owner: DefId,
+        params: Vec<String>,
+        allow_implicit: bool,
         f: impl FnOnce(&mut Self) -> T,
     ) -> (T, Vec<String>) {
         if let Some(context) = self.body.context_mut() {
@@ -470,7 +498,11 @@ impl Lowerer {
             return (result, params);
         }
 
-        let frame = self.item_scope.enter_generics(owner, params);
+        let frame = if allow_implicit {
+            self.item_scope.enter_open_generics(owner, params)
+        } else {
+            self.item_scope.enter_generics(owner, params)
+        };
 
         let result = f(self);
         let params = self
