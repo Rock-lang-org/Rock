@@ -1,4 +1,4 @@
-use crate::hir::{HirCallTarget, HirVarTarget};
+use crate::hir::{HirCallTarget, HirMethodCallTarget, HirVarTarget};
 use crate::ids::DefId;
 use crate::types::Type;
 
@@ -49,8 +49,15 @@ impl<'a> MirBuilder<'a> {
             HirCallTarget::Local(_) => None,
             HirCallTarget::Intrinsic(name) => MirIntrinsicId::from_name(name)
                 .map(|id| MirCallable::Resolved(crate::mir::MirCallableKey::Intrinsic(id))),
-            HirCallTarget::StaticMethod(_) => {
-                panic!("unmaterialized static method target reached MIR lowering")
+            HirCallTarget::StaticMethod(static_target) => {
+                if self.polymorphic_mode {
+                    static_target
+                        .method
+                        .method_id()
+                        .map(|id| MirCallable::Resolved(crate::mir::MirCallableKey::Function(id)))
+                } else {
+                    panic!("unmaterialized static method target reached MIR lowering")
+                }
             }
         }
     }
@@ -61,6 +68,9 @@ impl<'a> MirBuilder<'a> {
         fallback: crate::mir::MirCallableKey,
     ) -> crate::mir::MirCallableKey {
         if self.method_def_ids.contains(&id) {
+            if self.polymorphic_mode {
+                return fallback;
+            }
             panic!("unmaterialized method DefId reached MIR lowering: {id:?}");
         }
         self.callable_instances_by_def_id
@@ -139,7 +149,114 @@ impl<'a> MirBuilder<'a> {
                 .get(id)
                 .copied()
                 .flatten(),
+            MirCallable::Resolved(crate::mir::MirCallableKey::Function(id))
+                if self.polymorphic_mode =>
+            {
+                self.receiver_mode_by_def_id(*id)
+            }
             _ => None,
+        }
+    }
+
+    pub(super) fn receiver_mode_by_def_id(&self, id: DefId) -> Option<crate::types::ReceiverMode> {
+        if let Some(function) = self.program.functions.get(&id) {
+            return function.self_receiver;
+        }
+        for imp in self.program.impls.values() {
+            if let Some(method) = imp.methods.values().find(|method| method.id == id) {
+                return method.self_receiver;
+            }
+        }
+        for trt in self.program.traits.values() {
+            if let Some(method) = trt.methods.values().find(|method| method.id == id) {
+                return method.self_receiver;
+            }
+            if let Some(sig) = trt.signatures.values().find(|sig| sig.id == id) {
+                return sig.self_receiver;
+            }
+        }
+        None
+    }
+
+    pub(super) fn method_call_signature_and_receiver(
+        &self,
+        target: &HirMethodCallTarget,
+        explicit_receiver: Option<crate::types::ReceiverMode>,
+    ) -> (Option<Vec<Type>>, Option<crate::types::ReceiverMode>) {
+        let Some(method_id) = target.method_id() else {
+            return (None, explicit_receiver);
+        };
+        let subst: HashMap<crate::types::GenericParamId, Type> = target
+            .owner_substitution
+            .iter()
+            .chain(target.method_substitution.iter())
+            .map(|binding| (binding.param, binding.ty.clone()))
+            .collect();
+        let raw_params_and_receiver = self
+            .program
+            .impls
+            .values()
+            .find_map(|imp| imp.methods.values().find(|m| m.id == method_id))
+            .map(|method| {
+                (
+                    method
+                        .params
+                        .iter()
+                        .map(|p| p.ty.clone())
+                        .collect::<Vec<_>>(),
+                    method.self_receiver,
+                )
+            })
+            .or_else(|| {
+                self.program.traits.values().find_map(|trt| {
+                    trt.methods
+                        .values()
+                        .find(|m| m.id == method_id)
+                        .map(|method| {
+                            (
+                                method
+                                    .params
+                                    .iter()
+                                    .map(|p| p.ty.clone())
+                                    .collect::<Vec<_>>(),
+                                method.self_receiver,
+                            )
+                        })
+                        .or_else(|| {
+                            trt.signatures
+                                .values()
+                                .find(|sig| sig.id == method_id)
+                                .map(|sig| (sig.params.clone(), sig.self_receiver))
+                        })
+                })
+            })
+            .or_else(|| {
+                self.program.functions.get(&method_id).map(|function| {
+                    (
+                        function
+                            .params
+                            .iter()
+                            .map(|p| p.ty.clone())
+                            .collect::<Vec<_>>(),
+                        function.self_receiver,
+                    )
+                })
+            });
+        match raw_params_and_receiver {
+            Some((params, receiver)) => {
+                let params = params
+                    .into_iter()
+                    .map(|ty| {
+                        if subst.is_empty() {
+                            ty
+                        } else {
+                            ty.substitute_generics(&subst)
+                        }
+                    })
+                    .collect();
+                (Some(params), explicit_receiver.or(receiver))
+            }
+            None => (None, explicit_receiver),
         }
     }
 

@@ -115,15 +115,18 @@ impl<'a> MirBuilder<'a> {
 
                 let (elem_ty, end_operand, array_len) = match &iter.ty {
                     Type::Array(elem, len) => {
-                        let Some(len) = self.concrete_array_length(*len, Some(iter.span.clone()))
-                        else {
+                        if let Some(len) = self.concrete_array_length(*len, Some(iter.span.clone()))
+                        {
+                            (
+                                (**elem).clone(),
+                                Operand::Constant(Constant::Int(len as i64)),
+                                Some(len),
+                            )
+                        } else if self.polymorphic_mode {
+                            ((**elem).clone(), Operand::Constant(Constant::Int(1)), None)
+                        } else {
                             return;
-                        };
-                        (
-                            (**elem).clone(),
-                            Operand::Constant(Constant::Int(len as i64)),
-                            Some(len),
-                        )
+                        }
                     }
                     Type::Slice(elem) => {
                         let length =

@@ -172,6 +172,7 @@ impl BorrowChecker {
     pub(super) fn check_statement_loans(
         stmt: &StatementData,
         type_context: &crate::type_context::TypeContext,
+        backend_contract: &crate::mir::MirBackendContract,
         table: &LoanTable,
         active_loans: &LoanState,
         func: &MirFunction,
@@ -319,7 +320,11 @@ impl BorrowChecker {
                         .local_decls
                         .get(event.place.local.0)
                         .is_some_and(|local| {
-                            crate::type_context::TypeView::new(type_context).is_copy(local.ty)
+                            backend_contract.is_copy_id_for_function(
+                                crate::type_context::TypeView::new(type_context),
+                                &func.id,
+                                local.ty,
+                            )
                         });
                     Self::check_place_loan_access(
                         &event.place,

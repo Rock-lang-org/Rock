@@ -69,7 +69,9 @@ impl<'a> MirBuilder<'a> {
     }
 
     pub(super) fn needs_move(&self, ty: &Type) -> bool {
-        !self.copy_oracle.is_copy(ty)
+        !self
+            .copy_oracle
+            .is_copy_with_assumptions(ty, &self.copy_generic_params)
     }
 
     pub(super) fn get_local_type(&self, local: Local) -> Option<Type> {

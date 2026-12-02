@@ -213,7 +213,9 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
                 return origins.clone();
             }
 
-            if self.local_type_is_pointer(normalized.local) {
+            if self.local_type_is_pointer(normalized.local)
+                || self.local_type_is_reference(normalized.local)
+            {
                 if !self.local_is_argument(normalized.local) {
                     return OriginSet::new();
                 }

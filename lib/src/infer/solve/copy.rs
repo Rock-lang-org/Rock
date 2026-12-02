@@ -6,12 +6,12 @@
 //! `Type::Generic` conservatively answers "not Copy" (a move).
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::hir::{HirPhase, HirProgramFor};
+use crate::hir::{HirGenericBounds, HirPhase, HirProgramFor};
 use crate::ids::DefId;
 use crate::type_services::facts::TypeFacts;
-use crate::types::Type;
+use crate::types::{GenericParamId, Predicate, Type};
 
 use super::{impl_lookup, BuiltinTraitIds};
 
@@ -68,6 +68,43 @@ impl<'p, P: HirPhase> CopyOracle<'p, P> {
         answer
     }
 
+    pub(crate) fn is_copy_with_assumptions(
+        &self,
+        ty: &Type,
+        copy_generics: &BTreeSet<GenericParamId>,
+    ) -> bool {
+        if copy_generics.is_empty() {
+            return self.is_copy(ty);
+        }
+        match ty {
+            Type::Generic(param) => copy_generics.contains(param),
+            Type::Tuple(elements) => elements
+                .iter()
+                .all(|element| self.is_copy_with_assumptions(element, copy_generics)),
+            Type::Array(element, _) => self.is_copy_with_assumptions(element, copy_generics),
+            _ if self.may_gain_copy(ty) => {
+                let Some(copy) = self.copy else {
+                    return false;
+                };
+                impl_lookup::impl_exists_for(
+                    ty,
+                    copy,
+                    &[],
+                    &self.program.impls,
+                    &self.program.structs,
+                    &self.program.enums,
+                    BuiltinTraitIds::from_language_items(&self.program.language_items),
+                    &|candidate, trait_id, args| {
+                        trait_id == copy
+                            && args.is_empty()
+                            && matches!(candidate, Type::Generic(param) if copy_generics.contains(param))
+                    },
+                )
+            }
+            _ => TypeFacts::is_copy(ty),
+        }
+    }
+
     /// Whether `ty` structurally contains a nominal type with a Copy impl.
     fn may_gain_copy(&self, ty: &Type) -> bool {
         match ty {
@@ -102,6 +139,41 @@ fn copy_diagnostic_type_name<P: crate::hir::HirPhase>(
         context.insert_generic_name(generic.id, generic.name.clone());
     }
     crate::type_services::display::display_type_with_context(ty, &context).to_string()
+}
+
+/// Collects generic parameters with an explicit `Copy` bound or predicate in scope.
+pub(crate) fn collect_copy_generic_params<P: HirPhase>(
+    program: &HirProgramFor<P>,
+    impl_bounds: Option<&HirGenericBounds>,
+    fn_bounds: &HirGenericBounds,
+) -> BTreeSet<GenericParamId> {
+    let mut copy_generics = BTreeSet::new();
+    let Some(copy_trait) = program.language_items.copy else {
+        return copy_generics;
+    };
+    for bounds in impl_bounds.into_iter().chain(std::iter::once(fn_bounds)) {
+        for (param, trait_bounds) in bounds {
+            if trait_bounds
+                .iter()
+                .any(|bound| bound.trait_id == copy_trait && bound.type_args.is_empty())
+            {
+                copy_generics.insert(*param);
+            }
+        }
+        for predicate in &bounds.predicates {
+            if let Predicate::Trait {
+                subject: Type::Generic(param),
+                trait_id,
+                args,
+            } = predicate
+            {
+                if *trait_id == copy_trait && args.is_empty() {
+                    copy_generics.insert(*param);
+                }
+            }
+        }
+    }
+    copy_generics
 }
 
 /// Checks every explicit `impl Copy`: the receiver must be a struct or enum

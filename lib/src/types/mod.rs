@@ -21,7 +21,7 @@ pub enum ReceiverMode {
     Move,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct GenericParamId {
     pub owner: DefId,
     pub index: u32,

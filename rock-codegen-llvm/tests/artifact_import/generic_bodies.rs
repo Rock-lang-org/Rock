@@ -165,7 +165,7 @@ fn test_compile_generic_impl_from_artifact_hir_bundle() {
         &dep_dir,
         "dep",
         "",
-        "identity = x -> x\n< identity\n\nstruct Box T\n    value: T\n< Box\n\nimpl Box T\n    new = value ->\n        Box\n            value: value\n\n    @apply = f -> f self.value\n",
+        "identity = x -> x\n< identity\n\nstruct Box T\n    value: T\n< Box\n\nimpl Box T\n    new = value ->\n        Box\n            value: value\n\n    ~@apply = f -> f self.value\n",
     );
 
     build_product_artifact(&dep_dir, "dep", &artifact_path, true, true);
@@ -199,7 +199,7 @@ impl Box T
         Box
             value: value
 
-    @get = -> self.value
+    ~@get = -> self.value
 
 trait Factory T
     create: Box T -> Box T
@@ -230,7 +230,7 @@ fn test_compile_generic_impl_from_file_module_artifact_hir_bundle() {
     write_crate(&dep_dir, "dep", "", "< mod boxes\n");
     fs::write(
         dep_dir.join("boxes.rk"),
-        "< identity = x -> x\n< identity\n\n< struct Box T\n    value: T\n< Box\n\nimpl Box T\n    new = value ->\n        Box\n            value: value\n\n    @apply = f -> f self.value\n",
+        "< identity = x -> x\n< identity\n\n< struct Box T\n    value: T\n< Box\n\nimpl Box T\n    new = value ->\n        Box\n            value: value\n\n    ~@apply = f -> f self.value\n",
     )
     .unwrap();
 

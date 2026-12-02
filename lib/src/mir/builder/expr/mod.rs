@@ -38,11 +38,19 @@ impl<'a> MirBuilder<'a> {
                 );
             }
             HirExprKind::ConstParam(param) => {
-                // Monomorphization diagnoses unresolved const params before MIR is built.
-                panic!(
-                    "const generic parameter {param:?} reached MIR lowering in {:?} ({:?})",
-                    self.current_function_id, self.current_function_name
-                );
+                if self.polymorphic_mode {
+                    self.emit_assign(
+                        dest,
+                        Rvalue::Use(Operand::Constant(Constant::Int(0))),
+                        span,
+                    );
+                } else {
+                    // Monomorphization diagnoses unresolved const params before MIR is built.
+                    panic!(
+                        "const generic parameter {param:?} reached MIR lowering in {:?} ({:?})",
+                        self.current_function_id, self.current_function_name
+                    );
+                }
             }
             HirExprKind::FloatLiteral(val) => {
                 self.emit_assign(
@@ -306,18 +314,22 @@ impl<'a> MirBuilder<'a> {
                     self.emit_assign(dest, Rvalue::Use(operand), span);
                 }
             }
-            HirExprKind::MethodCall(_, method_name, _, _, target) => {
-                panic!(
-                    "unmaterialized method call reached MIR lowering in {:?} ({:?}): {method_name} ({target:?})",
-                    self.current_function_id,
-                    self.current_function_name
-                );
+            HirExprKind::MethodCall(recv, method_name, args, self_receiver, target) => {
+                if self.polymorphic_mode {
+                    self.lower_method_call_expr(dest, span, recv, args, *self_receiver, target);
+                } else {
+                    panic!(
+                        "unmaterialized method call reached MIR lowering in {:?} ({:?}): {method_name} ({target:?})",
+                        self.current_function_id,
+                        self.current_function_name
+                    );
+                }
             }
             HirExprKind::Try {
                 expr: carrier,
-                branch_method: _,
+                branch_method,
                 branch_target,
-                branch_self_receiver: _,
+                branch_self_receiver,
                 from_residual_target,
                 output_ty,
                 residual_ty,
@@ -328,7 +340,9 @@ impl<'a> MirBuilder<'a> {
             } => {
                 self.lower_try_expr(
                     carrier,
+                    branch_method,
                     branch_target,
+                    *branch_self_receiver,
                     from_residual_target,
                     output_ty,
                     residual_ty,
@@ -362,7 +376,13 @@ impl<'a> MirBuilder<'a> {
                 self.emit_assign(dest, rvalue, span);
             }
             HirExprKind::ArrayRepeat(value, len) => {
-                let Some(len) = self.concrete_array_length(*len, Some(expr.span.clone())) else {
+                let repeat_count = if let Some(len) =
+                    self.concrete_array_length(*len, Some(expr.span.clone()))
+                {
+                    len as usize
+                } else if self.polymorphic_mode {
+                    1
+                } else {
                     return;
                 };
                 let value_temp = self.new_local_from_expr(value.ty.clone(), value);
@@ -378,7 +398,7 @@ impl<'a> MirBuilder<'a> {
                 };
                 self.emit_assign(
                     dest,
-                    Rvalue::Aggregate(AggregateKind::Array, vec![operand; len as usize]),
+                    Rvalue::Aggregate(AggregateKind::Array, vec![operand; repeat_count]),
                     span,
                 );
             }

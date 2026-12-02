@@ -170,6 +170,8 @@ pub struct MirBackendContract {
     pub projection_traits: BTreeSet<DefId>,
     pub drop_glue: BTreeMap<TypeId, MirCallableKey>,
     pub copy_types: BTreeSet<TypeId>,
+    pub polymorphic_copy_generics: BTreeMap<MirFunctionId, BTreeSet<GenericParamId>>,
+    pub polymorphic_copy_types: BTreeMap<MirFunctionId, BTreeSet<TypeId>>,
     pub runtime_requirements: BTreeSet<MirRuntimeHelper>,
     pub artifact_exports: Vec<MirArtifactExport>,
 }
@@ -180,6 +182,52 @@ impl MirBackendContract {
             || context
                 .id_for_type(ty)
                 .is_some_and(|id| self.copy_types.contains(&id))
+    }
+
+    pub(crate) fn is_copy_for_function(
+        &self,
+        context: &TypeContext,
+        function_id: &MirFunctionId,
+        ty: &Type,
+    ) -> bool {
+        if let Some(copy_generics) = self.polymorphic_copy_generics.get(function_id) {
+            match ty {
+                Type::Generic(param) => return copy_generics.contains(param),
+                Type::Tuple(elements) => {
+                    return elements
+                        .iter()
+                        .all(|elem| self.is_copy_for_function(context, function_id, elem));
+                }
+                Type::Array(inner, _) => {
+                    return self.is_copy_for_function(context, function_id, inner);
+                }
+                _ => {}
+            }
+        }
+        self.is_copy(context, ty)
+            || context.id_for_type(ty).is_some_and(|id| {
+                self.polymorphic_copy_types
+                    .get(function_id)
+                    .is_some_and(|types| types.contains(&id))
+            })
+    }
+
+    pub(crate) fn is_copy_id_for_function(
+        &self,
+        view: crate::type_context::TypeView<'_>,
+        function_id: &MirFunctionId,
+        id: TypeId,
+    ) -> bool {
+        let copy_generics = self.polymorphic_copy_generics.get(function_id);
+        crate::type_services::facts::TypeFacts::is_copy_id_with_generics(
+            id,
+            |nested| view.ty(nested),
+            copy_generics,
+        ) || self.copy_types.contains(&id)
+            || self
+                .polymorphic_copy_types
+                .get(function_id)
+                .is_some_and(|types| types.contains(&id))
     }
     pub fn callable(&self, key: &MirCallableKey) -> Option<&MirCallableDecl> {
         self.callables.get(key)

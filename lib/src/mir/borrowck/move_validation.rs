@@ -115,7 +115,7 @@ impl<'a> MoveValidationContext<'a> {
         if reference_owned_path
             && !self
                 .backend_contract
-                .is_copy(self.type_context, &current_ty)
+                .is_copy_for_function(self.type_context, &func.id, &current_ty)
         {
             diagnostics.push(mir_diagnostic(
                 format!(

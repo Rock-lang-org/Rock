@@ -26,7 +26,8 @@ impl BorrowChecker {
         let mut move_validation =
             MoveValidationContext::new(type_context, backend_contract, type_names);
 
-        let init_analysis = InitializationAnalysis::new(func, type_context);
+        let init_analysis =
+            InitializationAnalysis::new_with_contract(func, type_context, backend_contract);
         let init_results = run_fixpoint(&init_analysis, func);
 
         let borrows = collect_function_borrows_with_contract(
@@ -82,6 +83,7 @@ impl BorrowChecker {
                 Self::check_statement_loans(
                     stmt,
                     type_context,
+                    backend_contract,
                     &loan_table,
                     &live_loans,
                     func,

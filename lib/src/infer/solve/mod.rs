@@ -27,7 +27,7 @@ use crate::infer::constraints::{ConstraintOwner, ConstraintStore};
 use crate::infer::{InferenceEngine, UnifyError};
 use crate::language_items::LanguageItems;
 use crate::types::{Predicate, TraitBound, Type};
-pub(crate) use copy::{validate_copy_impls, CopyOracle};
+pub(crate) use copy::{collect_copy_generic_params, validate_copy_impls, CopyOracle};
 use worklist::solve_constraints_in_place_mode;
 
 /// Declaration bounds available during constraint solving.

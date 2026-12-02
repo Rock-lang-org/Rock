@@ -40,6 +40,18 @@ pub fn prepare_mir_program(
         return Err(warnings);
     }
     let mut timer = crate::timing::PhaseTimer::from_env();
+    // Borrow check polymorphic MIR for every function and method in the crate
+    // BEFORE reachability pruning and monomorphization, so uninstantiated
+    // generic library items cannot bypass borrow checking.
+    match build_and_run_polymorphic_borrowck(&frontend) {
+        Ok(()) => {}
+        Err(errors) => {
+            let mut all = warnings;
+            all.merge(errors);
+            return Err(all);
+        }
+    }
+    timer.lap("poly-borrowck");
     frontend.reachability.prune(&mut frontend.analysis.hir);
     timer.lap("hir-prune");
 
@@ -65,6 +77,21 @@ pub(super) fn check_impl(config: &Config) -> Result<CompileOutput, Diagnostics> 
         products: None,
         warnings: prepared.warnings,
     })
+}
+
+fn build_and_run_polymorphic_borrowck(frontend: &FrontendOutput) -> Result<(), Diagnostics> {
+    let poly_mir = mir::builder::MirBuilder::build_polymorphic_for_borrowck(
+        frontend.analysis.hir.program.program(),
+        frontend.analysis.hir.root_crate_id,
+        Some(&frontend.analysis.hir.source_map),
+        Some(&frontend.analysis.hir.type_context),
+    )
+    .map_err(|diagnostics| diagnostics.with_sources(&frontend.diagnostic_sources))?;
+
+    let mut type_names = crate::type_services::display::TypeDisplayContext::default();
+    type_names.extend_nominal_names(frontend.analysis.hir.program.program());
+    mir::borrowck::BorrowChecker::run(&poly_mir, &type_names)
+        .map_err(|diagnostics| diagnostics.with_sources(&frontend.diagnostic_sources))
 }
 
 fn prepare_mir_from_frontend(
