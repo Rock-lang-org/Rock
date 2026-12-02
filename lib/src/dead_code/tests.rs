@@ -1,5 +1,6 @@
+use crate::backend_api::prepare_mir_program;
 use crate::lint::LintLevel;
-use crate::{analyze, compile_with_products, Config, CrateKind, SourceProvider};
+use crate::{analyze, Config, CrateKind, SourceProvider};
 
 fn config(source: &str, kind: CrateKind) -> Config {
     let entry_file = std::path::PathBuf::from("/virtual/dead_code/main.rk");
@@ -120,7 +121,7 @@ fn regression_pruned_variant_exports_do_not_break_library_products() {
     let dir = canonical_temp_dir().join(format!("rock_variant_exports_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     config.output_dir = dir.clone();
-    let result = compile_with_products(&config);
+    let result = prepare_mir_program(&config, true);
     std::fs::remove_dir_all(dir).unwrap();
     let products = result.unwrap().products.unwrap();
     let exports = &products.identity_table.variant_export_names;
@@ -148,7 +149,10 @@ fn denied_dead_code_stops_before_object_emission() {
         .lint_levels
         .set("dead_code", LintLevel::Deny)
         .unwrap();
-    let error = compile_with_products(&config).unwrap_err();
+    let error = match prepare_mir_program(&config, true) {
+        Ok(_) => panic!("denied dead_code lint should fail"),
+        Err(error) => error,
+    };
     assert!(error.has_errors());
     assert!(error.contains("function `unused` is never used"));
 }
@@ -220,12 +224,8 @@ fn suppression_does_not_prevent_pruning_and_analysis_keeps_source_items() {
         .unwrap();
     let analysis = analyze(&config).unwrap();
     assert_eq!(analysis.hir.program.functions.len(), 3);
-    let dir = canonical_temp_dir().join(format!("rock_dead_code_{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    config.output_dir = dir.clone();
-    config.emit_llvm = true;
-    let output = compile_with_products(&config).unwrap();
-    let products = output.products.unwrap();
+    let prepared = prepare_mir_program(&config, true).unwrap();
+    let products = prepared.products.unwrap();
     assert!(products
         .identity_table
         .display_names
@@ -238,10 +238,6 @@ fn suppression_does_not_prevent_pruning_and_analysis_keeps_source_items() {
         .any(|name| name == "unused" || name == "_helper"));
     assert!(products.interface.structs.is_empty());
     assert!(products.interface.enums.is_empty());
-    let ir = std::fs::read_to_string(dir.join("main.ll")).unwrap();
-    assert!(!ir.contains("unused"));
-    assert!(!ir.contains("_helper"));
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 // The tools report resolved paths: Darwin's temp dir is a symlink into

@@ -2,7 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::artifact::ProductSourceFingerprint;
-use crate::{compile_with_products, Config, SourceProvider};
+use crate::backend_api::prepare_mir_program;
+use crate::{Config, SourceProvider};
 
 #[test]
 fn artifact_source_provider_text_contributes_to_product_source_hash() {
@@ -29,26 +30,30 @@ fn compile_artifact_provider_fingerprint(base: &Path, answer: &str) -> ProductSo
     let entry_file = PathBuf::from("/artifact/demo/main.rk");
     let util_file = PathBuf::from("/artifact/demo/util.rk");
 
-    compile_with_products(&Config {
-        entry_file: entry_file.clone(),
-        output_dir: base.join(format!("build-{answer}")),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        source_providers: vec![
-            SourceProvider::Artifact {
-                path: entry_file,
-                artifact_path: artifact_path.clone(),
-                text: "mod util\nmain = -> util::answer!\n".to_string(),
-            },
-            SourceProvider::Artifact {
-                path: util_file,
-                artifact_path,
-                text: format!("answer = -> {answer}\n< answer\n"),
-            },
-        ],
-        ..Config::default()
-    })
+    prepare_mir_program(
+        &Config {
+            entry_file: entry_file.clone(),
+            output_dir: base.join(format!("build-{answer}")),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            source_providers: vec![
+                SourceProvider::Artifact {
+                    path: entry_file,
+                    artifact_path: artifact_path.clone(),
+                    text: "mod util\nmain = -> util::answer!\n".to_string(),
+                },
+                SourceProvider::Artifact {
+                    path: util_file,
+                    artifact_path,
+                    text: format!("answer = -> {answer}\n< answer\n"),
+                },
+            ],
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap()
     .products
     .unwrap()
@@ -68,25 +73,33 @@ fn product_source_fingerprint_is_stable_across_checkout_paths() {
     fs::write(first.join("main.rk"), "main = ->\n    0\n").unwrap();
     fs::write(second.join("main.rk"), "main = ->\n    0\n").unwrap();
 
-    let first_products = compile_with_products(&Config {
-        entry_file: first.join("main.rk"),
-        output_dir: first.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
+    let first_products = prepare_mir_program(
+        &Config {
+            entry_file: first.join("main.rk"),
+            output_dir: first.join("build"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap()
     .products
     .unwrap();
-    let second_products = compile_with_products(&Config {
-        entry_file: second.join("main.rk"),
-        output_dir: second.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
+    let second_products = prepare_mir_program(
+        &Config {
+            entry_file: second.join("main.rk"),
+            output_dir: second.join("build"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap()
     .products
     .unwrap();
@@ -116,14 +129,18 @@ fn product_source_fingerprint_ignores_unloaded_rock_files() {
     let entry_file = base.join("main.rk");
     fs::write(&entry_file, "main = ->\n    0\n").unwrap();
 
-    let before = compile_with_products(&Config {
-        entry_file: entry_file.clone(),
-        output_dir: base.join("build-before"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
+    let before = prepare_mir_program(
+        &Config {
+            entry_file: entry_file.clone(),
+            output_dir: base.join("build-before"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap()
     .products
     .unwrap()
@@ -132,14 +149,18 @@ fn product_source_fingerprint_ignores_unloaded_rock_files() {
 
     fs::write(base.join("unused.rk"), "unused = ->\n    1\n").unwrap();
 
-    let after = compile_with_products(&Config {
-        entry_file,
-        output_dir: base.join("build-after"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
+    let after = prepare_mir_program(
+        &Config {
+            entry_file,
+            output_dir: base.join("build-after"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap()
     .products
     .unwrap()
@@ -164,14 +185,18 @@ fn product_source_fingerprint_uses_source_loader_loaded_files() {
     fs::write(base.join("util.rk"), "answer = -> 0\n< answer\n").unwrap();
     fs::write(base.join("unloaded.rk"), "answer = -> 1\n").unwrap();
 
-    let output = compile_with_products(&Config {
-        entry_file,
-        output_dir: base.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
+    let output = prepare_mir_program(
+        &Config {
+            entry_file,
+            output_dir: base.join("build"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap();
 
     let products = output.products.expect("products should be emitted");
@@ -200,14 +225,18 @@ fn product_source_fingerprint_includes_macro_generated_source_modules() {
     fs::write(base.join("util.rk"), "answer = -> 0\n< answer\n").unwrap();
     fs::write(base.join("unloaded.rk"), "answer = -> 1\n").unwrap();
 
-    let output = compile_with_products(&Config {
-        entry_file,
-        output_dir: base.join("build"),
-        no_prelude: true,
-        no_link: true,
-        current_crate_name: Some("demo".to_string()),
-        ..Config::default()
-    })
+    let output = prepare_mir_program(
+        &Config {
+            entry_file,
+            output_dir: base.join("build"),
+            no_prelude: true,
+            no_link: true,
+            current_crate_name: Some("demo".to_string()),
+            ..Config::default()
+        },
+        true,
+    )
+    .ok()
     .unwrap();
 
     let products = output.products.expect("products should be emitted");

@@ -697,7 +697,7 @@ impl TypeContext {
         Ok(id)
     }
 
-    pub(crate) fn intern_canonical_type(&mut self, ty: &Type) -> TypeId {
+    pub fn intern_canonical_type(&mut self, ty: &Type) -> TypeId {
         let previous = std::mem::replace(&mut self.accepting_normalized_hkt, true);
         let id = self.intern_type(ty);
         self.accepting_normalized_hkt = previous;

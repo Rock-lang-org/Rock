@@ -124,7 +124,7 @@ fn test_build_profile_flags_compile_unit_main_with_zero_exit_status() {
             .unwrap()
             .into_compiler_config()
             .unwrap();
-        rock_lib::compile(&config).unwrap();
+        rock_codegen_llvm::compile(&config).unwrap();
         let output = std::process::Command::new(output_dir.join("main"))
             .output()
             .unwrap();

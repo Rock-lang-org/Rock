@@ -19,9 +19,8 @@ pub use backend_contract::{
     validate_backend_contract_against_mir, MirArtifactExport, MirBackendContract,
     MirBackendContractError, MirCallableDecl, MirCallableKey, MirCallableKind,
     MirCallableSignature, MirLinkage, MirNominalLayout, MirParamAbi, MirPassMode, MirProjectionKey,
+    MirReturnAbi,
 };
-#[cfg(test)]
-pub use backend_contract::MirReturnAbi;
 pub use identity::{
     MirAssertKind, MirCallable, MirClosureId, MirFieldIdentity, MirFunctionId, MirIntrinsicId,
     MirRuntimeHelper,

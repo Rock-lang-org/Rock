@@ -1,6 +1,6 @@
 use super::{CompilerProducts, ProductDefId, ProductIdRemap, ProductLinkRecord};
 
-pub(crate) fn attach_product_object_path(
+pub fn attach_product_object_path(
     products: &mut Option<CompilerProducts>,
     object_path: &std::path::Path,
 ) {
@@ -9,7 +9,7 @@ pub(crate) fn attach_product_object_path(
     }
 }
 
-pub(crate) fn attach_product_link_records(
+pub fn attach_product_link_records(
     products: &mut Option<CompilerProducts>,
     candidates: &[crate::mir::MirArtifactExport],
     symbol_overrides: &std::collections::HashMap<crate::ids::DefId, String>,

@@ -64,7 +64,7 @@ fn run_config(config: Config) -> Result<(), Diagnostics> {
     if check {
         rock_lib::check(&compiler_config)?.warnings.report();
     } else if let Some(path) = emit_artifact {
-        let output = rock_lib::compile_with_products(&compiler_config)?;
+        let output = rock_codegen_llvm::compile_with_products(&compiler_config)?;
         output.warnings.report();
         let mut products = output.products.ok_or_else(|| {
             diagnostics_from_message("Compiler did not produce product data for artifact emission")
@@ -86,7 +86,7 @@ fn run_config(config: Config) -> Result<(), Diagnostics> {
             .write_artifact_to_path(&path)
             .map_err(diagnostics_from_message)?;
     } else {
-        rock_lib::compile_with_warnings(&compiler_config)?
+        rock_codegen_llvm::compile_with_warnings(&compiler_config)?
             .warnings
             .report();
     }
