@@ -20,165 +20,32 @@
     type Output
     @>>: Rhs -> Self::Output
 
-impl BitOr I64 for I64
-    type Output = I64
-    @| = other -> ~I64Or *self, other
+macro impl_int_bitwise
+    $t:ty, $or:expr, $xor:expr, $and:expr =>
+        impl BitOr $t for $t
+            type Output = $t
+            @| = other -> $or *self, other
+        impl BitXor $t for $t
+            type Output = $t
+            @^ = other -> $xor *self, other
+        impl BitAnd $t for $t
+            type Output = $t
+            @& = other -> $and *self, other
+        impl Shl $t for $t
+            type Output = $t
+            @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
+        impl Shr $t for $t
+            type Output = $t
+            @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
 
-impl BitXor I64 for I64
-    type Output = I64
-    @^ = other -> ~I64Xor *self, other
-
-impl BitAnd I64 for I64
-    type Output = I64
-    @& = other -> ~I64And *self, other
-
-impl Shl I64 for I64
-    type Output = I64
-    @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
-
-impl Shr I64 for I64
-    type Output = I64
-    @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
-
-impl BitOr I32 for I32
-    type Output = I32
-    @| = other -> ~I32Or *self, other
-
-impl BitXor I32 for I32
-    type Output = I32
-    @^ = other -> ~I32Xor *self, other
-
-impl BitAnd I32 for I32
-    type Output = I32
-    @& = other -> ~I32And *self, other
-
-impl Shl I32 for I32
-    type Output = I32
-    @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
-
-impl Shr I32 for I32
-    type Output = I32
-    @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
-
-impl BitOr I16 for I16
-    type Output = I16
-    @| = other -> ~I16Or *self, other
-
-impl BitXor I16 for I16
-    type Output = I16
-    @^ = other -> ~I16Xor *self, other
-
-impl BitAnd I16 for I16
-    type Output = I16
-    @& = other -> ~I16And *self, other
-
-impl Shl I16 for I16
-    type Output = I16
-    @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
-
-impl Shr I16 for I16
-    type Output = I16
-    @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
-
-impl BitOr I8 for I8
-    type Output = I8
-    @| = other -> ~I8Or *self, other
-
-impl BitXor I8 for I8
-    type Output = I8
-    @^ = other -> ~I8Xor *self, other
-
-impl BitAnd I8 for I8
-    type Output = I8
-    @& = other -> ~I8And *self, other
-
-impl Shl I8 for I8
-    type Output = I8
-    @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
-
-impl Shr I8 for I8
-    type Output = I8
-    @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
-
-impl BitOr U64 for U64
-    type Output = U64
-    @| = other -> ~U64Or *self, other
-
-impl BitXor U64 for U64
-    type Output = U64
-    @^ = other -> ~U64Xor *self, other
-
-impl BitAnd U64 for U64
-    type Output = U64
-    @& = other -> ~U64And *self, other
-
-impl Shl U64 for U64
-    type Output = U64
-    @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
-
-impl Shr U64 for U64
-    type Output = U64
-    @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
-
-impl BitOr U32 for U32
-    type Output = U32
-    @| = other -> ~U32Or *self, other
-
-impl BitXor U32 for U32
-    type Output = U32
-    @^ = other -> ~U32Xor *self, other
-
-impl BitAnd U32 for U32
-    type Output = U32
-    @& = other -> ~U32And *self, other
-
-impl Shl U32 for U32
-    type Output = U32
-    @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
-
-impl Shr U32 for U32
-    type Output = U32
-    @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
-
-impl BitOr U16 for U16
-    type Output = U16
-    @| = other -> ~U16Or *self, other
-
-impl BitXor U16 for U16
-    type Output = U16
-    @^ = other -> ~U16Xor *self, other
-
-impl BitAnd U16 for U16
-    type Output = U16
-    @& = other -> ~U16And *self, other
-
-impl Shl U16 for U16
-    type Output = U16
-    @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
-
-impl Shr U16 for U16
-    type Output = U16
-    @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
-
-impl BitOr U8 for U8
-    type Output = U8
-    @| = other -> ~U8Or *self, other
-
-impl BitXor U8 for U8
-    type Output = U8
-    @^ = other -> ~U8Xor *self, other
-
-impl BitAnd U8 for U8
-    type Output = U8
-    @& = other -> ~U8And *self, other
-
-impl Shl U8 for U8
-    type Output = U8
-    @<< = other -> if ~OverflowChecks! then ~IntCheckedShl *self, other else ~IntWrappingShl *self, other
-
-impl Shr U8 for U8
-    type Output = U8
-    @>> = other -> if ~OverflowChecks! then ~IntCheckedShr *self, other else ~IntWrappingShr *self, other
+%impl_int_bitwise I64, ~I64Or, ~I64Xor, ~I64And
+%impl_int_bitwise I32, ~I32Or, ~I32Xor, ~I32And
+%impl_int_bitwise I16, ~I16Or, ~I16Xor, ~I16And
+%impl_int_bitwise I8, ~I8Or, ~I8Xor, ~I8And
+%impl_int_bitwise U64, ~U64Or, ~U64Xor, ~U64And
+%impl_int_bitwise U32, ~U32Or, ~U32Xor, ~U32And
+%impl_int_bitwise U16, ~U16Or, ~U16Xor, ~U16And
+%impl_int_bitwise U8, ~U8Or, ~U8Xor, ~U8And
 
 impl BitOr Bool for Bool
     type Output = Bool

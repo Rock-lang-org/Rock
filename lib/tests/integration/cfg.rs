@@ -229,3 +229,56 @@ fn test_cfg_emits_objects_for_the_selected_target() {
     let object = fs::read(dir.join("build/main.o")).unwrap();
     assert_eq!(&object[..4], &[0xcf, 0xfa, 0xed, 0xfe]);
 }
+
+#[test]
+fn test_cfg_selected_child_module_glob_reexport_resolves_through_parent() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let dir = test_temp_dir(id);
+    let _cleanup = TestDirCleanup(dir.clone());
+    fs::create_dir_all(dir.join("sys")).unwrap();
+
+    // `consumer` is declared before `sys`, mirroring std modules importing
+    // from `std::sys` before `sys` is walked by the collector.
+    fs::write(
+        dir.join("consumer.rk"),
+        "> app::sys::platform_code\n\nread_code: () -> I64\n< read_code = -> platform_code!\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("sys/mod.rk"),
+        r#"cfg(target_os = "linux")
+    mod linux
+    < linux::*
+
+cfg(target_os = "macos")
+    mod macos
+    < macos::*
+
+cfg(target_os = "windows")
+    mod windows
+    < windows::*
+"#,
+    )
+    .unwrap();
+    for (os, code) in [("linux", 42), ("macos", 42), ("windows", 42)] {
+        fs::write(
+            dir.join(format!("sys/{os}.rk")),
+            format!("platform_code: () -> I64\n< platform_code = -> {code}\n"),
+        )
+        .unwrap();
+    }
+    let entry = dir.join("main.rk");
+    fs::write(
+        &entry,
+        "mod consumer\nmod sys\n\n> app::consumer::read_code\n\nmain = -> read_code!\n",
+    )
+    .unwrap();
+
+    let host = rock_lib::target::Target::host().unwrap();
+    let mut config = no_std_config(entry, &dir, &host.triple);
+    config.current_crate_name = Some("app".to_string());
+    config.no_link = false;
+    rock_lib::compile(&config).expect("cfg-child glob re-export should compile");
+    let mut command = Command::new(dir.join(format!("build/main{}", host.exe_suffix())));
+    assert_eq!(run_test_command(&mut command).status.code(), Some(42));
+}

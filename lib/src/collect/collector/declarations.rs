@@ -10,9 +10,13 @@ use crate::types::Type;
 use std::collections::HashMap;
 
 impl LocalCollector {
-    pub(super) fn collect_declarations(&mut self, module: &ast::Module, module_id: ModuleId) {
-        let reference_exports = collect_exports(module);
-        self.collect_declarations_in_context(module, module_id, None, &reference_exports);
+    pub(super) fn collect_declarations(
+        &mut self,
+        module: &ast::Module,
+        module_id: ModuleId,
+        reference_exports: &HashMap<String, Option<String>>,
+    ) {
+        self.collect_declarations_in_context(module, module_id, None, reference_exports);
     }
 
     pub(super) fn collect_declarations_in_context(

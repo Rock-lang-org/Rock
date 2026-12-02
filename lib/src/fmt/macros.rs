@@ -128,6 +128,12 @@ impl Spacer {
                 self.write(f, &indent, Some(&token.token_type), None)
             }
             // `TokenType`'s text drops these sigils.
+            TokenType::NativeOperator(ref name) => self.write(
+                f,
+                &format!("~{name}"),
+                Some(&token.token_type),
+                Some(&token.span),
+            ),
             TokenType::MacroInvoc(ref name) => self.write(
                 f,
                 &format!("%{name}"),

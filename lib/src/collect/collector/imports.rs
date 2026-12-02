@@ -11,8 +11,8 @@ use std::collections::HashMap;
 
 impl LocalCollector {
     /// Registers the re-export aliases of every source-backed module before any
-    /// import is handled, so an import may name an item through a re-export of
-    /// a module walked later. Glob re-exports are expanded by the main walk.
+    /// import is handled, so an import may name an item through a re-export
+    /// (including glob re-exports) of a module walked later.
     pub(super) fn predeclare_export_aliases(
         &mut self,
         module: &ast::Module,
@@ -20,7 +20,10 @@ impl LocalCollector {
         source_backed: bool,
     ) {
         if let (Some(prefix), true) = (prefix, source_backed) {
-            for (export_name, source) in collect_exports(module) {
+            let exports = self
+                .context
+                .expand_glob_exports_with_prefix_best_effort(prefix, collect_exports(module));
+            for (export_name, source) in exports {
                 // `< Off` may re-export an import whose module has not been
                 // walked yet. Resolve its written source during predeclaration.
                 let source = source.or_else(|| {

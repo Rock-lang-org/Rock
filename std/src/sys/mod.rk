@@ -19,93 +19,16 @@
 
 cfg(target_family = "unix")
     mod posix
-    < posix::gcvt
-    < posix::fd_read
-    < posix::fd_write
-    < posix::stdout_prepare
-    < posix::fd_close
-    < posix::sock_last_error
-    < posix::sock_open
-    < posix::sock_bind
-    < posix::sock_listen
-    < posix::sock_accept
-    < posix::sock_connect
-    < posix::sock_getsockname
-    < posix::sock_recv
-    < posix::sock_send
-    < posix::sock_shutdown
-    < posix::sock_close
-    < posix::thread_create
-    < posix::thread_join
-    < posix::thread_detach
-    < posix::thread_current_id
-    < posix::thread_yield
-    < posix::sleep_ms
-    < posix::arg_count
-    < posix::arg_at
-    < posix::arg_release
+    < posix::*
 
 cfg(target_os = "linux")
     mod linux
-    < linux::errno_location
-    < linux::open_file
-    < linux::o_rdonly
-    < linux::o_wronly
-    < linux::o_creat
-    < linux::o_trunc
-    < linux::o_append
-    < linux::eintr
-    < linux::msg_nosignal
-    < linux::sock_prepare
-    < linux::sockaddr_v4_set_family
+    < linux::*
 
 cfg(target_os = "macos")
     mod macos
-    < macos::errno_location
-    < macos::open_file
-    < macos::o_rdonly
-    < macos::o_wronly
-    < macos::o_creat
-    < macos::o_trunc
-    < macos::o_append
-    < macos::eintr
-    < macos::msg_nosignal
-    < macos::sock_prepare
-    < macos::sockaddr_v4_set_family
+    < macos::*
 
 cfg(target_os = "windows")
     mod windows
-    < windows::errno_location
-    < windows::open_file
-    < windows::o_rdonly
-    < windows::o_wronly
-    < windows::o_creat
-    < windows::o_trunc
-    < windows::o_append
-    < windows::eintr
-    < windows::sockaddr_v4_set_family
-    < windows::gcvt
-    < windows::fd_read
-    < windows::fd_write
-    < windows::stdout_prepare
-    < windows::fd_close
-    < windows::sock_last_error
-    < windows::sock_open
-    < windows::sock_bind
-    < windows::sock_listen
-    < windows::sock_accept
-    < windows::sock_connect
-    < windows::sock_getsockname
-    < windows::sock_recv
-    < windows::sock_send
-    < windows::sock_shutdown
-    < windows::sock_close
-    < windows::thread_create
-    < windows::thread_join
-    < windows::thread_detach
-    < windows::thread_current_id
-    < windows::thread_yield
-    < windows::sleep_ms
-    < windows::arg_count
-    < windows::arg_at
-    < windows::arg_release
+    < windows::*

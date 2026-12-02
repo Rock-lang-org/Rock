@@ -122,114 +122,44 @@
         else
             result.0
 
-impl Integer for I8
-    @min_value = -> ~I8Not (127 as I8)
-    @max_value = -> 127 as I8
-    @is_negative = -> ~I8Lt *self, (0 as I8)
-    @is_zero = -> ~I8Eq *self, (0 as I8)
-    @overflowing_add = other -> ~IntOverflowingAdd *self, other
-    @overflowing_sub = other -> ~IntOverflowingSub *self, other
-    @overflowing_mul = other -> ~IntOverflowingMul *self, other
-    @overflowing_div = other -> ~IntOverflowingDiv *self, other
-    @overflowing_rem = other -> ~IntOverflowingRem *self, other
-    @overflowing_neg = -> ~IntOverflowingNeg *self
-    @overflowing_shl = count -> ~IntOverflowingShl *self, count
-    @overflowing_shr = count -> ~IntOverflowingShr *self, count
+macro impl_signed_integer
+    $t:ty, $not:expr, $lt:expr, $eq:expr, $max:expr =>
+        impl Integer for $t
+            @min_value = -> $not ($max)
+            @max_value = -> $max
+            @is_negative = -> $lt *self, (0 as $t)
+            @is_zero = -> $eq *self, (0 as $t)
+            @overflowing_add = other -> ~IntOverflowingAdd *self, other
+            @overflowing_sub = other -> ~IntOverflowingSub *self, other
+            @overflowing_mul = other -> ~IntOverflowingMul *self, other
+            @overflowing_div = other -> ~IntOverflowingDiv *self, other
+            @overflowing_rem = other -> ~IntOverflowingRem *self, other
+            @overflowing_neg = -> ~IntOverflowingNeg *self
+            @overflowing_shl = count -> ~IntOverflowingShl *self, count
+            @overflowing_shr = count -> ~IntOverflowingShr *self, count
 
-impl Integer for I16
-    @min_value = -> ~I16Not (32767 as I16)
-    @max_value = -> 32767 as I16
-    @is_negative = -> ~I16Lt *self, (0 as I16)
-    @is_zero = -> ~I16Eq *self, (0 as I16)
-    @overflowing_add = other -> ~IntOverflowingAdd *self, other
-    @overflowing_sub = other -> ~IntOverflowingSub *self, other
-    @overflowing_mul = other -> ~IntOverflowingMul *self, other
-    @overflowing_div = other -> ~IntOverflowingDiv *self, other
-    @overflowing_rem = other -> ~IntOverflowingRem *self, other
-    @overflowing_neg = -> ~IntOverflowingNeg *self
-    @overflowing_shl = count -> ~IntOverflowingShl *self, count
-    @overflowing_shr = count -> ~IntOverflowingShr *self, count
+macro impl_unsigned_integer
+    $t:ty, $not:expr, $eq:expr =>
+        impl Integer for $t
+            @min_value = -> 0 as $t
+            @max_value = -> $not (0 as $t)
+            @is_negative = -> false
+            @is_zero = -> $eq *self, (0 as $t)
+            @overflowing_add = other -> ~IntOverflowingAdd *self, other
+            @overflowing_sub = other -> ~IntOverflowingSub *self, other
+            @overflowing_mul = other -> ~IntOverflowingMul *self, other
+            @overflowing_div = other -> ~IntOverflowingDiv *self, other
+            @overflowing_rem = other -> ~IntOverflowingRem *self, other
+            @overflowing_neg = -> ~IntOverflowingNeg *self
+            @overflowing_shl = count -> ~IntOverflowingShl *self, count
+            @overflowing_shr = count -> ~IntOverflowingShr *self, count
 
-impl Integer for I32
-    @min_value = -> ~I32Not (2147483647 as I32)
-    @max_value = -> 2147483647 as I32
-    @is_negative = -> ~I32Lt *self, (0 as I32)
-    @is_zero = -> ~I32Eq *self, (0 as I32)
-    @overflowing_add = other -> ~IntOverflowingAdd *self, other
-    @overflowing_sub = other -> ~IntOverflowingSub *self, other
-    @overflowing_mul = other -> ~IntOverflowingMul *self, other
-    @overflowing_div = other -> ~IntOverflowingDiv *self, other
-    @overflowing_rem = other -> ~IntOverflowingRem *self, other
-    @overflowing_neg = -> ~IntOverflowingNeg *self
-    @overflowing_shl = count -> ~IntOverflowingShl *self, count
-    @overflowing_shr = count -> ~IntOverflowingShr *self, count
+%impl_signed_integer I8, ~I8Not, ~I8Lt, ~I8Eq, 127 as I8
+%impl_signed_integer I16, ~I16Not, ~I16Lt, ~I16Eq, 32767 as I16
+%impl_signed_integer I32, ~I32Not, ~I32Lt, ~I32Eq, 2147483647 as I32
+%impl_signed_integer I64, ~I64Not, ~I64Lt, ~I64Eq, 9223372036854775807
 
-impl Integer for I64
-    @min_value = -> ~I64Not 9223372036854775807
-    @max_value = -> 9223372036854775807
-    @is_negative = -> ~I64Lt *self, 0
-    @is_zero = -> ~I64Eq *self, 0
-    @overflowing_add = other -> ~IntOverflowingAdd *self, other
-    @overflowing_sub = other -> ~IntOverflowingSub *self, other
-    @overflowing_mul = other -> ~IntOverflowingMul *self, other
-    @overflowing_div = other -> ~IntOverflowingDiv *self, other
-    @overflowing_rem = other -> ~IntOverflowingRem *self, other
-    @overflowing_neg = -> ~IntOverflowingNeg *self
-    @overflowing_shl = count -> ~IntOverflowingShl *self, count
-    @overflowing_shr = count -> ~IntOverflowingShr *self, count
-
-impl Integer for U8
-    @min_value = -> 0 as U8
-    @max_value = -> ~U8Not (0 as U8)
-    @is_negative = -> false
-    @is_zero = -> ~U8Eq *self, (0 as U8)
-    @overflowing_add = other -> ~IntOverflowingAdd *self, other
-    @overflowing_sub = other -> ~IntOverflowingSub *self, other
-    @overflowing_mul = other -> ~IntOverflowingMul *self, other
-    @overflowing_div = other -> ~IntOverflowingDiv *self, other
-    @overflowing_rem = other -> ~IntOverflowingRem *self, other
-    @overflowing_neg = -> ~IntOverflowingNeg *self
-    @overflowing_shl = count -> ~IntOverflowingShl *self, count
-    @overflowing_shr = count -> ~IntOverflowingShr *self, count
-
-impl Integer for U16
-    @min_value = -> 0 as U16
-    @max_value = -> ~U16Not (0 as U16)
-    @is_negative = -> false
-    @is_zero = -> ~U16Eq *self, (0 as U16)
-    @overflowing_add = other -> ~IntOverflowingAdd *self, other
-    @overflowing_sub = other -> ~IntOverflowingSub *self, other
-    @overflowing_mul = other -> ~IntOverflowingMul *self, other
-    @overflowing_div = other -> ~IntOverflowingDiv *self, other
-    @overflowing_rem = other -> ~IntOverflowingRem *self, other
-    @overflowing_neg = -> ~IntOverflowingNeg *self
-    @overflowing_shl = count -> ~IntOverflowingShl *self, count
-    @overflowing_shr = count -> ~IntOverflowingShr *self, count
-
-impl Integer for U32
-    @min_value = -> 0 as U32
-    @max_value = -> ~U32Not (0 as U32)
-    @is_negative = -> false
-    @is_zero = -> ~U32Eq *self, (0 as U32)
-    @overflowing_add = other -> ~IntOverflowingAdd *self, other
-    @overflowing_sub = other -> ~IntOverflowingSub *self, other
-    @overflowing_mul = other -> ~IntOverflowingMul *self, other
-    @overflowing_div = other -> ~IntOverflowingDiv *self, other
-    @overflowing_rem = other -> ~IntOverflowingRem *self, other
-    @overflowing_neg = -> ~IntOverflowingNeg *self
-    @overflowing_shl = count -> ~IntOverflowingShl *self, count
-    @overflowing_shr = count -> ~IntOverflowingShr *self, count
-
-impl Integer for U64
-    @min_value = -> 0 as U64
-    @max_value = -> ~U64Not (0 as U64)
-    @is_negative = -> false
-    @is_zero = -> ~U64Eq *self, (0 as U64)
-    @overflowing_add = other -> ~IntOverflowingAdd *self, other
-    @overflowing_sub = other -> ~IntOverflowingSub *self, other
-    @overflowing_mul = other -> ~IntOverflowingMul *self, other
-    @overflowing_div = other -> ~IntOverflowingDiv *self, other
-    @overflowing_rem = other -> ~IntOverflowingRem *self, other
-    @overflowing_neg = -> ~IntOverflowingNeg *self
-    @overflowing_shl = count -> ~IntOverflowingShl *self, count
-    @overflowing_shr = count -> ~IntOverflowingShr *self, count
+%impl_unsigned_integer U8, ~U8Not, ~U8Eq
+%impl_unsigned_integer U16, ~U16Not, ~U16Eq
+%impl_unsigned_integer U32, ~U32Not, ~U32Eq
+%impl_unsigned_integer U64, ~U64Not, ~U64Eq
