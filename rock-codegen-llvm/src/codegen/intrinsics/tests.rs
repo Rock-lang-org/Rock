@@ -38,10 +38,14 @@ fn compile_intrinsic_values_lowers_integer_add() {
     let entry = context.append_basic_block(function, "entry");
     codegen.builder.position_at_end(entry);
 
+    let mut type_context = TypeContext::new();
+    let i64_id = type_context.intern_type(&Type::I64);
+    codegen.set_type_context(type_context);
+
     let lhs = function.get_nth_param(0).unwrap();
     let rhs = function.get_nth_param(1).unwrap();
     let value = codegen
-        .compile_intrinsic_values(MirIntrinsicId::I64Add, &[lhs, rhs], &Type::I64)
+        .compile_intrinsic_values(MirIntrinsicId::I64Add, &[lhs, rhs], i64_id)
         .unwrap()
         .unwrap();
     codegen.builder.build_return(Some(&value)).unwrap();
@@ -59,6 +63,9 @@ fn compile_float_inequality_includes_unordered_operands() {
         (MirIntrinsicId::F64Ne, context.f64_type()),
     ] {
         let mut codegen = CodeGen::new(&context, "test");
+        let mut type_context = TypeContext::new();
+        let bool_id = type_context.intern_type(&Type::Bool);
+        codegen.set_type_context(type_context);
         let function_type = context
             .bool_type()
             .fn_type(&[float_type.into(), float_type.into()], false);
@@ -68,7 +75,7 @@ fn compile_float_inequality_includes_unordered_operands() {
         let lhs = function.get_nth_param(0).unwrap();
         let rhs = function.get_nth_param(1).unwrap();
         let value = codegen
-            .compile_intrinsic_values(intrinsic, &[lhs, rhs], &Type::Bool)
+            .compile_intrinsic_values(intrinsic, &[lhs, rhs], bool_id)
             .unwrap()
             .unwrap();
         codegen.builder.build_return(Some(&value)).unwrap();
@@ -82,6 +89,11 @@ fn compile_float_inequality_includes_unordered_operands() {
 fn compile_intrinsic_values_lowers_atomic_u64_fetch_add() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
+    let mut type_context = TypeContext::new();
+    let u64_id = type_context.intern_type(&Type::U64);
+    let ptr_u64_id = type_context.intern_type(&Type::Pointer(Box::new(Type::U64)));
+    let unit_id = type_context.intern_type(&Type::Unit);
+    codegen.set_type_context(type_context);
     let pointer_type = context.ptr_type(AddressSpace::default());
     let function_type = context
         .i64_type()
@@ -92,12 +104,9 @@ fn compile_intrinsic_values_lowers_atomic_u64_fetch_add() {
 
     let pointer = function.get_nth_param(0).unwrap();
     let value = function.get_nth_param(1).unwrap();
+    let _ = (ptr_u64_id, unit_id);
     let previous = codegen
-        .compile_intrinsic_values(
-            MirIntrinsicId::AtomicU64FetchAdd,
-            &[pointer, value],
-            &Type::U64,
-        )
+        .compile_intrinsic_values(MirIntrinsicId::AtomicU64FetchAdd, &[pointer, value], u64_id)
         .unwrap()
         .unwrap();
     codegen.builder.build_return(Some(&previous)).unwrap();
@@ -111,6 +120,11 @@ fn compile_intrinsic_values_lowers_atomic_u64_fetch_add() {
 fn compile_intrinsic_values_lowers_aligned_atomic_u64_store() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
+    let mut type_context = TypeContext::new();
+    let ptr_u64_id = type_context.intern_type(&Type::Pointer(Box::new(Type::U64)));
+    let u64_id = type_context.intern_type(&Type::U64);
+    let unit_id = type_context.intern_type(&Type::Unit);
+    codegen.set_type_context(type_context);
     let pointer_type = context.ptr_type(AddressSpace::default());
     let function_type = context
         .void_type()
@@ -122,11 +136,11 @@ fn compile_intrinsic_values_lowers_aligned_atomic_u64_store() {
     let pointer = function.get_nth_param(0).unwrap();
     let value = function.get_nth_param(1).unwrap();
     codegen
-        .compile_intrinsic_values_with_types(
+        .compile_intrinsic_values_with_type_ids(
             MirIntrinsicId::AtomicU64Store,
             &[pointer, value],
-            &[Type::Pointer(Box::new(Type::U64)), Type::U64],
-            &Type::Unit,
+            &[ptr_u64_id, u64_id],
+            unit_id,
         )
         .unwrap();
     codegen.builder.build_return(None).unwrap();
@@ -140,6 +154,10 @@ fn compile_intrinsic_values_lowers_aligned_atomic_u64_store() {
 fn compile_intrinsic_values_lowers_raw_wide_pointer() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
+    let mut type_context = TypeContext::new();
+    let ret_id =
+        type_context.intern_type(&Type::Pointer(Box::new(Type::Slice(Box::new(Type::U8)))));
+    codegen.set_type_context(type_context);
     let ptr_ty = context.ptr_type(inkwell::AddressSpace::default());
     let function_type = context
         .void_type()
@@ -151,11 +169,7 @@ fn compile_intrinsic_values_lowers_raw_wide_pointer() {
     let ptr = function.get_nth_param(0).unwrap();
     let len = function.get_nth_param(1).unwrap();
     let _value = codegen
-        .compile_intrinsic_values(
-            MirIntrinsicId::PtrFromParts,
-            &[ptr, len],
-            &Type::Pointer(Box::new(Type::Slice(Box::new(Type::U8)))),
-        )
+        .compile_intrinsic_values(MirIntrinsicId::PtrFromParts, &[ptr, len], ret_id)
         .unwrap()
         .unwrap();
     codegen.builder.build_return(None).unwrap();
@@ -460,6 +474,9 @@ fn compile_intrinsic_values_with_type_ids_dispatches_type_only_intrinsic_by_type
 fn compile_intrinsic_values_zero_extends_u8_less_than_integer_constant() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
+    let mut type_context = TypeContext::new();
+    let bool_id = type_context.intern_type(&Type::Bool);
+    codegen.set_type_context(type_context);
     let function_type = context
         .bool_type()
         .fn_type(&[context.i8_type().into()], false);
@@ -470,7 +487,7 @@ fn compile_intrinsic_values_zero_extends_u8_less_than_integer_constant() {
     let lhs = function.get_nth_param(0).unwrap();
     let rhs = context.i64_type().const_int(255, false).into();
     let value = codegen
-        .compile_intrinsic_values(MirIntrinsicId::U8Lt, &[lhs, rhs], &Type::Bool)
+        .compile_intrinsic_values(MirIntrinsicId::U8Lt, &[lhs, rhs], bool_id)
         .unwrap()
         .unwrap();
     codegen.builder.build_return(Some(&value)).unwrap();
@@ -486,6 +503,9 @@ fn compile_intrinsic_values_zero_extends_u8_less_than_integer_constant() {
 fn compile_intrinsic_values_zero_extends_u8_right_shift_integer_constant() {
     let context = Context::create();
     let mut codegen = CodeGen::new(&context, "test");
+    let mut type_context = TypeContext::new();
+    let u64_id = type_context.intern_type(&Type::U64);
+    codegen.set_type_context(type_context);
     let function_type = context
         .i64_type()
         .fn_type(&[context.i8_type().into()], false);
@@ -496,7 +516,7 @@ fn compile_intrinsic_values_zero_extends_u8_right_shift_integer_constant() {
     let lhs = function.get_nth_param(0).unwrap();
     let rhs = context.i64_type().const_int(1, false).into();
     let value = codegen
-        .compile_intrinsic_values(MirIntrinsicId::U8Shr, &[lhs, rhs], &Type::U64)
+        .compile_intrinsic_values(MirIntrinsicId::U8Shr, &[lhs, rhs], u64_id)
         .unwrap()
         .unwrap();
     codegen.builder.build_return(Some(&value)).unwrap();

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::ids::{DefId, TypeId};
 use crate::mir::MirEnumVariantLayout;
-use crate::types::{GenericParamId, Type};
+use crate::types::GenericParamId;
 
 /// Struct and enum layouts registered once from the MIR backend contract, then queried
 /// while lowering types, aggregates and projections.
@@ -47,29 +47,29 @@ impl NominalLayouts {
     pub(super) fn struct_substitution(
         &self,
         id: DefId,
-        type_args: &[Type],
-    ) -> HashMap<GenericParamId, Type> {
+        type_args: &[TypeId],
+    ) -> HashMap<GenericParamId, TypeId> {
         Self::substitution(self.struct_generic_params.get(&id), type_args)
     }
 
     pub(super) fn enum_substitution(
         &self,
         id: DefId,
-        type_args: &[Type],
-    ) -> HashMap<GenericParamId, Type> {
+        type_args: &[TypeId],
+    ) -> HashMap<GenericParamId, TypeId> {
         Self::substitution(self.enum_generic_params.get(&id), type_args)
     }
 
     fn substitution(
         generic_param_ids: Option<&Vec<GenericParamId>>,
-        type_args: &[Type],
-    ) -> HashMap<GenericParamId, Type> {
+        type_args: &[TypeId],
+    ) -> HashMap<GenericParamId, TypeId> {
         generic_param_ids
             .map(|generic_param_ids| {
                 generic_param_ids
                     .iter()
                     .zip(type_args.iter())
-                    .map(|(generic_id, ty)| (*generic_id, ty.clone()))
+                    .map(|(generic_id, ty)| (*generic_id, *ty))
                     .collect()
             })
             .unwrap_or_default()

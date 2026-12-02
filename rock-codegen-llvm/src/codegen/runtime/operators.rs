@@ -2,8 +2,9 @@ use inkwell::values::BasicValueEnum;
 use inkwell::{FloatPredicate, IntPredicate};
 
 use crate::codegen::{CodeGen, CodegenError};
+use crate::ids::TypeId;
 use crate::mir::{MirBinOp, MirUnaryOp};
-use crate::types::Type;
+use crate::type_context::Ty;
 
 impl<'ctx> CodeGen<'ctx> {
     pub(crate) fn compile_binop(
@@ -11,20 +12,25 @@ impl<'ctx> CodeGen<'ctx> {
         op: MirBinOp,
         lhs: BasicValueEnum<'ctx>,
         rhs: BasicValueEnum<'ctx>,
-        ty: &Type,
+        ty: TypeId,
     ) -> Result<Option<BasicValueEnum<'ctx>>, CodegenError> {
-        let string_like = matches!(ty, Type::Str)
+        let resolved_ty = self.normalize_projection_type_id(ty);
+        let string_like = matches!(self.type_view().ty(resolved_ty), Ty::Str)
             || matches!(
-                ty,
-                Type::Reference { inner, .. } if matches!(inner.as_ref(), Type::Str)
+                self.type_view().ty(resolved_ty),
+                Ty::Reference { inner, .. }
+                    if matches!(self.type_view().ty(self.normalize_projection_type_id(*inner)), Ty::Str)
             );
         if matches!(op, MirBinOp::Eq | MirBinOp::Ne) && string_like {
             return self
-                .compile_str_comparison(lhs, rhs, ty, matches!(op, MirBinOp::Ne))
+                .compile_str_comparison(lhs, rhs, resolved_ty, matches!(op, MirBinOp::Ne))
                 .map(Some);
         }
 
-        if ty.is_float() || matches!(lhs, BasicValueEnum::FloatValue(_)) {
+        let is_float = self.type_view().is_float(resolved_ty);
+        let is_signed = self.type_view().is_signed_integer(resolved_ty);
+        let is_unsigned = self.type_view().is_integer(resolved_ty) && !is_signed;
+        if is_float || matches!(lhs, BasicValueEnum::FloatValue(_)) {
             let l = lhs.into_float_value();
             let r = rhs.into_float_value();
             let val = match op {
@@ -94,7 +100,7 @@ impl<'ctx> CodeGen<'ctx> {
 
         let l = lhs.into_int_value();
         let r = rhs.into_int_value();
-        let (l, r) = if ty.is_unsigned_integer() {
+        let (l, r) = if is_unsigned {
             self.coerce_uint_widths(l, r)?
         } else {
             self.coerce_int_widths(l, r)?
@@ -110,18 +116,16 @@ impl<'ctx> CodeGen<'ctx> {
             MirBinOp::BitOr => self.builder.build_or(l, r, "bitor"),
             MirBinOp::BitXor => self.builder.build_xor(l, r, "bitxor"),
             MirBinOp::Shl => self.builder.build_left_shift(l, r, "shl"),
-            MirBinOp::Shr => self
-                .builder
-                .build_right_shift(l, r, !ty.is_unsigned_integer(), "shr"),
+            MirBinOp::Shr => self.builder.build_right_shift(l, r, !is_unsigned, "shr"),
             MirBinOp::Div => {
-                if ty.is_signed_integer() {
+                if is_signed {
                     self.builder.build_int_signed_div(l, r, "sdiv")
                 } else {
                     self.builder.build_int_unsigned_div(l, r, "udiv")
                 }
             }
             MirBinOp::Mod => {
-                if ty.is_signed_integer() {
+                if is_signed {
                     self.builder.build_int_signed_rem(l, r, "srem")
                 } else {
                     self.builder.build_int_unsigned_rem(l, r, "urem")
@@ -130,7 +134,7 @@ impl<'ctx> CodeGen<'ctx> {
             MirBinOp::Eq => self.builder.build_int_compare(IntPredicate::EQ, l, r, "eq"),
             MirBinOp::Ne => self.builder.build_int_compare(IntPredicate::NE, l, r, "ne"),
             MirBinOp::Lt => self.builder.build_int_compare(
-                if ty.is_unsigned_integer() {
+                if is_unsigned {
                     IntPredicate::ULT
                 } else {
                     IntPredicate::SLT
@@ -140,7 +144,7 @@ impl<'ctx> CodeGen<'ctx> {
                 "lt",
             ),
             MirBinOp::Le => self.builder.build_int_compare(
-                if ty.is_unsigned_integer() {
+                if is_unsigned {
                     IntPredicate::ULE
                 } else {
                     IntPredicate::SLE
@@ -150,7 +154,7 @@ impl<'ctx> CodeGen<'ctx> {
                 "le",
             ),
             MirBinOp::Gt => self.builder.build_int_compare(
-                if ty.is_unsigned_integer() {
+                if is_unsigned {
                     IntPredicate::UGT
                 } else {
                     IntPredicate::SGT
@@ -160,7 +164,7 @@ impl<'ctx> CodeGen<'ctx> {
                 "gt",
             ),
             MirBinOp::Ge => self.builder.build_int_compare(
-                if ty.is_unsigned_integer() {
+                if is_unsigned {
                     IntPredicate::UGE
                 } else {
                     IntPredicate::SGE
@@ -180,11 +184,12 @@ impl<'ctx> CodeGen<'ctx> {
         &mut self,
         op: MirUnaryOp,
         val: BasicValueEnum<'ctx>,
-        ty: &Type,
+        ty: TypeId,
     ) -> Result<Option<BasicValueEnum<'ctx>>, CodegenError> {
+        let resolved_ty = self.normalize_projection_type_id(ty);
         match op {
             MirUnaryOp::Neg => {
-                if ty.is_float() {
+                if self.type_view().is_float(resolved_ty) {
                     let result = self
                         .builder
                         .build_float_neg(val.into_float_value(), "fneg")
@@ -192,7 +197,7 @@ impl<'ctx> CodeGen<'ctx> {
                             CodegenError::from(format!("Failed to negate float: {}", e))
                         })?;
                     Ok(Some(result.into()))
-                } else if ty.is_signed_integer() {
+                } else if self.type_view().is_signed_integer(resolved_ty) {
                     let result = self
                         .builder
                         .build_int_neg(val.into_int_value(), "neg")
@@ -201,7 +206,7 @@ impl<'ctx> CodeGen<'ctx> {
                 } else {
                     Err(CodegenError::layout(format!(
                         "Unary negation `-` is not valid for type {} (only signed integers and floats)",
-                        self.display_type_for_diagnostic(ty)
+                        self.display_type_id_for_diagnostic(resolved_ty)
                     )))
                 }
             }

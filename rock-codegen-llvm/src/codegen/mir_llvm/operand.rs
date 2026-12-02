@@ -1,8 +1,8 @@
 use inkwell::values::BasicValueEnum;
 
 use crate::codegen::{CodeGen, CodegenError};
+use crate::ids::TypeId;
 use crate::mir::{Constant, MirCallable, MirFunction, Operand};
-use crate::types::Type;
 
 use super::MirFunctionContext;
 
@@ -86,7 +86,7 @@ impl<'ctx> CodeGen<'ctx> {
         &mut self,
         function: &MirFunction,
         callable: &MirCallable,
-        expected_ty: &Type,
+        expected_ty: TypeId,
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
         let symbol = self.resolve_mir_callable_symbol_in_function(callable, function)?;
         let signature = self

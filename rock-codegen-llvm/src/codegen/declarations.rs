@@ -11,7 +11,6 @@ use crate::mir::{
     MirBackendContract, MirCallableDecl, MirCallableKey, MirCallableKind, MirCallableSignature,
     MirLinkage, MirNominalLayout, MirParamAbi, MirPassMode, MirRuntimeHelper,
 };
-use crate::types::Type;
 
 use super::{CodeGen, CodegenError};
 
@@ -212,10 +211,10 @@ impl<'ctx> CodeGen<'ctx> {
                 .collect::<Result<Vec<_>, _>>()?,
         );
         let ret = declaration.signature.ret.abi_ty;
-        let ret_ty = self.structural_type_for(ret);
-        let fn_type = match ret_ty {
-            Type::Unit => self.context.void_type().fn_type(&param_types, false),
-            _ => self.llvm_type_id(ret)?.fn_type(&param_types, false),
+        let fn_type = if self.type_view().is_unit(ret) {
+            self.context.void_type().fn_type(&param_types, false)
+        } else {
+            self.llvm_type_id(ret)?.fn_type(&param_types, false)
         };
         let llvm_function =
             if let Some(existing) = self.module.get_function(&declaration.llvm_symbol) {
@@ -248,10 +247,10 @@ impl<'ctx> CodeGen<'ctx> {
             .map(|param| self.llvm_param_type(param))
             .collect::<Result<Vec<BasicMetadataTypeEnum<'ctx>>, _>>()?;
         let ret = declaration.signature.ret.abi_ty;
-        let ret_ty = self.structural_type_for(ret);
-        let fn_type = match ret_ty {
-            Type::Unit => self.context.void_type().fn_type(&param_types, variadic),
-            _ => self.llvm_type_id(ret)?.fn_type(&param_types, variadic),
+        let fn_type = if self.type_view().is_unit(ret) {
+            self.context.void_type().fn_type(&param_types, variadic)
+        } else {
+            self.llvm_type_id(ret)?.fn_type(&param_types, variadic)
         };
         let base_name = link_name.split("::").last().unwrap_or(link_name);
         let llvm_function = if let Some(existing) = self.module.get_function(base_name) {
@@ -313,10 +312,10 @@ impl<'ctx> CodeGen<'ctx> {
             .map(|param| self.llvm_param_type(param))
             .collect::<Result<Vec<BasicMetadataTypeEnum<'ctx>>, _>>()?;
         let ret = signature.ret.abi_ty;
-        let ret_type = self.structural_type_for(ret);
-        let fn_type = match ret_type {
-            Type::Unit => self.context.void_type().fn_type(&param_types, false),
-            _ => self.llvm_type(&ret_type)?.fn_type(&param_types, false),
+        let fn_type = if self.type_view().is_unit(ret) {
+            self.context.void_type().fn_type(&param_types, false)
+        } else {
+            self.llvm_type_id(ret)?.fn_type(&param_types, false)
         };
         let llvm_function = if let Some(existing) = self.module.get_function(&llvm_symbol) {
             existing

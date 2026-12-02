@@ -2,9 +2,9 @@ use inkwell::values::BasicValueEnum;
 use inkwell::AddressSpace;
 
 use crate::codegen::{CodeGen, CodegenError};
+use crate::ids::TypeId;
 use crate::mir::{MirClosure, MirFunctionId};
-use crate::type_services::visit::{fold_type, fold_type_children, TypeFolder};
-use crate::types::Type;
+use crate::type_context::{Ty, TypeView};
 
 use super::super::MirFunctionContext;
 
@@ -13,7 +13,7 @@ impl<'ctx> CodeGen<'ctx> {
         &mut self,
         context: &MirFunctionContext<'ctx>,
         closure: &MirClosure,
-        expected_ty: &Type,
+        expected_ty: TypeId,
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
         let closure_function_id = MirFunctionId::Closure(Box::new(closure.id.clone()));
         self.validate_mir_closure_value(context, closure, &closure_function_id, expected_ty)?;
@@ -36,13 +36,13 @@ impl<'ctx> CodeGen<'ctx> {
         let mut capture_values = Vec::with_capacity(closure.captures.len());
         for capture in &closure.captures {
             let place = capture.place();
-            let (capture_ptr, capture_ty) = self.compile_mir_place_local(context, &place)?;
+            let (capture_ptr, capture_ty) = self.compile_mir_place_local_id(context, &place)?;
             match capture.kind {
                 crate::mir::MirClosureCaptureKind::ByValue => {
                     let value = self
                         .builder
                         .build_load(
-                            self.llvm_type(&capture_ty)?,
+                            self.llvm_type_id(capture_ty)?,
                             capture_ptr,
                             &format!("mir_closure_capture_load_{}", capture_values.len()),
                         )
@@ -53,13 +53,11 @@ impl<'ctx> CodeGen<'ctx> {
                 }
                 crate::mir::MirClosureCaptureKind::ByRef
                 | crate::mir::MirClosureCaptureKind::ByMutRef => {
-                    capture_values.push((
-                        capture_ptr.into(),
-                        Type::Reference {
-                            mutable: capture.kind == crate::mir::MirClosureCaptureKind::ByMutRef,
-                            inner: Box::new(capture_ty),
-                        },
-                    ));
+                    let ref_ty = self.type_context.intern_ty(Ty::Reference {
+                        mutable: capture.kind == crate::mir::MirClosureCaptureKind::ByMutRef,
+                        inner: capture_ty,
+                    });
+                    capture_values.push((capture_ptr.into(), ref_ty));
                 }
             }
         }
@@ -74,7 +72,7 @@ impl<'ctx> CodeGen<'ctx> {
             env_fields.extend(
                 capture_values
                     .iter()
-                    .map(|(_, ty)| self.llvm_type(ty))
+                    .map(|(_, ty)| self.llvm_type_id(*ty))
                     .collect::<Result<Vec<_>, _>>()?,
             );
             let env_ty = self.context.struct_type(&env_fields, false);
@@ -140,7 +138,7 @@ impl<'ctx> CodeGen<'ctx> {
                     .map_err(|e| {
                         CodegenError::from(format!("Failed to access MIR closure env: {}", e))
                     })?;
-                let coerced = self.coerce_value(*value, self.llvm_type(ty)?)?;
+                let coerced = self.coerce_value(*value, self.llvm_type_id(*ty)?)?;
                 self.builder.build_store(field_ptr, coerced).map_err(|e| {
                     CodegenError::from(format!("Failed to store MIR closure env: {}", e))
                 })?;
@@ -177,58 +175,55 @@ impl<'ctx> CodeGen<'ctx> {
     }
 
     fn validate_mir_closure_value(
-        &self,
+        &mut self,
         context: &MirFunctionContext<'ctx>,
         closure: &MirClosure,
         closure_function_id: &MirFunctionId,
-        expected_ty: &Type,
+        expected_ty: TypeId,
     ) -> Result<(), CodegenError> {
-        let Type::Function {
+        let Ty::Function {
             params: expected_params,
             ret: expected_ret,
             ..
-        } = expected_ty
+        } = self.type_view().ty(expected_ty).clone()
         else {
             return Err(CodegenError::layout(format!(
                 "MIR closure destination must be a function type, got {}",
-                self.display_type_for_diagnostic(expected_ty)
+                self.display_type_id_for_diagnostic(expected_ty)
             )));
         };
         let metadata = self
             .mir_closure_metadata
             .get(closure_function_id)
+            .cloned()
             .ok_or_else(|| {
                 CodegenError::backend_contract(
                     "MIR closure metadata was not recorded before codegen",
                 )
             })?;
 
-        let metadata_params = metadata
-            .params
-            .iter()
-            .map(|ty| self.structural_type_for(*ty))
-            .collect::<Vec<_>>();
-        let metadata_ret = self.structural_type_for(metadata.ret);
-        let same_params = metadata_params.len() == expected_params.len()
-            && metadata_params
-                .iter()
-                .zip(expected_params)
-                .all(|(metadata, expected)| same_callable_layout(metadata, expected));
-        if !same_params || !same_callable_layout(&metadata_ret, expected_ret) {
-            let expected_ret_display = self.display_type_for_diagnostic(expected_ret);
-            let metadata_ret_display = self.display_type_for_diagnostic(&metadata_ret);
+        let view = self.type_view();
+        let same_params =
+            metadata.params.len() == expected_params.len()
+                && metadata.params.iter().zip(expected_params.iter()).all(
+                    |(metadata, expected)| same_callable_layout_id(view, *metadata, *expected),
+                );
+        if !same_params || !same_callable_layout_id(view, metadata.ret, expected_ret) {
+            let expected_ret_display = self.display_type_id_for_diagnostic(expected_ret);
+            let metadata_ret_display = self.display_type_id_for_diagnostic(metadata.ret);
             return Err(CodegenError::layout(format!(
                 "MIR closure signature mismatch for '{}': expected ({}) -> {}, target ({}) -> {}",
                 closure.display_name,
                 expected_params
                     .iter()
-                    .map(|ty| self.display_type_for_diagnostic(ty))
+                    .map(|ty| self.display_type_id_for_diagnostic(*ty))
                     .collect::<Vec<_>>()
                     .join(", "),
                 expected_ret_display,
-                metadata_params
+                metadata
+                    .params
                     .iter()
-                    .map(|ty| self.display_type_for_diagnostic(ty))
+                    .map(|ty| self.display_type_id_for_diagnostic(*ty))
                     .collect::<Vec<_>>()
                     .join(", "),
                 metadata_ret_display
@@ -251,25 +246,26 @@ impl<'ctx> CodeGen<'ctx> {
             .enumerate()
         {
             let place = capture.place();
-            let (_, value_ty) = self.compile_mir_place_local(context, &place)?;
+            let (_, value_ty) = self.compile_mir_place_local_id(context, &place)?;
             let value_ty = match capture.kind {
                 crate::mir::MirClosureCaptureKind::ByValue => value_ty,
                 crate::mir::MirClosureCaptureKind::ByRef
-                | crate::mir::MirClosureCaptureKind::ByMutRef => Type::Reference {
-                    mutable: capture.kind == crate::mir::MirClosureCaptureKind::ByMutRef,
-                    inner: Box::new(value_ty),
-                },
+                | crate::mir::MirClosureCaptureKind::ByMutRef => {
+                    self.type_context.intern_ty(Ty::Reference {
+                        mutable: capture.kind == crate::mir::MirClosureCaptureKind::ByMutRef,
+                        inner: value_ty,
+                    })
+                }
             };
-            let target_ty = self.structural_type_for(*target_ty);
             // Capture-list provenance is a compile-time ownership fact, not
             // part of the runtime layout (including behind references).
-            if !same_callable_layout(&value_ty, &target_ty) {
+            if !same_callable_layout_id(self.type_view(), value_ty, *target_ty) {
                 return Err(CodegenError::layout(format!(
                     "MIR closure capture layout mismatch for '{}': capture {} has type {}, target expects {}",
                     closure.display_name,
                     index,
-                    self.display_type_for_diagnostic(&value_ty),
-                    self.display_type_for_diagnostic(&target_ty)
+                    self.display_type_id_for_diagnostic(value_ty),
+                    self.display_type_id_for_diagnostic(*target_ty)
                 )));
             }
         }
@@ -278,28 +274,145 @@ impl<'ctx> CodeGen<'ctx> {
     }
 }
 
-/// Whether two types have the same runtime layout. A function value is a code
-/// and environment pointer pair whatever it captures, so capture metadata is
-/// ignored: a curried stage returning a closure is typed with that closure's
-/// captures, while the signature it implements names none.
-fn same_callable_layout(left: &Type, right: &Type) -> bool {
-    struct EraseCaptures;
-
-    impl TypeFolder for EraseCaptures {
-        fn fold_type(&mut self, ty: Type) -> Type {
-            match fold_type_children(ty, self) {
-                Type::Function {
-                    params,
-                    ret,
-                    safety,
-                    ..
-                } => Type::function_with_safety(params, *ret, safety),
-                other => other,
-            }
-        }
+/// Whether two interned types have the same runtime layout. A function value
+/// is a code and environment pointer pair whatever it captures, so capture
+/// metadata is ignored: a curried stage returning a closure is typed with that
+/// closure's captures, while the signature it implements names none.
+fn same_callable_layout_id(view: TypeView<'_>, left: TypeId, right: TypeId) -> bool {
+    if left == right {
+        return true;
     }
 
-    left == right
-        || fold_type(left.clone(), &mut EraseCaptures)
-            == fold_type(right.clone(), &mut EraseCaptures)
+    match (view.ty(left), view.ty(right)) {
+        (Ty::Slice(l), Ty::Slice(r)) | (Ty::Pointer(l), Ty::Pointer(r)) => {
+            same_callable_layout_id(view, *l, *r)
+        }
+        (
+            Ty::Array {
+                inner: l_inner,
+                len: l_len,
+            },
+            Ty::Array {
+                inner: r_inner,
+                len: r_len,
+            },
+        ) => l_len == r_len && same_callable_layout_id(view, *l_inner, *r_inner),
+        (Ty::Tuple(l_elems), Ty::Tuple(r_elems)) => {
+            l_elems.len() == r_elems.len()
+                && l_elems
+                    .iter()
+                    .zip(r_elems.iter())
+                    .all(|(l, r)| same_callable_layout_id(view, *l, *r))
+        }
+        (
+            Ty::Function {
+                params: l_params,
+                ret: l_ret,
+                safety: l_safety,
+                ..
+            },
+            Ty::Function {
+                params: r_params,
+                ret: r_ret,
+                safety: r_safety,
+                ..
+            },
+        ) => {
+            l_safety == r_safety
+                && l_params.len() == r_params.len()
+                && l_params
+                    .iter()
+                    .zip(r_params.iter())
+                    .all(|(l, r)| same_callable_layout_id(view, *l, *r))
+                && same_callable_layout_id(view, *l_ret, *r_ret)
+        }
+        (
+            Ty::Struct {
+                id: l_id,
+                args: l_args,
+            },
+            Ty::Struct {
+                id: r_id,
+                args: r_args,
+            },
+        )
+        | (
+            Ty::Enum {
+                id: l_id,
+                args: l_args,
+            },
+            Ty::Enum {
+                id: r_id,
+                args: r_args,
+            },
+        ) => {
+            l_id == r_id
+                && l_args.len() == r_args.len()
+                && l_args
+                    .iter()
+                    .zip(r_args.iter())
+                    .all(|(l, r)| same_callable_layout_id(view, *l, *r))
+        }
+        (
+            Ty::Reference {
+                mutable: l_mut,
+                inner: l_inner,
+            },
+            Ty::Reference {
+                mutable: r_mut,
+                inner: r_inner,
+            },
+        ) => l_mut == r_mut && same_callable_layout_id(view, *l_inner, *r_inner),
+        (
+            Ty::Projection {
+                ty: l_ty,
+                trait_id: l_trait,
+                assoc_type: l_assoc,
+                trait_args: l_args,
+            },
+            Ty::Projection {
+                ty: r_ty,
+                trait_id: r_trait,
+                assoc_type: r_assoc,
+                trait_args: r_args,
+            },
+        ) => {
+            l_trait == r_trait
+                && l_assoc == r_assoc
+                && same_callable_layout_id(view, *l_ty, *r_ty)
+                && l_args.len() == r_args.len()
+                && l_args
+                    .iter()
+                    .zip(r_args.iter())
+                    .all(|(l, r)| same_callable_layout_id(view, *l, *r))
+        }
+        (
+            Ty::Apply {
+                constructor: l_ctor,
+                args: l_args,
+            },
+            Ty::Apply {
+                constructor: r_ctor,
+                args: r_args,
+            },
+        ) => {
+            same_callable_layout_id(view, *l_ctor, *r_ctor)
+                && l_args.len() == r_args.len()
+                && l_args
+                    .iter()
+                    .zip(r_args.iter())
+                    .all(|(l, r)| same_callable_layout_id(view, *l, *r))
+        }
+        (
+            Ty::Lambda {
+                params: l_params,
+                body: l_body,
+            },
+            Ty::Lambda {
+                params: r_params,
+                body: r_body,
+            },
+        ) => l_params == r_params && same_callable_layout_id(view, *l_body, *r_body),
+        (l_ty, r_ty) => l_ty == r_ty,
+    }
 }

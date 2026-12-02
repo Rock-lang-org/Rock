@@ -2,8 +2,9 @@ use inkwell::types::{BasicType, BasicTypeEnum};
 use inkwell::values::BasicValueEnum;
 
 use crate::codegen::{CodeGen, CodegenError};
+use crate::ids::TypeId;
 use crate::mir::{AggregateKind, MirFunction, Operand};
-use crate::types::Type;
+use crate::type_context::Ty;
 
 use super::super::MirFunctionContext;
 
@@ -14,14 +15,15 @@ impl<'ctx> CodeGen<'ctx> {
         context: &MirFunctionContext<'ctx>,
         kind: &AggregateKind,
         operands: &[Operand],
-        expected_ty: &Type,
+        expected_ty: TypeId,
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
+        let expected_ty = self.normalize_projection_type_id(expected_ty);
         match kind {
             AggregateKind::Tuple => {
-                let Type::Tuple(fields) = expected_ty else {
+                let Ty::Tuple(fields) = self.type_view().ty(expected_ty).clone() else {
                     return Err(CodegenError::layout(format!(
                         "MIR tuple aggregate expected tuple destination, got {}",
-                        self.display_type_for_diagnostic(expected_ty)
+                        self.display_type_id_for_diagnostic(expected_ty)
                     )));
                 };
                 self.validate_mir_aggregate_operand_count(
@@ -31,7 +33,7 @@ impl<'ctx> CodeGen<'ctx> {
                 )?;
                 let field_types = fields
                     .iter()
-                    .map(|ty| self.llvm_type(ty))
+                    .map(|ty| self.llvm_type_id(*ty))
                     .collect::<Result<Vec<_>, _>>()?;
                 let struct_ty = self.context.struct_type(&field_types, false);
                 let mut value = struct_ty.get_undef();
@@ -51,10 +53,14 @@ impl<'ctx> CodeGen<'ctx> {
                 Ok(value.into())
             }
             AggregateKind::Array => {
-                let Type::Array(element_ty, len) = expected_ty else {
+                let Ty::Array {
+                    inner: element_ty,
+                    len,
+                } = *self.type_view().ty(expected_ty)
+                else {
                     return Err(CodegenError::layout(format!(
                         "MIR array aggregate expected array destination, got {}",
-                        self.display_type_for_diagnostic(expected_ty)
+                        self.display_type_id_for_diagnostic(expected_ty)
                     )));
                 };
                 self.validate_mir_aggregate_operand_count(
@@ -64,7 +70,7 @@ impl<'ctx> CodeGen<'ctx> {
                         as usize,
                     operands.len(),
                 )?;
-                let element_llvm_ty = self.llvm_type(element_ty)?;
+                let element_llvm_ty = self.llvm_type_id(element_ty)?;
                 let array_ty = element_llvm_ty.array_type(
                     len.concrete()
                         .ok_or_else(|| CodegenError::non_concrete_array_len(len))?
@@ -87,16 +93,17 @@ impl<'ctx> CodeGen<'ctx> {
                 Ok(value.into())
             }
             AggregateKind::Struct { id, display_name } => {
-                let Type::Struct { id: ty_id, args } = expected_ty else {
+                let Ty::Struct { id: ty_id, args } = self.type_view().ty(expected_ty).clone()
+                else {
                     return Err(CodegenError::layout(format!(
                         "MIR struct aggregate expected struct destination in {}, got {} for {}",
                         function.name,
-                        self.display_type_for_diagnostic(expected_ty),
+                        self.display_type_id_for_diagnostic(expected_ty),
                         display_name
                     )));
                 };
                 let layout_name = display_name.as_str();
-                if id != ty_id {
+                if *id != ty_id {
                     return Err(CodegenError::layout(
                         "MIR struct aggregate identity does not match its destination",
                     ));
@@ -111,16 +118,12 @@ impl<'ctx> CodeGen<'ctx> {
                     fields.len(),
                     operands.len(),
                 )?;
-                let subst = self.struct_substitution_by_id(*id, args);
-                let field_types: Vec<BasicTypeEnum<'ctx>> = fields
-                    .iter()
-                    .map(|(_, ty)| {
-                        let ty = self.structural_type_for(*ty);
-                        self.llvm_type(
-                            &self.normalize_projection_type(&ty.substitute_generics(&subst)),
-                        )
-                    })
-                    .collect::<Result<_, _>>()?;
+                let subst = self.nominal_layouts.struct_substitution(*id, &args);
+                let mut field_types: Vec<BasicTypeEnum<'ctx>> = Vec::with_capacity(fields.len());
+                for (_, ty) in &fields {
+                    let concrete_id = self.resolve_type_id_with_subst_mut(*ty, &subst)?;
+                    field_types.push(self.llvm_type_id(concrete_id)?);
+                }
                 let struct_ty = self.context.struct_type(&field_types, false);
                 let mut value = struct_ty.get_undef();
 
@@ -144,14 +147,14 @@ impl<'ctx> CodeGen<'ctx> {
                 enum_name,
                 variant_name: _,
             } => {
-                let Type::Enum { id: ty_id, args } = expected_ty else {
+                let Ty::Enum { id: ty_id, args } = self.type_view().ty(expected_ty).clone() else {
                     return Err(CodegenError::layout(format!(
                         "MIR enum aggregate expected enum destination, got {}",
-                        self.display_type_for_diagnostic(expected_ty)
+                        self.display_type_id_for_diagnostic(expected_ty)
                     )));
                 };
                 let layout_name = enum_name.as_str();
-                if enum_id != ty_id {
+                if *enum_id != ty_id {
                     return Err(CodegenError::layout(
                         "MIR enum aggregate identity does not match its destination",
                     ));
@@ -164,7 +167,7 @@ impl<'ctx> CodeGen<'ctx> {
                     expected_payload_count,
                     operands.len(),
                 )?;
-                let layout_types = self.enum_layout_types_by_id(*enum_id, args)?;
+                let layout_types = self.enum_layout_types_by_id(*enum_id, &args)?;
                 let enum_ty = self.context.struct_type(&layout_types, false);
                 let mut value = enum_ty.get_undef();
                 value = self
@@ -183,14 +186,14 @@ impl<'ctx> CodeGen<'ctx> {
                     .into_struct_value();
 
                 let payload_ty = self
-                    .enum_variant_payload_type_by_id(*enum_id, args, variant_index)
+                    .enum_variant_payload_type_id_by_id(*enum_id, &args, variant_index)?
                     .ok_or_else(|| {
                         CodegenError::layout(format!(
                             "Unknown MIR enum variant index {}",
                             variant_index
                         ))
                     })?;
-                let payload_llvm_ty = self.llvm_type(&payload_ty)?;
+                let payload_llvm_ty = self.llvm_type_id(payload_ty)?;
                 // One positional field is the payload itself, even when its
                 // type is a tuple; named fields retain their aggregate wrapper.
                 let single_positional =
@@ -203,7 +206,7 @@ impl<'ctx> CodeGen<'ctx> {
                         function,
                         context,
                         operands,
-                        &payload_ty,
+                        payload_ty,
                         payload_llvm_ty,
                     )?
                 };
@@ -267,17 +270,17 @@ impl<'ctx> CodeGen<'ctx> {
         function: &MirFunction,
         context: &MirFunctionContext<'ctx>,
         operands: &[Operand],
-        payload_ty: &Type,
+        payload_ty: TypeId,
         payload_llvm_ty: BasicTypeEnum<'ctx>,
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
         if operands.is_empty() {
             return Ok(payload_llvm_ty.const_zero());
         }
 
-        if let Type::Tuple(fields) = payload_ty {
+        if let Ty::Tuple(fields) = self.type_view().ty(payload_ty).clone() {
             let field_types = fields
                 .iter()
-                .map(|ty| self.llvm_type(ty))
+                .map(|ty| self.llvm_type_id(*ty))
                 .collect::<Result<Vec<_>, _>>()?;
             let struct_ty = self.context.struct_type(&field_types, false);
             let mut payload = struct_ty.get_undef();
@@ -305,7 +308,7 @@ impl<'ctx> CodeGen<'ctx> {
         Err(CodegenError::layout(format!(
             "MIR enum payload got {} operands for non-tuple payload {}",
             operands.len(),
-            self.display_type_for_diagnostic(payload_ty)
+            self.display_type_id_for_diagnostic(payload_ty)
         )))
     }
 }

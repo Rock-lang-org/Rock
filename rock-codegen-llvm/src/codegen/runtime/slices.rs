@@ -2,7 +2,8 @@ use inkwell::values::{BasicValueEnum, PointerValue};
 use inkwell::IntPredicate;
 
 use crate::codegen::{CodeGen, CodegenError};
-use crate::types::Type;
+use crate::ids::TypeId;
+use crate::type_context::Ty;
 
 impl<'ctx> CodeGen<'ctx> {
     pub(crate) fn emit_index_bounds_check(
@@ -88,20 +89,26 @@ impl<'ctx> CodeGen<'ctx> {
         Ok(slice_ref.into())
     }
 
-    pub(crate) fn slice_parts_from_value(
-        &mut self,
+    pub(crate) fn slice_parts_from_value_id(
+        &self,
         value: BasicValueEnum<'ctx>,
-        ty: &Type,
+        ty: TypeId,
     ) -> Result<(PointerValue<'ctx>, inkwell::values::IntValue<'ctx>), CodegenError> {
-        let resolved_ty = self.resolve_projection_type(ty);
+        let resolved_ty = self.normalize_projection_type_id(ty);
 
-        match resolved_ty {
-            Type::Slice(_) | Type::Str => self.slice_parts_from_struct(value, "slice"),
-            Type::Pointer(inner) if matches!(inner.as_ref(), Type::Slice(_) | Type::Str) => {
+        match self.type_view().ty(resolved_ty) {
+            Ty::Slice(_) | Ty::Str => self.slice_parts_from_struct(value, "slice"),
+            Ty::Pointer(inner)
+                if matches!(
+                    self.type_view()
+                        .ty(self.normalize_projection_type_id(*inner)),
+                    Ty::Slice(_) | Ty::Str
+                ) =>
+            {
                 self.slice_parts_from_struct(value, "slice")
             }
-            Type::Array(inner, len) => {
-                let array_ty = self.llvm_type(&Type::Array(inner.clone(), len))?;
+            Ty::Array { len, .. } => {
+                let array_ty = self.llvm_type_id(resolved_ty)?;
                 let temp = self
                     .builder
                     .build_alloca(array_ty, "array_tmp")
@@ -123,47 +130,54 @@ impl<'ctx> CodeGen<'ctx> {
                     data_ptr,
                     self.context.i64_type().const_int(
                         len.concrete()
-                            .ok_or_else(|| CodegenError::non_concrete_array_len(len))?,
+                            .ok_or_else(|| CodegenError::non_concrete_array_len(*len))?,
                         false,
                     ),
                 ))
             }
-            Type::Reference { inner, .. }
-                if matches!(inner.as_ref(), Type::Slice(_) | Type::Str) =>
+            Ty::Reference { inner, .. }
+                if matches!(
+                    self.type_view()
+                        .ty(self.normalize_projection_type_id(*inner)),
+                    Ty::Slice(_) | Ty::Str
+                ) =>
             {
                 self.slice_parts_from_struct(value, "slice_ref")
             }
-            Type::Reference { inner, .. } => match inner.as_ref() {
-                Type::Array(elem, len) => {
-                    let ptr = value.into_pointer_value();
-                    let zero = self.context.i64_type().const_int(0, false);
-                    let array_ty = self.llvm_type(&Type::Array(elem.clone(), *len))?;
-                    let data_ptr = unsafe {
-                        self.builder
-                            .build_gep(array_ty, ptr, &[zero, zero], "array_ref_data_ptr")
-                            .map_err(|e| {
-                                CodegenError::from(format!(
-                                    "Failed to get array ref data ptr: {}",
-                                    e
-                                ))
-                            })?
-                    };
-                    Ok((
-                        data_ptr,
-                        self.context.i64_type().const_int(
-                            len.concrete()
-                                .ok_or_else(|| CodegenError::non_concrete_array_len(len))?,
-                            false,
-                        ),
-                    ))
+            Ty::Reference { inner, .. } => {
+                let inner = self.normalize_projection_type_id(*inner);
+                match self.type_view().ty(inner) {
+                    Ty::Array { len, .. } => {
+                        let ptr = value.into_pointer_value();
+                        let zero = self.context.i64_type().const_int(0, false);
+                        let array_ty = self.llvm_type_id(inner)?;
+                        let data_ptr = unsafe {
+                            self.builder
+                                .build_gep(array_ty, ptr, &[zero, zero], "array_ref_data_ptr")
+                                .map_err(|e| {
+                                    CodegenError::from(format!(
+                                        "Failed to get array ref data ptr: {}",
+                                        e
+                                    ))
+                                })?
+                        };
+                        Ok((
+                            data_ptr,
+                            self.context.i64_type().const_int(
+                                len.concrete()
+                                    .ok_or_else(|| CodegenError::non_concrete_array_len(*len))?,
+                                false,
+                            ),
+                        ))
+                    }
+                    _ => Err(CodegenError::from("Expected slice-compatible reference")),
                 }
-                _ => Err(CodegenError::from("Expected slice-compatible reference")),
-            },
+            }
             _ => Err(CodegenError::from("Expected slice-compatible value")),
         }
     }
 
-    fn slice_parts_from_struct(
+    pub(crate) fn slice_parts_from_struct(
         &self,
         value: BasicValueEnum<'ctx>,
         name: &str,

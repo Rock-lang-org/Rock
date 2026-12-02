@@ -1,12 +1,12 @@
 use crate::ids::TypeId;
 use crate::mir::{MirBackendContract, MirCallableKey, MirPassMode};
-use crate::types::Type;
+use crate::type_context::Ty;
 
 use super::{CodeGen, CodegenError};
 
 impl<'ctx> CodeGen<'ctx> {
     pub(super) fn validate_mir_backend_contract(
-        &self,
+        &mut self,
         mir: &crate::mir::MirProgram,
     ) -> Result<(), CodegenError> {
         let mut messages = crate::mir::validate_backend_contract_against_mir(
@@ -51,7 +51,7 @@ impl<'ctx> CodeGen<'ctx> {
     /// already verified the general MIR/runtime agreement (callable contract,
     /// runtime requirements, and TypeIds).
     pub(super) fn validate_mir_drop_glue_only(
-        &self,
+        &mut self,
         mir: &crate::mir::MirProgram,
     ) -> Result<(), CodegenError> {
         let mut messages = Vec::new();
@@ -98,7 +98,7 @@ impl<'ctx> CodeGen<'ctx> {
     }
 
     fn validate_mir_drop_glue_contract(
-        &self,
+        &mut self,
         mir: &crate::mir::MirProgram,
         messages: &mut Vec<String>,
     ) -> Result<(), CodegenError> {
@@ -157,13 +157,8 @@ impl<'ctx> CodeGen<'ctx> {
             );
             if ret_semantic_valid
                 && ret_abi_valid
-                && (!matches!(
-                    self.structural_type_for(callable.signature.ret.semantic_ty),
-                    Type::Unit
-                ) || !matches!(
-                    self.structural_type_for(callable.signature.ret.abi_ty),
-                    Type::Unit
-                ))
+                && (!self.type_view().is_unit(callable.signature.ret.semantic_ty)
+                    || !self.type_view().is_unit(callable.signature.ret.abi_ty))
             {
                 messages.push(format!(
                     "Drop glue for type {:?} callable {:?} returns {:?}/{:?}; expected ()",
@@ -195,7 +190,7 @@ impl<'ctx> CodeGen<'ctx> {
                 let Some(key) = mir.backend_contract.drop_glue.get(&place_ty) else {
                     // Closure values drop through the function stored in their
                     // environment header, not through type-keyed glue.
-                    if matches!(self.structural_type_for(place_ty), Type::Function { .. }) {
+                    if self.type_view().is_function(place_ty) {
                         continue;
                     }
                     if !Self::mir_place_is_projected_return_place(function, place)
@@ -278,7 +273,7 @@ impl<'ctx> CodeGen<'ctx> {
     }
 
     fn mir_place_type_id_for_contract_validation(
-        &self,
+        &mut self,
         function: &crate::mir::MirFunction,
         place: &crate::mir::Place,
     ) -> Result<TypeId, CodegenError> {
@@ -292,19 +287,19 @@ impl<'ctx> CodeGen<'ctx> {
             return Ok(local.ty);
         }
 
-        let mut current_ty = self.normalize_projection_type(&self.structural_type_for(local.ty));
+        let mut current_ty = self.normalize_projection_type_id(local.ty);
         let mut unwrapped_downcast_payload = false;
         for projection in &place.projection {
-            current_ty = self.normalize_projection_type(&current_ty);
+            current_ty = self.normalize_projection_type_id(current_ty);
             current_ty = match projection {
-                crate::mir::Projection::Deref => match &current_ty {
-                    Type::Pointer(inner) | Type::Reference { inner, .. } => {
-                        self.normalize_projection_type(inner)
+                crate::mir::Projection::Deref => match self.type_view().ty(current_ty) {
+                    Ty::Pointer(inner) | Ty::Reference { inner, .. } => {
+                        self.normalize_projection_type_id(*inner)
                     }
                     _ => {
                         return Err(CodegenError::from(format!(
                             "MIR deref projection expected pointer or reference, got {}",
-                            self.display_type_for_diagnostic(&current_ty)
+                            self.display_type_id_for_diagnostic(current_ty)
                         )))
                     }
                 },
@@ -316,38 +311,38 @@ impl<'ctx> CodeGen<'ctx> {
                         }
                     }
                     let field_ty = self
-                        .mir_projection_field_type(&current_ty, *index)
+                        .mir_field_projection_type_id(current_ty, *index)
                         .map_err(|error| {
                             CodegenError::from(format!(
                                 "{} in MIR function '{}' local {} projection {:?}",
                                 error, function.name, place.local.0, place.projection
                             ))
                         })?;
-                    self.normalize_projection_type(&field_ty)
+                    self.normalize_projection_type_id(field_ty)
                 }
                 crate::mir::Projection::Index(_) => {
                     unwrapped_downcast_payload = false;
-                    match &current_ty {
-                        Type::Array(element, _) | Type::Slice(element) | Type::Pointer(element) => {
-                            self.normalize_projection_type(element)
+                    match self.type_view().ty(current_ty) {
+                        Ty::Array { inner, .. } | Ty::Slice(inner) | Ty::Pointer(inner) => {
+                            self.normalize_projection_type_id(*inner)
                         }
                         _ => {
                             return Err(CodegenError::from(format!(
                                 "MIR index projection expected array, slice, or pointer, got {}",
-                                self.display_type_for_diagnostic(&current_ty)
+                                self.display_type_id_for_diagnostic(current_ty)
                             )))
                         }
                     }
                 }
                 crate::mir::Projection::Downcast(variant_id) => {
-                    let Type::Enum { id, args } = &current_ty else {
+                    let Ty::Enum { id, args } = self.type_view().ty(current_ty).clone() else {
                         return Err(CodegenError::from(format!(
                             "MIR downcast projection expected enum, got {}",
-                            self.display_type_for_diagnostic(&current_ty)
+                            self.display_type_id_for_diagnostic(current_ty)
                         )));
                     };
                     let payload_ty = self
-                        .enum_variant_payload_type_by_id(*id, args, variant_id.0 as usize)
+                        .enum_variant_payload_type_id_by_id(id, &args, variant_id.0 as usize)?
                         .ok_or_else(|| {
                             CodegenError::from(format!(
                                 "Unknown MIR enum DefId {:?} variant {}",
@@ -355,45 +350,12 @@ impl<'ctx> CodeGen<'ctx> {
                             ))
                         })?;
                     unwrapped_downcast_payload =
-                        self.enum_variant_payload_is_unwrapped(*id, variant_id.0 as usize)?;
-                    self.normalize_projection_type(&payload_ty)
+                        self.enum_variant_payload_is_unwrapped(id, variant_id.0 as usize)?;
+                    self.normalize_projection_type_id(payload_ty)
                 }
             };
         }
 
-        let current_ty = self.normalize_projection_type(&current_ty);
-        self.type_context().id_for_type(&current_ty).ok_or_else(|| {
-            CodegenError::from(format!(
-                "MIR place type {} was not interned",
-                self.display_type_for_diagnostic(&current_ty)
-            ))
-        })
-    }
-
-    fn mir_projection_field_type(&self, ty: &Type, index: usize) -> Result<Type, CodegenError> {
-        match ty {
-            Type::Tuple(fields) => fields.get(index).cloned().ok_or_else(|| {
-                CodegenError::from(format!("MIR tuple field index {} is out of bounds", index))
-            }),
-            Type::Struct { id, args } => {
-                let fields = self.nominal_layouts.struct_fields(id).ok_or_else(|| {
-                    CodegenError::from(format!("Unknown MIR struct DefId {:?}", id))
-                })?;
-                let (_, field_ty) = fields.get(index).ok_or_else(|| {
-                    CodegenError::from(format!(
-                        "MIR struct field index {} is out of bounds for {:?}",
-                        index, id
-                    ))
-                })?;
-                let subst = self.struct_substitution_by_id(*id, args);
-                Ok(self
-                    .structural_type_for(*field_ty)
-                    .substitute_generics(&subst))
-            }
-            other => Err(CodegenError::from(format!(
-                "MIR field projection expected aggregate, got {}",
-                self.display_type_for_diagnostic(other)
-            ))),
-        }
+        Ok(self.normalize_projection_type_id(current_ty))
     }
 }

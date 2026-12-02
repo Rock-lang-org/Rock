@@ -1,6 +1,6 @@
 use crate::ids::TypeId;
 use crate::mir::{MirCallable, MirCallableSignature, MirFunction};
-use crate::types::Type;
+use crate::type_context::Ty;
 
 use super::{CodeGen, CodegenError};
 
@@ -46,25 +46,25 @@ impl<'ctx> CodeGen<'ctx> {
         }
 
         matches!(
-            self.structural_type_for(ty),
-            Type::I8
-                | Type::I16
-                | Type::I32
-                | Type::I64
-                | Type::U8
-                | Type::U16
-                | Type::U32
-                | Type::U64
-                | Type::F32
-                | Type::F64
-                | Type::Bool
-                | Type::Str
-                | Type::Char
-                | Type::Unit
-                | Type::Never
-                | Type::Slice(_)
-                | Type::Reference { .. }
-                | Type::Pointer(_)
+            self.type_view().ty(ty),
+            Ty::I8
+                | Ty::I16
+                | Ty::I32
+                | Ty::I64
+                | Ty::U8
+                | Ty::U16
+                | Ty::U32
+                | Ty::U64
+                | Ty::F32
+                | Ty::F64
+                | Ty::Bool
+                | Ty::Str
+                | Ty::Char
+                | Ty::Unit
+                | Ty::Never
+                | Ty::Slice(_)
+                | Ty::Reference { .. }
+                | Ty::Pointer(_)
         )
     }
 

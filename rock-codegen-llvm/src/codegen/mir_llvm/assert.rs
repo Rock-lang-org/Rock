@@ -2,7 +2,7 @@ use inkwell::values::BasicValueEnum;
 
 use crate::codegen::{CodeGen, CodegenError};
 use crate::mir::{MirAssert, MirAssertKind, MirFunction};
-use crate::types::Type;
+use crate::type_context::Ty;
 
 use super::MirFunctionContext;
 
@@ -33,43 +33,58 @@ impl<'ctx> CodeGen<'ctx> {
             )));
         };
 
-        let base_ty = self.mir_operand_ty(context, base)?;
-        let len = match &base_ty {
-            Type::Array(_, len) => self.context.i64_type().const_int(
+        let base_ty = self.mir_operand_ty_id(context, base)?;
+        let base_ty = self.normalize_projection_type_id(base_ty);
+        let len = match *self.type_view().ty(base_ty) {
+            Ty::Array { len, .. } => self.context.i64_type().const_int(
                 len.concrete()
                     .ok_or_else(|| CodegenError::non_concrete_array_len(len))?,
                 false,
             ),
-            Type::Reference { inner, .. } if matches!(inner.as_ref(), Type::Array(_, _)) => {
-                let Type::Array(_, len) = inner.as_ref() else {
-                    unreachable!();
-                };
-                self.context.i64_type().const_int(
-                    len.concrete()
-                        .ok_or_else(|| CodegenError::non_concrete_array_len(len))?,
-                    false,
-                )
+            Ty::Reference { inner, .. } => {
+                let resolved_inner = self.normalize_projection_type_id(inner);
+                match *self.type_view().ty(resolved_inner) {
+                    Ty::Array { len, .. } => self.context.i64_type().const_int(
+                        len.concrete()
+                            .ok_or_else(|| CodegenError::non_concrete_array_len(len))?,
+                        false,
+                    ),
+                    _ => {
+                        let value = self.compile_mir_operand(function, context, base)?;
+                        let (_, len) =
+                            self.slice_parts_from_value_id(value, base_ty)
+                                .map_err(|e| {
+                                    CodegenError::from(format!(
+                                        "Unsupported MIR bounds check base: {}",
+                                        e
+                                    ))
+                                })?;
+                        len
+                    }
+                }
             }
-            Type::Slice(_) | Type::Str | Type::Pointer(_) | Type::Reference { .. } => {
+            Ty::Slice(_) | Ty::Str | Ty::Pointer(_) => {
                 let value = self.compile_mir_operand(function, context, base)?;
-                let (_, len) = self.slice_parts_from_value(value, &base_ty).map_err(|e| {
-                    CodegenError::from(format!("Unsupported MIR bounds check base: {}", e))
-                })?;
+                let (_, len) = self
+                    .slice_parts_from_value_id(value, base_ty)
+                    .map_err(|e| {
+                        CodegenError::from(format!("Unsupported MIR bounds check base: {}", e))
+                    })?;
                 len
             }
-            ty => {
+            _ => {
                 return Err(CodegenError::layout(format!(
                     "Unsupported MIR bounds check base: {}",
-                    self.display_type_for_diagnostic(ty)
+                    self.display_type_id_for_diagnostic(base_ty)
                 )))
             }
         };
-        let index_ty = self.mir_operand_ty(context, index)?;
+        let index_ty = self.mir_operand_ty_id(context, index)?;
         let index_value = self.compile_mir_operand(function, context, index)?;
         let BasicValueEnum::IntValue(index) = index_value else {
             return Err(CodegenError::layout(format!(
                 "MIR bounds check expected integer index, got {}",
-                self.display_type_for_diagnostic(&index_ty)
+                self.display_type_id_for_diagnostic(index_ty)
             )));
         };
         let index = self

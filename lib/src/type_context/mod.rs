@@ -557,6 +557,10 @@ impl TypeContext {
         self.interned.get(&ty).copied()
     }
 
+    pub fn find_ty(&self, ty: &Ty) -> Option<TypeId> {
+        self.interned.get(ty).copied()
+    }
+
     fn ty_for_existing_type(&self, ty: &Type) -> Option<Ty> {
         Some(match ty {
             Type::I8 => Ty::I8,
