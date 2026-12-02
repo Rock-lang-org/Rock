@@ -1,7 +1,4 @@
-use std::{
-    collections::HashMap,
-    fmt::{self, Write},
-};
+use std::fmt::{self, Write};
 
 use crate::ast::*;
 
@@ -175,8 +172,7 @@ impl FormatNode for Impl {
     }
 }
 
-/// A trait or impl member. Members are stored in hash maps, so their written
-/// order is recovered from the name spans (a signature before its body).
+/// A trait or impl member ordered by its source span (a signature before its body).
 enum Member<'a> {
     Signature(&'a FunctionSig),
     Method(&'a FunctionDecl),
@@ -199,13 +195,13 @@ impl Member<'_> {
 }
 
 fn members_in_source_order<'a>(
-    signatures: &'a HashMap<Ident, FunctionSig>,
-    methods: &'a HashMap<Ident, FunctionDecl>,
+    signatures: &'a [(Ident, FunctionSig)],
+    methods: &'a [(Ident, FunctionDecl)],
 ) -> Vec<Member<'a>> {
     let mut members: Vec<_> = signatures
-        .values()
-        .map(Member::Signature)
-        .chain(methods.values().map(Member::Method))
+        .iter()
+        .map(|(_, sig)| Member::Signature(sig))
+        .chain(methods.iter().map(|(_, method)| Member::Method(method)))
         .collect();
     members.sort_by_key(|member| {
         let name = member.name();

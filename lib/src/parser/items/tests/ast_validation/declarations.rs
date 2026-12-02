@@ -166,10 +166,10 @@ fn trait_declaration_valid() {
     let p = parse(input);
     let t = find_trait(&p, "Display");
     assert_eq!(t.signatures.len(), 1);
-    assert!(t.signatures.contains_key(&Ident {
-        name: "display".to_string(),
-        span: crate::lexer::Span::test(),
-    }));
+    assert!(t
+        .signatures
+        .iter()
+        .any(|(ident, _)| ident.name == "display"));
 }
 
 #[test]
@@ -243,4 +243,57 @@ fn extern_declaration() {
     let p = result.unwrap();
     let c = TopLevelCounter::count(&p);
     assert_eq!(c.externs, 1);
+}
+
+#[test]
+fn ast_trait_impl_and_instance_preserve_source_order() {
+    let input = r#"struct Point
+    z: Int
+    a: Int
+    m: Int
+
+trait Ordered
+    zebra: () -> Int
+    alpha: () -> Int
+    middle = -> 1
+    first = -> 2
+
+impl Ordered for Point
+    zeta: () -> Int
+    beta: () -> Int
+    second = -> 3
+    first = -> 4
+
+main = ->
+    Point z: 1, a: 2, m: 3
+"#;
+    let p = parse(input);
+
+    let t = find_trait(&p, "Ordered");
+    let sig_names: Vec<&str> = t
+        .signatures
+        .iter()
+        .map(|(id, _)| id.name.as_str())
+        .collect();
+    let method_names: Vec<&str> = t.methods.iter().map(|(id, _)| id.name.as_str()).collect();
+    assert_eq!(sig_names, vec!["zebra", "alpha"]);
+    assert_eq!(method_names, vec!["middle", "first"]);
+
+    let imp = find_impl(&p, "Ordered");
+    let imp_sigs: Vec<&str> = imp
+        .signatures
+        .iter()
+        .map(|(id, _)| id.name.as_str())
+        .collect();
+    let imp_methods: Vec<&str> = imp.methods.iter().map(|(id, _)| id.name.as_str()).collect();
+    assert_eq!(imp_sigs, vec!["zeta", "beta"]);
+    assert_eq!(imp_methods, vec!["second", "first"]);
+
+    let main_fn = find_fn(&p, "main");
+    let pe = as_primary(as_expr(&main_fn.lambda.body.statements[0]));
+    let Operand::Instance(inst) = &pe.operand else {
+        panic!("expected instance operand, got {:?}", pe.operand);
+    };
+    let field_names: Vec<&str> = inst.fields.iter().map(|(id, _)| id.name.as_str()).collect();
+    assert_eq!(field_names, vec!["z", "a", "m"]);
 }

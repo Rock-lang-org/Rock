@@ -60,10 +60,10 @@ pub(super) fn top_level_declaration_span(top_level: &ast::TopLevel, name_span: &
                     extend(bound.span());
                 }
             }
-            for method in trait_decl.methods.values() {
+            for (_, method) in &trait_decl.methods {
                 extend(method.name.span.clone());
             }
-            for signature in trait_decl.signatures.values() {
+            for (_, signature) in &trait_decl.signatures {
                 extend(signature.sig.span());
             }
         }
@@ -78,10 +78,10 @@ pub(super) fn top_level_declaration_span(top_level: &ast::TopLevel, name_span: &
                 extend(associated.name.span.clone());
                 extend(associated.ty.span());
             }
-            for method in implementation.methods.values() {
+            for (_, method) in &implementation.methods {
                 extend(method.name.span.clone());
             }
-            for signature in implementation.signatures.values() {
+            for (_, signature) in &implementation.signatures {
                 extend(signature.sig.span());
             }
         }

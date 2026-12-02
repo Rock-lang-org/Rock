@@ -38,32 +38,33 @@ pub use exports::{collect_exports, path_names, seg_name};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use body_state::BodyState;
+use diagnostics::LowerDiagnosticSink;
 use item_scope::ItemScope;
 use items::LowerItems;
-use services::{
-    LowerConstraintService, LowerDependencyResolverService, LowerDiagnosticService,
-    LowerInferenceService, LowerItemService, LowerModuleService, LowerPreludeService,
-    LowerResolverService, LowerScopeService, LowererServices,
-};
+use prelude::PreludeImports;
+use scope::Scope;
+use services::{LowerModuleService, LowererServices};
 
 use body_context::{BodyLoweringContext, BodyOwner, GenericLoweringContext};
 
 use crate::ast;
 use crate::collect::item_index::ItemIndex;
+use crate::collect::resolver::ResolverTables;
 use crate::hir::*;
 use crate::ids::{CrateId, DefId, HirLocalId, IdGen, LocalDefId, TypeVarId};
-use crate::infer::constraints::ConstraintOwner;
+use crate::infer::constraints::{ConstraintOwner, ConstraintStore};
+use crate::infer::InferenceEngine;
 use crate::lexer::Span;
 use crate::types::{GenericParamId, Type};
 
 /// The main lowering context
 pub struct Lowerer {
-    pub(crate) engine: LowerInferenceService,
-    pub(crate) scope: LowerScopeService,
-    pub(crate) items: LowerItemService,
-    pub(crate) diagnostics: LowerDiagnosticService,
+    pub(crate) engine: InferenceEngine,
+    pub(crate) scope: Scope,
+    pub(crate) items: LowerItems,
+    pub(crate) diagnostics: LowerDiagnosticSink,
     pub(crate) modules: LowerModuleService,
-    pub(crate) prelude: LowerPreludeService,
+    pub(crate) prelude: PreludeImports,
     pub(crate) function_type_vars: HashMap<DefId, HashSet<TypeVarId>>,
     pub(crate) inference_sccs: HashMap<DefId, DefId>,
     pub(crate) inference_scc_order: Vec<DefId>,
@@ -71,12 +72,12 @@ pub struct Lowerer {
     pub(crate) empty_impl_bounds: HirGenericBounds,
     pub(crate) infix_precedence: HashMap<String, u8>,
     /// Canonical resolver tables from declaration collection.
-    pub(crate) resolver: LowerResolverService,
+    pub(crate) resolver: ResolverTables,
     pub(crate) current_def_ids: BTreeSet<crate::ids::DefId>,
     /// Canonical resolver tables for dependency crates.
-    pub(crate) dependency_resolvers: LowerDependencyResolverService,
+    pub(crate) dependency_resolvers: HashMap<String, ResolverTables>,
     /// Deferred type constraints accumulated during lowering (trait bounds, literal types)
-    pub(crate) constraint_store: LowerConstraintService,
+    pub(crate) constraint_store: ConstraintStore,
     /// Canonical ID state carried from collection for downstream phases.
     pub(crate) root_crate_id: CrateId,
     pub(crate) local_def_ids: IdGen<LocalDefId>,
@@ -408,28 +409,6 @@ impl Lowerer {
         self.diagnostics.errors()
     }
 
-    // Staging facades retained while lower resolution call sites migrate task-by-task.
-    pub(crate) fn resolve_module_alias_or_item_def_id(&self, name: &str) -> Option<DefId> {
-        crate::lower::resolution::LowerResolutionContext::new(self)
-            .resolve_module_alias_or_item_id(name)
-    }
-
-    pub(crate) fn canonical_name_for_def_id(&self, id: DefId) -> Option<&str> {
-        crate::lower::resolution::LowerResolutionContext::new(self).canonical_name(id)
-    }
-
-    pub(crate) fn generic_substitution_for_owner(
-        _owner: DefId,
-        generic_params: &[crate::types::GenericParamDecl],
-        concrete_args: &[Type],
-    ) -> HashMap<GenericParamId, Type> {
-        generic_params
-            .iter()
-            .zip(concrete_args.iter())
-            .map(|(param, concrete)| (param.id, concrete.clone()))
-            .collect()
-    }
-
     pub(crate) fn generic_display_name(&self, param: GenericParamId) -> Option<&str> {
         if self.current_generic_owner() == Some(param.owner) {
             return self
@@ -574,11 +553,8 @@ impl Lowerer {
             return None;
         }
 
-        let subst = Self::generic_substitution_for_owner(
-            hir_struct.id,
-            &hir_struct.generic_params,
-            type_args,
-        );
+        let subst =
+            crate::selection::generic_substitution_for_owner(&hir_struct.generic_params, type_args);
 
         Some(field.ty.substitute_generics(&subst))
     }

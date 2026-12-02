@@ -45,23 +45,11 @@ pub(crate) struct MirClosureCodegenMetadata {
     pub(crate) captures: Vec<TypeId>,
 }
 
-#[derive(Debug, Clone)]
-pub(crate) enum CodegenEnumVariantFields {
-    Unit,
-    Positional(Vec<TypeId>),
-    Named(Vec<(String, TypeId)>),
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct CodegenEnumVariantLayout {
-    pub(crate) fields: CodegenEnumVariantFields,
-}
-
 pub(crate) struct CodeGen<'ctx> {
     context: &'ctx Context,
     module: Module<'ctx>,
     builder: Builder<'ctx>,
-    type_context: Option<crate::type_context::TypeContext>,
+    type_context: crate::type_context::TypeContext,
     /// Known functions
     functions: HashMap<String, FunctionValue<'ctx>>,
     callables: CallableSymbols,
@@ -81,14 +69,7 @@ impl<'ctx> CodeGen<'ctx> {
         context: &'ctx Context,
         module_name: &str,
         symbol_namespace: &str,
-    ) -> Self {
-        Self::new_inner(context, module_name, Some(symbol_namespace.to_string()))
-    }
-
-    fn new_inner(
-        context: &'ctx Context,
-        module_name: &str,
-        symbol_namespace: Option<String>,
+        type_context: crate::type_context::TypeContext,
     ) -> Self {
         let module = context.create_module(module_name);
         let builder = context.create_builder();
@@ -97,9 +78,9 @@ impl<'ctx> CodeGen<'ctx> {
             context,
             module,
             builder,
-            type_context: None,
+            type_context,
             functions: HashMap::new(),
-            callables: CallableSymbols::with_namespace(symbol_namespace),
+            callables: CallableSymbols::with_namespace(Some(symbol_namespace.to_string())),
             mir_closure_metadata: HashMap::new(),
             projection_outputs: HashMap::new(),
             drop_glue_callables_by_type: HashMap::new(),
@@ -113,14 +94,13 @@ impl<'ctx> CodeGen<'ctx> {
         self.callables.contract_symbol_overrides()
     }
 
+    #[cfg(test)]
     pub(crate) fn set_type_context(&mut self, type_context: crate::type_context::TypeContext) {
-        self.type_context = Some(type_context);
+        self.type_context = type_context;
     }
 
     pub(crate) fn type_context(&self) -> &crate::type_context::TypeContext {
-        self.type_context
-            .as_ref()
-            .expect("codegen requires a TypeContext before TypeId lowering")
+        &self.type_context
     }
 
     pub(crate) fn type_view(&self) -> crate::type_context::TypeView<'_> {
@@ -137,12 +117,10 @@ impl<'ctx> CodeGen<'ctx> {
     }
 
     pub(crate) fn intern_structural_type(&mut self, ty: &Type) -> TypeId {
-        self.type_context
-            .get_or_insert_with(crate::type_context::TypeContext::new)
-            .intern_type(ty)
+        self.type_context.intern_type(ty)
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn compile_program_from_mir(
         &mut self,
         mir: &crate::mir::MirProgram,

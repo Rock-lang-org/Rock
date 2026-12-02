@@ -201,14 +201,14 @@ pub(super) fn generic_declaration_program() -> Program {
                     generic_params: vec![generic_param_decl("T")],
                     for_: None,
                     associated_types: vec![],
-                    methods: HashMap::new(),
-                    signatures: HashMap::from([(
+                    methods: Vec::new(),
+                    signatures: vec![(
                         ident("map"),
                         function_sig(
                             "map",
                             ParseType::Function(vec![outer_t(), choice_outer_t()]),
                         ),
-                    )]),
+                    )],
                     exported: false,
                     language_items: Default::default(),
                 }),
@@ -221,8 +221,8 @@ pub(super) fn generic_declaration_program() -> Program {
                     name: ParseType::Type(generic_type_inner("Outer", vec![generic_t()])),
                     for_: None,
                     associated_types: vec![],
-                    methods: HashMap::from([(ident("new"), function_decl("new"))]),
-                    signatures: HashMap::new(),
+                    methods: vec![(ident("new"), function_decl("new"))],
+                    signatures: Vec::new(),
                     where_clauses: vec![],
                 }),
             ],
@@ -394,8 +394,8 @@ pub(super) fn inherent_impl(type_name: &str, method_name: &str) -> Impl {
         name: ParseType::Type(type_inner(type_name)),
         for_: None,
         associated_types: vec![],
-        methods: HashMap::from([(ident(method_name), function_decl(method_name))]),
-        signatures: HashMap::new(),
+        methods: vec![(ident(method_name), function_decl(method_name))],
+        signatures: Vec::new(),
         where_clauses: vec![],
     }
 }
@@ -407,8 +407,8 @@ pub(super) fn trait_decl(name: &str) -> TopLevel {
         generic_params: vec![],
         for_: None,
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         exported: false,
         language_items: Default::default(),
     })
@@ -419,8 +419,8 @@ pub(super) fn trait_impl(type_name: &str, trait_name: &str, method_name: &str) -
         name: ParseType::Type(type_inner(trait_name)),
         for_: Some(crate::ast::ParseType::Type(type_inner(type_name))),
         associated_types: vec![],
-        methods: HashMap::from([(ident(method_name), function_decl(method_name))]),
-        signatures: HashMap::new(),
+        methods: vec![(ident(method_name), function_decl(method_name))],
+        signatures: Vec::new(),
         where_clauses: vec![],
     }
 }

@@ -398,7 +398,7 @@ fn resolution_context_preserves_namespaced_dependency_export_aliases_for_root_gl
 fn resolution_context_does_not_resolve_qualified_missing_path_through_prelude_suffix() {
     let drop_id = def_id(7, 42);
     let mut lowerer = Lowerer::new_for_test();
-    *lowerer.prelude = PreludeImports::with_exports(
+    lowerer.prelude = PreludeImports::with_exports(
         true,
         [(
             "Drop".to_string(),

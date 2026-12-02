@@ -14,7 +14,7 @@ fn test_parse_trait_allows_mut_self_receiver() {
 
     assert_eq!(trait_decl.signatures.len(), 1);
     assert_eq!(
-        trait_decl.signatures.values().next().unwrap().self_receiver,
+        trait_decl.signatures[0].1.self_receiver,
         Some(SelfReceiverMode::Mut)
     );
     assert_eq!(rest.len(), 0);
@@ -30,7 +30,7 @@ fn test_parse_trait_allows_move_self_receiver_signature() {
 
     assert_eq!(trait_decl.signatures.len(), 1);
     assert_eq!(
-        trait_decl.signatures.values().next().unwrap().self_receiver,
+        trait_decl.signatures[0].1.self_receiver,
         Some(SelfReceiverMode::Move)
     );
     assert_eq!(rest.len(), 0);

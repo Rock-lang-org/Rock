@@ -69,8 +69,8 @@ impl Lowerer {
                     .collect(),
                 _ => inst
                     .fields
-                    .values()
-                    .map(|expr| self.lower_expression(expr))
+                    .iter()
+                    .map(|(_, expr)| self.lower_expression(expr))
                     .collect(),
             };
 

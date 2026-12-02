@@ -546,7 +546,8 @@ impl Lowerer {
         }
 
         if let HirExprKind::Var(func_name) = &expr.kind {
-            let function_id = self.resolve_module_alias_or_item_def_id(func_name);
+            let function_id = crate::lower::resolution::LowerResolutionContext::new(self)
+                .resolve_module_alias_or_item_id(func_name);
             if let Some(func) = function_id.and_then(|id| self.items.function(id)).cloned() {
                 if func.is_unsafe && !self.is_in_unsafe() {
                     self.diagnostics.push_selection_with_span(

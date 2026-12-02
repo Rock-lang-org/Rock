@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -105,8 +105,8 @@ pub struct TraitDecl {
     pub for_: Option<GenericParamDecl>,
     pub where_clauses: Vec<WhereClause>,
     pub associated_types: Vec<AssociatedTypeDecl>,
-    pub methods: HashMap<Ident, FunctionDecl>,
-    pub signatures: HashMap<Ident, FunctionSig>,
+    pub methods: Vec<(Ident, FunctionDecl)>,
+    pub signatures: Vec<(Ident, FunctionSig)>,
     pub exported: bool,
     pub language_items: LanguageItemAnnotations,
 }
@@ -169,8 +169,8 @@ pub struct Impl {
     pub name: ParseType,
     pub for_: Option<ParseType>,
     pub associated_types: Vec<AssociatedTypeDef>,
-    pub methods: HashMap<Ident, FunctionDecl>,
-    pub signatures: HashMap<Ident, FunctionSig>,
+    pub methods: Vec<(Ident, FunctionDecl)>,
+    pub signatures: Vec<(Ident, FunctionSig)>,
     /// Where clauses for trait bounds, e.g., `where T: Show`
     pub where_clauses: Vec<WhereClause>,
 }
@@ -617,7 +617,7 @@ pub enum Loop {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Instance {
     pub name: TypePath,
-    pub fields: HashMap<Ident, Expression>,
+    pub fields: Vec<(Ident, Expression)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -213,25 +213,25 @@ impl SemanticSourceMap {
                             );
                         }
                         for (name, method) in &impl_def.methods {
-                            if let Some(source_method) = implementation
+                            if let Some((ident, source_method)) = implementation
                                 .methods
                                 .iter()
                                 .find(|(ident, _)| ident.name == name.as_str())
                             {
                                 self.record_function_definition(
                                     method,
-                                    source_method.0.span.clone(),
-                                    source_method.1,
+                                    ident.span.clone(),
+                                    source_method,
                                 );
-                            } else if let Some(source_signature) = implementation
+                            } else if let Some((ident, source_signature)) = implementation
                                 .signatures
                                 .iter()
                                 .find(|(ident, _)| ident.name == name.as_str())
                             {
                                 self.record_signature_definition_from_function(
                                     method,
-                                    source_signature.0.span.clone(),
-                                    source_signature.1,
+                                    ident.span.clone(),
+                                    source_signature,
                                 );
                             }
                         }
@@ -244,28 +244,24 @@ impl SemanticSourceMap {
 
     fn record_trait_members(&mut self, trait_def: &crate::hir::HirTrait, source: &ast::TraitDecl) {
         for (name, method) in &trait_def.methods {
-            if let Some(source_method) = source
+            if let Some((ident, source_method)) = source
                 .methods
                 .iter()
                 .find(|(ident, _)| ident.name == name.as_str())
             {
-                self.record_function_definition(
-                    method,
-                    source_method.0.span.clone(),
-                    source_method.1,
-                );
+                self.record_function_definition(method, ident.span.clone(), source_method);
             }
         }
         for (name, signature) in &trait_def.signatures {
-            if let Some(source_signature) = source
+            if let Some((ident, source_signature)) = source
                 .signatures
                 .iter()
                 .find(|(ident, _)| ident.name == name.as_str())
             {
                 self.record_signature_definition_from_sig(
                     signature,
-                    source_signature.0.span.clone(),
-                    source_signature.1,
+                    ident.span.clone(),
+                    source_signature,
                 );
             }
         }

@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 
 use crate::ids::{DefId, TypeId};
+use crate::mir::MirEnumVariantLayout;
 use crate::types::{GenericParamId, Type};
-
-use super::CodegenEnumVariantLayout;
 
 /// Struct and enum layouts registered once from the MIR backend contract, then queried
 /// while lowering types, aggregates and projections.
@@ -11,7 +10,7 @@ use super::CodegenEnumVariantLayout;
 pub(super) struct NominalLayouts {
     struct_fields: HashMap<DefId, Vec<(String, TypeId)>>,
     struct_generic_params: HashMap<DefId, Vec<GenericParamId>>,
-    enum_variants: HashMap<DefId, Vec<CodegenEnumVariantLayout>>,
+    enum_variants: HashMap<DefId, Vec<MirEnumVariantLayout>>,
     /// Generic params used to monomorphize enum payload layouts.
     enum_generic_params: HashMap<DefId, Vec<GenericParamId>>,
 }
@@ -30,7 +29,7 @@ impl NominalLayouts {
     pub(super) fn register_enum(
         &mut self,
         id: DefId,
-        variants: Vec<CodegenEnumVariantLayout>,
+        variants: Vec<MirEnumVariantLayout>,
         generic_params: Vec<GenericParamId>,
     ) {
         self.enum_variants.insert(id, variants);
@@ -41,7 +40,7 @@ impl NominalLayouts {
         self.struct_fields.get(id)
     }
 
-    pub(super) fn enum_variants(&self, id: &DefId) -> Option<&Vec<CodegenEnumVariantLayout>> {
+    pub(super) fn enum_variants(&self, id: &DefId) -> Option<&Vec<MirEnumVariantLayout>> {
         self.enum_variants.get(id)
     }
 

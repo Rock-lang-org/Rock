@@ -18,7 +18,7 @@ pub fn instance(stream: Input) -> IResult<Instance> {
     )
         .map(|(type_path, fields)| Instance {
             name: type_path,
-            fields: fields.unwrap_or_default().into_iter().collect(),
+            fields: fields.unwrap_or_default(),
         })
         .process(stream)
 }

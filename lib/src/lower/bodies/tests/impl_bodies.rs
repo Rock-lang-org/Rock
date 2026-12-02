@@ -25,7 +25,7 @@ fn string_instance_expr() -> Expression {
             name: TypePath {
                 path: vec![IdentOrType::Ident(ident("String"))],
             },
-            fields: HashMap::from([(ident("ptr"), int_expr(1))]),
+            fields: vec![(ident("ptr"), int_expr(1))],
         }),
         secondaries: None,
         type_annotation: None,
@@ -171,7 +171,7 @@ fn lower_impl_bodies_resolves_current_struct_impl_by_prepared_id() {
         }),
         for_: None,
         associated_types: Vec::new(),
-        methods: HashMap::from([(
+        methods: vec![(
             ident("new"),
             FunctionDecl {
                 name: ident("new"),
@@ -187,8 +187,8 @@ fn lower_impl_bodies_resolves_current_struct_impl_by_prepared_id() {
                 is_unsafe: false,
                 exported: false,
             },
-        )]),
-        signatures: HashMap::new(),
+        )],
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 
@@ -271,7 +271,7 @@ fn lower_impl_bodies_inherent_impl_does_not_match_trait_impl_slot() {
         }),
         for_: None,
         associated_types: Vec::new(),
-        methods: HashMap::from([(
+        methods: vec![(
             ident("value"),
             FunctionDecl {
                 name: ident("value"),
@@ -287,8 +287,8 @@ fn lower_impl_bodies_inherent_impl_does_not_match_trait_impl_slot() {
                 is_unsafe: false,
                 exported: false,
             },
-        )]),
-        signatures: HashMap::new(),
+        )],
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 
@@ -403,8 +403,8 @@ fn lower_impl_bodies_context_owner_matches_trait_args() {
         }),
         for_: Some(parse_type("Box", vec![parse_type("T", Vec::new())])),
         associated_types: Vec::new(),
-        methods: HashMap::from([(ident("take"), empty_function_decl("take"))]),
-        signatures: HashMap::from([(
+        methods: vec![(ident("take"), empty_function_decl("take"))],
+        signatures: vec![(
             ident("take"),
             crate::ast::FunctionSig {
                 name: ident("take"),
@@ -415,7 +415,7 @@ fn lower_impl_bodies_context_owner_matches_trait_args() {
                 exported: false,
                 link_name: None,
             },
-        )]),
+        )],
         where_clauses: Vec::new(),
     };
 
@@ -491,7 +491,7 @@ fn lower_impl_bodies_rewraps_shared_signature_self_as_concrete_receiver() {
         }),
         for_: None,
         associated_types: Vec::new(),
-        methods: HashMap::from([(
+        methods: vec![(
             ident("get"),
             FunctionDecl {
                 name: ident("get"),
@@ -507,8 +507,8 @@ fn lower_impl_bodies_rewraps_shared_signature_self_as_concrete_receiver() {
                 is_unsafe: false,
                 exported: false,
             },
-        )]),
-        signatures: HashMap::new(),
+        )],
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 
@@ -595,7 +595,7 @@ fn lower_impl_bodies_rewraps_enum_self_as_enum_receiver() {
         }),
         for_: None,
         associated_types: Vec::new(),
-        methods: HashMap::from([(
+        methods: vec![(
             ident("is_some"),
             FunctionDecl {
                 name: ident("is_some"),
@@ -620,8 +620,8 @@ fn lower_impl_bodies_rewraps_enum_self_as_enum_receiver() {
                 is_unsafe: false,
                 exported: false,
             },
-        )]),
-        signatures: HashMap::new(),
+        )],
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 
@@ -669,8 +669,8 @@ fn lower_impl_bodies_reports_missing_indexed_method_payload() {
         }),
         for_: None,
         associated_types: Vec::new(),
-        methods: HashMap::from([(ident("value"), empty_function_decl("value"))]),
-        signatures: HashMap::new(),
+        methods: vec![(ident("value"), empty_function_decl("value"))],
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 

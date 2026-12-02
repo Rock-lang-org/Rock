@@ -359,12 +359,12 @@ impl Lowerer {
             _ => {
                 let mut probe = self.engine.clone_for_probe();
                 if probe.unify(&left, &right).is_ok() {
-                    *self.engine = probe;
+                    self.engine = probe;
                     self.engine.resolve(&left)
                 } else {
                     let mut probe = self.engine.clone_for_probe();
                     if probe.unify(&right, &left).is_ok() {
-                        *self.engine = probe;
+                        self.engine = probe;
                         self.engine.resolve(&right)
                     } else {
                         self.engine.resolve(&left)

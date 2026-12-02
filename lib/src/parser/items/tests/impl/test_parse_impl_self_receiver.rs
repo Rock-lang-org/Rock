@@ -14,7 +14,7 @@ fn test_parse_impl_allows_move_self_receiver() {
 
     assert_eq!(parsed.methods.len(), 1);
     assert_eq!(
-        parsed.methods.values().next().unwrap().self_receiver,
+        parsed.methods[0].1.self_receiver,
         Some(SelfReceiverMode::Move)
     );
     assert_eq!(rest.len(), 0);

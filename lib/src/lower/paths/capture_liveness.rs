@@ -320,13 +320,7 @@ impl<'a> Visitor<'a> for Liveness<'_> {
     }
 
     fn visit_instance(&mut self, instance: &'a ast::Instance) {
-        for value in instance
-            .fields
-            .values()
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-        {
+        for (_, value) in instance.fields.iter().rev() {
             value.visit(self);
         }
     }

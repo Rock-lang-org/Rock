@@ -126,7 +126,8 @@ impl Lowerer {
                     .enumerations()
                     .map(|(id, enum_info)| {
                         (
-                            self.canonical_name_for_def_id(id)
+                            crate::lower::resolution::LowerResolutionContext::new(self)
+                                .canonical_name(id)
                                 .map(str::to_string)
                                 .unwrap_or_else(|| enum_info.name.clone()),
                             enum_info.clone(),

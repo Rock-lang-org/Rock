@@ -10,11 +10,10 @@ use crate::ids::TypeId;
 use crate::mir::{
     MirBackendContract, MirCallableDecl, MirCallableKey, MirCallableKind, MirCallableSignature,
     MirLinkage, MirNominalLayout, MirParamAbi, MirPassMode, MirRuntimeHelper,
-    MirVariantLayoutFields,
 };
 use crate::types::Type;
 
-use super::{CodeGen, CodegenEnumVariantFields, CodegenEnumVariantLayout, CodegenError};
+use super::{CodeGen, CodegenError};
 
 impl<'ctx> CodeGen<'ctx> {
     fn register_mir_nominal_layouts(&mut self, contract: &MirBackendContract) {
@@ -36,29 +35,12 @@ impl<'ctx> CodeGen<'ctx> {
                     variants,
                     generic_params,
                 } => {
-                    let variants = variants
-                        .iter()
-                        .map(|variant| CodegenEnumVariantLayout {
-                            fields: Self::codegen_variant_fields_from_mir(&variant.fields),
-                        })
-                        .collect::<Vec<_>>();
-                    self.nominal_layouts
-                        .register_enum(*id, variants, generic_params.clone());
+                    self.nominal_layouts.register_enum(
+                        *id,
+                        variants.clone(),
+                        generic_params.clone(),
+                    );
                 }
-            }
-        }
-    }
-
-    fn codegen_variant_fields_from_mir(
-        fields: &MirVariantLayoutFields,
-    ) -> CodegenEnumVariantFields {
-        match fields {
-            MirVariantLayoutFields::Unit => CodegenEnumVariantFields::Unit,
-            MirVariantLayoutFields::Positional(fields) => {
-                CodegenEnumVariantFields::Positional(fields.clone())
-            }
-            MirVariantLayoutFields::Named(fields) => {
-                CodegenEnumVariantFields::Named(fields.clone())
             }
         }
     }

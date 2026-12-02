@@ -85,8 +85,8 @@ fn trait_decl(name: &str, method: FunctionDecl) -> TraitDecl {
         generic_params: Vec::new(),
         for_: None,
         associated_types: Vec::new(),
-        methods: HashMap::from([(ident(&method.name.name), method)]),
-        signatures: HashMap::new(),
+        methods: vec![(ident(&method.name.name), method)],
+        signatures: Vec::new(),
         exported: false,
         language_items: Default::default(),
     }
@@ -207,7 +207,7 @@ fn trait_default_signature_stub_uses_canonical_params_without_duplicate_self() {
         generic_params: Vec::new(),
         for_: None,
         associated_types: Vec::new(),
-        methods: HashMap::from([(
+        methods: vec![(
             ident("default"),
             FunctionDecl {
                 name: ident("default"),
@@ -223,8 +223,8 @@ fn trait_default_signature_stub_uses_canonical_params_without_duplicate_self() {
                 is_unsafe: false,
                 exported: false,
             },
-        )]),
-        signatures: HashMap::from([(
+        )],
+        signatures: vec![(
             ident("set"),
             FunctionSig {
                 name: ident("set"),
@@ -235,7 +235,7 @@ fn trait_default_signature_stub_uses_canonical_params_without_duplicate_self() {
                 exported: false,
                 link_name: None,
             },
-        )]),
+        )],
         exported: false,
         language_items: Default::default(),
     };
@@ -365,7 +365,7 @@ fn trait_default_body_diagnostics_follow_method_def_id_order() {
             generic_params: Vec::new(),
             for_: None,
             associated_types: Vec::new(),
-            methods: HashMap::from([
+            methods: vec![
                 (
                     ident("alpha"),
                     literal_default_decl("alpha", LiteralKind::Number(1)),
@@ -378,8 +378,8 @@ fn trait_default_body_diagnostics_follow_method_def_id_order() {
                     ident("zeta"),
                     literal_default_decl("zeta", LiteralKind::Number(1)),
                 ),
-            ]),
-            signatures: HashMap::new(),
+            ],
+            signatures: Vec::new(),
             exported: false,
             language_items: Default::default(),
         };

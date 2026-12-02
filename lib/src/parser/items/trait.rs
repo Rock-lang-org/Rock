@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::{
     ast::{LanguageItemMarker, LanguageItemMemberKind, LanguageItemMemberMarker},
     language_items::LanguageItemRole,
@@ -128,8 +126,8 @@ pub fn r#trait(stream: Input) -> IResult<TraitDecl> {
         .process(stream)?;
 
     let mut associated_types = Vec::new();
-    let mut methods = HashMap::new();
-    let mut signatures = HashMap::new();
+    let mut methods = Vec::new();
+    let mut signatures = Vec::new();
     let mut language_items = crate::ast::LanguageItemAnnotations::default();
 
     for (item, marker) in items {
@@ -144,10 +142,10 @@ pub fn r#trait(stream: Input) -> IResult<TraitDecl> {
         match item {
             FnDeclOrSig::AssociatedType(decl) => associated_types.push(decl),
             FnDeclOrSig::Decl(decl) => {
-                methods.insert(decl.name.clone(), decl);
+                methods.push((decl.name.clone(), decl));
             }
             FnDeclOrSig::Sig(sig) => {
-                signatures.insert(sig.name.clone(), sig);
+                signatures.push((sig.name.clone(), sig));
             }
         }
     }
