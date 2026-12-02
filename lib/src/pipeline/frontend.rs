@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use crate::ast::debug::debug_ast;
 use crate::ast::{self, Program};
 use crate::crate_system::{load_extern_artifacts, validate_extern_artifact_names, CrateContext};
 use crate::diagnostic::{self, Diagnostics};
+use crate::fmt::debug_ast;
 use crate::target::Target;
 use crate::{analysis, collect, infer, lower, macro_expansion, products, source_loader};
 
@@ -28,7 +28,7 @@ pub(super) struct FrontendOutput {
 }
 
 pub(super) fn compile_frontend(config: &Config) -> Result<FrontendOutput, Diagnostics> {
-    let mut timer = super::timing::PhaseTimer::from_env();
+    let mut timer = crate::timing::PhaseTimer::from_env();
     let effective_current_crate_name = config
         .current_crate_name
         .clone()

@@ -290,7 +290,7 @@ fn mir_builder_records_type_ids_for_return_locals_and_casts() {
         &std::collections::HashMap::from([(function_id, "main".to_string())]),
     );
     let mut type_context = crate::type_context::TypeContext::new();
-    let _ = crate::hir::collect_hir_type_ids(&program, &mut type_context);
+    let _ = crate::type_context::collect_hir_type_ids(&program, &mut type_context);
     let u64_id = type_context.id_for_type(&Type::U64).unwrap();
     let mut pre_mir_instance_bodies = crate::mono::PreMirInstanceBodies::new();
     pre_mir_instance_bodies.insert(instance_id, function);

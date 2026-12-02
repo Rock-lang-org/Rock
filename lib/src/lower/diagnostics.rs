@@ -142,5 +142,60 @@ impl LowerDiagnosticSink {
     }
 }
 
+impl crate::diagnostic::Diagnostic {
+    /// Convert a resolution error while preserving its owning diagnostic family.
+    pub fn from_resolve_error(error: &ResolveError) -> Self {
+        let origin_valid = matches!(
+            (error.kind(), error.span()),
+            (crate::lower::ResolveErrorKind::Source, Some(_))
+                | (crate::lower::ResolveErrorKind::NonSource, None)
+        );
+        if !origin_valid {
+            return Self::for_internal("resolution error has inconsistent source origin")
+                .with_code(DiagnosticCode::Internal);
+        }
+        let message = error.message.clone();
+        let mut diagnostic = error
+            .span()
+            .map(|span| Self::from_source_parts(message.clone(), message.clone(), span, error.code))
+            .unwrap_or_else(|| Self::internal(message));
+        diagnostic.code = Some(error.code);
+        if matches!(
+            &diagnostic.location,
+            crate::diagnostic::DiagnosticLocation::Source(_)
+        ) {
+            diagnostic.secondary = error.labels.clone();
+        } else {
+            diagnostic
+                .notes
+                .extend(error.labels.iter().map(|label| label.message.clone()));
+        }
+        diagnostic
+    }
+}
+
+impl From<ResolveError> for crate::diagnostic::Diagnostic {
+    fn from(err: ResolveError) -> Self {
+        crate::diagnostic::Diagnostic::from_resolve_error(&err)
+    }
+}
+
+impl crate::diagnostic::Diagnostics {
+    pub fn from_resolve_errors(errors: Vec<ResolveError>) -> Self {
+        Self(
+            errors
+                .iter()
+                .map(crate::diagnostic::Diagnostic::from_resolve_error)
+                .collect(),
+        )
+    }
+}
+
+impl From<Vec<ResolveError>> for crate::diagnostic::Diagnostics {
+    fn from(errors: Vec<ResolveError>) -> Self {
+        Self::from_resolve_errors(errors)
+    }
+}
+
 #[cfg(test)]
 mod tests;

@@ -26,7 +26,7 @@ pub(super) fn compile_impl(
     if warnings.has_errors() {
         return Err(warnings);
     }
-    let mut timer = super::timing::PhaseTimer::from_env();
+    let mut timer = crate::timing::PhaseTimer::from_env();
     frontend.reachability.prune(&mut frontend.analysis.hir);
     timer.lap("hir-prune");
     match compile_backend(config, emit_products, emit_output, frontend) {
@@ -60,7 +60,7 @@ fn compile_backend(
         prelude_macros,
         target,
     } = frontend;
-    let mut timer = super::timing::PhaseTimer::from_env();
+    let mut timer = crate::timing::PhaseTimer::from_env();
     let crate_ctx = &ctx;
 
     let source_fingerprint =

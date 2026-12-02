@@ -1,7 +1,7 @@
 pub mod display;
 pub mod facts;
-pub mod kind;
+pub use crate::types::kind;
 pub mod layout;
 pub mod normalize;
 pub mod projection;
-pub mod visit;
+pub use crate::types::visit;

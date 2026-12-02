@@ -3,7 +3,7 @@ use super::*;
 fn refresh_resolved_type_ids(resolved: &mut ResolvedHirProgram) {
     resolved.type_context = crate::type_context::TypeContext::new();
     resolved.type_ids =
-        crate::hir::collect_hir_type_ids(&resolved.program, &mut resolved.type_context);
+        crate::type_context::collect_hir_type_ids(&resolved.program, &mut resolved.type_context);
 }
 
 #[test]
@@ -446,7 +446,7 @@ fn compiler_products_serialize_structural_types_as_explicit_compatibility_bounda
     let resolved = resolved_hir_for_products();
     let identity_id = DefId::new(CrateId(0), LocalDefId(1));
     let ret_id = resolved
-        .type_id_at(&crate::hir::HirTypeLocation::FunctionReturn {
+        .type_id_at(&crate::type_context::HirTypeLocation::FunctionReturn {
             function: identity_id,
         })
         .unwrap();

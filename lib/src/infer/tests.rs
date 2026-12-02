@@ -4,8 +4,9 @@ use crate::ids::CrateId;
 
 use crate::hir::{
     HirBlock, HirExpr, HirExprKind, HirImpl, HirImplOwner, HirImplReceiverPattern, HirParam,
-    HirStmt, HirStruct, HirTrait, HirTypeLocation,
+    HirStmt, HirStruct, HirTrait,
 };
+use crate::type_context::HirTypeLocation;
 use crate::types::Type;
 
 fn empty_function(id: DefId, name: &str) -> HirFunction {

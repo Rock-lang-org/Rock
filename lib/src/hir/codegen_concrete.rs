@@ -40,7 +40,7 @@ pub(crate) fn impl_requires_downstream_specialization<P: HirPhase>(imp: &HirImpl
 }
 
 fn hir_type_is_codegen_concrete(ty: &Type) -> bool {
-    crate::type_services::facts::TypeFacts::is_codegen_concrete(ty)
+    ty.is_codegen_concrete()
 }
 
 fn hir_block_is_codegen_concrete<P: HirPhase>(block: &HirBlockFor<P>) -> bool {
@@ -63,20 +63,18 @@ fn hir_method_target_is_codegen_concrete(target: &HirMethodCallTarget) -> bool {
     target
         .trait_args()
         .iter()
-        .all(crate::type_services::facts::TypeFacts::is_concrete_type_argument)
+        .all(Type::is_concrete_type_argument)
         && target
             .owner_substitution
             .iter()
             .chain(target.method_substitution.iter())
-            .all(|binding| {
-                crate::type_services::facts::TypeFacts::is_concrete_type_argument(&binding.ty)
-            })
+            .all(|binding| binding.ty.is_concrete_type_argument())
 }
 
 fn hir_call_target_is_codegen_concrete(target: &HirCallTarget) -> bool {
     match target {
         HirCallTarget::StaticMethod(target) => {
-            crate::type_services::facts::TypeFacts::is_concrete_type_argument(&target.owner_ty)
+            target.owner_ty.is_concrete_type_argument()
                 && hir_method_target_is_codegen_concrete(&target.method)
         }
         _ => true,

@@ -93,21 +93,18 @@ impl HirPhase for AcceptedHir {
     }
 }
 
-mod accepted;
+pub(crate) mod accepted;
 mod accepted_program;
-mod accepted_validation;
 mod codegen_concrete;
 mod definition_indexes;
 mod definitions;
 mod expr;
 mod generic_bounds;
 pub(crate) mod language_items;
-mod method_authority;
 mod method_target;
 mod overflow_policy;
 mod program;
 mod receiver_shape;
-mod type_ids;
 mod typevar_substitution;
 pub(crate) mod visit;
 
@@ -115,7 +112,6 @@ pub use accepted::{
     AcceptedHirBlock, AcceptedHirExpr, AcceptedHirFunction, AcceptedHirImpl, AcceptedHirProgram,
     AcceptedHirTrait,
 };
-use accepted_validation::type_contains_backend_forbidden_sentinel;
 pub use codegen_concrete::hir_function_is_codegen_concrete;
 pub(crate) use codegen_concrete::{
     function_is_object_provided_candidate, function_requires_downstream_specialization,
@@ -148,8 +144,6 @@ pub(crate) use receiver_shape::{
     function_has_receiver, validate_effective_trait_member_receiver_shape,
     validate_effective_trait_method_receiver_shape, validate_impl_receiver_pattern_bindings,
 };
-pub(crate) use type_ids::collect_function_type_ids;
-pub use type_ids::{collect_hir_type_ids, HirTypeIds, HirTypeLocation};
 pub use typevar_substitution::substitute_typevars_in_function;
 
 /// Canonical target domain for an implementation.

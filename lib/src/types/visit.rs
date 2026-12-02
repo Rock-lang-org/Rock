@@ -1,5 +1,5 @@
-use crate::type_services::kind::Kind;
-use crate::types::{ArrayLen, FunctionCapture, GenericParamId, Type};
+use super::kind::Kind;
+use super::{ArrayLen, FunctionCapture, GenericParamId, Type};
 
 /// Recursively observes every node in a [`Type`] tree.
 ///

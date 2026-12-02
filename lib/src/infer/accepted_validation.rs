@@ -1,4 +1,26 @@
-use super::*;
+use crate::hir::*;
+use crate::ids::{AssocTypeId, DefId};
+use crate::type_context::{collect_hir_type_ids, HirTypeLocation};
+use crate::types::Type;
+
+impl TryFrom<HirProgram> for AcceptedHirProgram {
+    type Error = Vec<String>;
+
+    fn try_from(program: HirProgram) -> Result<Self, Self::Error> {
+        let mut errors = program.validate_method_authorities();
+        errors.extend(crate::hir::language_items::validate_language_items(
+            &program,
+        ));
+        errors.extend(program.validate_accepted_types());
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+
+        Ok(AcceptedHirProgram::from_validated(
+            crate::hir::accepted::convert_program(program)?,
+        ))
+    }
+}
 
 impl HirProgram {
     pub(super) fn type_normalization_env(

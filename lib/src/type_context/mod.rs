@@ -7,8 +7,11 @@ use crate::types::{
     NominalTypeKind, Type,
 };
 
+pub(crate) mod hir_type_ids;
 mod view;
 
+pub(crate) use hir_type_ids::collect_function_type_ids;
+pub use hir_type_ids::{collect_hir_type_ids, HirTypeIds, HirTypeLocation};
 pub use view::TypeView;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

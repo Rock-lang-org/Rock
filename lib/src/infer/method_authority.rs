@@ -1,4 +1,8 @@
-use super::*;
+use std::collections::{HashMap, HashSet};
+
+use super::accepted_validation::type_contains_backend_forbidden_sentinel;
+use crate::hir::*;
+use crate::types::{GenericParamId, ReceiverMode};
 
 impl HirProgram {
     pub fn validate_method_authorities(&self) -> Vec<String> {

@@ -36,7 +36,7 @@ fn expr(kind: HirExprKind, ty: Type) -> HirExpr {
 
 fn test_type_context(program: &HirProgram) -> RefCell<crate::type_context::TypeContext> {
     let mut type_context = crate::type_context::TypeContext::new();
-    let _ = crate::hir::collect_hir_type_ids(program, &mut type_context);
+    let _ = crate::type_context::collect_hir_type_ids(program, &mut type_context);
     for ty in [
         Type::Unit,
         Type::I64,

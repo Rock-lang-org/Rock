@@ -13,6 +13,12 @@ pub fn display_type(ty: &Type) -> TypeDisplay<'_> {
     TypeDisplay { ty }
 }
 
+impl fmt::Display for Type {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_type(self, f)
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TypeDisplayContext {
     definitions: HashMap<DefId, String>,

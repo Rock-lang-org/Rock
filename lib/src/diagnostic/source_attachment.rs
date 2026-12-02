@@ -1,16 +1,14 @@
 use super::*;
 
 impl DiagnosticSourceMap {
-    pub fn from_source_database(database: &crate::source_loader::SourceDatabase) -> Self {
-        let mut sources = Self::default();
-        for file in database.source_files() {
-            sources.insert_source_file(file);
-        }
-        sources
-    }
-
     pub fn source_for_path(&self, path: &Path) -> Option<&DiagnosticSource> {
         self.by_path.get(path)
+    }
+
+    pub(crate) fn insert_source(&mut self, paths: [&Path; 3], source: DiagnosticSource) {
+        for path in paths {
+            self.by_path.insert(path.to_path_buf(), source.clone());
+        }
     }
 
     pub fn attach(&self, diagnostic: &mut Diagnostic) {
@@ -43,31 +41,6 @@ impl DiagnosticSourceMap {
                     primary_span.clone(),
                 ));
             }
-        }
-    }
-
-    fn insert_source_file(&mut self, file: &crate::source_loader::SourceFile) {
-        let origin = match &file.origin {
-            crate::source_loader::SourceOrigin::FileSystem => DiagnosticSourceOrigin::FileSystem,
-            crate::source_loader::SourceOrigin::Virtual => DiagnosticSourceOrigin::Virtual,
-            crate::source_loader::SourceOrigin::Artifact { artifact_path } => {
-                DiagnosticSourceOrigin::Artifact {
-                    artifact_path: artifact_path.clone(),
-                }
-            }
-        };
-        let source = DiagnosticSource {
-            display_path: file.display_path.clone(),
-            text: file.text.clone(),
-            origin,
-            related: BTreeMap::new(),
-        };
-        for path in [
-            &file.original_path,
-            &file.canonical_path,
-            &file.display_path,
-        ] {
-            self.by_path.insert(path.clone(), source.clone());
         }
     }
 }
