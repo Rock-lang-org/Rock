@@ -36,6 +36,7 @@ pub enum MonoErrorKind {
         member_id: DefId,
         impls: Vec<DefId>,
     },
+    #[allow(dead_code)]
     MissingEffectiveMethod {
         impl_id: DefId,
         member_id: DefId,

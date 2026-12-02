@@ -142,10 +142,12 @@ pub struct SolveError {
 }
 
 impl SolveError {
+    #[cfg(test)]
     pub fn contains(&self, pattern: &str) -> bool {
         self.message().contains(pattern)
     }
 
+    #[cfg(test)]
     pub fn message(&self) -> String {
         self.render_with(|ty| ty.to_string())
     }
@@ -251,11 +253,10 @@ impl BuiltinTraitIds {
 
 /// Result of constraint solving.
 pub struct SolveResult {
-    /// Warnings (non-fatal: ambiguous literals that were defaulted).
-    pub warnings: Vec<String>,
     /// Hard errors: concrete type violates a required trait bound.
     pub errors: Vec<SolveError>,
     /// TypeVar ids that remain free but have at least one trait bound attached.
+    #[cfg(test)]
     pub generic_bounds: HashMap<TypeVarId, Vec<TraitBound>>,
     /// Representatives changed while this worklist invocation was running.
     pub changed_type_vars: Vec<TypeVarId>,
@@ -269,27 +270,7 @@ pub struct SolveResult {
 ///
 /// `impls` is the list of all known trait implementations.
 /// Trait violations on concrete types are always hard errors.
-pub fn solve_constraints(
-    engine: &mut InferenceEngine,
-    store: &ConstraintStore,
-    impls: &HashMap<DefId, HirImpl>,
-    structs: &HashMap<DefId, HirStruct>,
-    enums: &HashMap<DefId, HirEnum>,
-    traits: &HashMap<DefId, crate::hir::HirTrait>,
-    language_items: &LanguageItems<DefId>,
-) -> SolveResult {
-    let mut store = store.clone();
-    solve_constraints_in_place(
-        engine,
-        &mut store,
-        impls,
-        structs,
-        enums,
-        traits,
-        language_items,
-    )
-}
-
+#[cfg(test)]
 pub fn solve_constraints_in_place(
     engine: &mut InferenceEngine,
     store: &mut ConstraintStore,

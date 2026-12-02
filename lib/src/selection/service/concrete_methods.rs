@@ -1,6 +1,7 @@
 use super::*;
 
 impl<'a> SelectionService<'a> {
+    #[cfg(test)]
     pub fn select_concrete_method<F>(
         &self,
         receiver_candidates: &[ReceiverCandidate],

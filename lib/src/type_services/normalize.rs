@@ -71,6 +71,7 @@ impl std::fmt::Display for NormalizeError {
 
 impl std::error::Error for NormalizeError {}
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SectionArg {
     Type(Type),
@@ -234,6 +235,7 @@ impl<'a> TypeNormalizer<'a> {
         self.kind_of_inner(ty)
     }
 
+    #[cfg(test)]
     pub fn desugar_section(
         mut self,
         constructor: Type,

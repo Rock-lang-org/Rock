@@ -29,7 +29,7 @@ impl InferenceEngine {
             return Err(UnifyError::BinderEscape { ty });
         }
         if self.occurs_in(id, &ty) {
-            return Err(UnifyError::InfiniteType { variable: id, ty });
+            return Err(UnifyError::InfiniteType { ty });
         }
         if let (Type::TypeVar(target_id), Some(span)) = (&ty, self.var_spans.get(&id).cloned()) {
             self.var_spans.insert_if_absent(*target_id, span);

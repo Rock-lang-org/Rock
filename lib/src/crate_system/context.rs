@@ -39,6 +39,7 @@ impl CrateContext {
         crate_id
     }
 
+    #[cfg(test)]
     pub fn has_crate(&self, name: &str) -> bool {
         self.has_extern_crate(name)
     }

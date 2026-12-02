@@ -159,7 +159,6 @@ pub(super) fn solve_constraints_in_place_mode(
     let assumed = |owner: Option<ConstraintOwner>, ty: &Type, trait_id: DefId, args: &[Type]| {
         assumptions.is_assumed(owner, ty, trait_id, args, traits)
     };
-    let mut warnings = Vec::new();
     let mut errors = Vec::new();
     let mut generic_bounds: HashMap<TypeVarId, Vec<TraitBound>> = HashMap::new();
     let mut changed_type_vars = HashSet::new();
@@ -509,26 +508,10 @@ pub(super) fn solve_constraints_in_place_mode(
                 }
             }
 
-            Constraint::FloatLiteral { var, span: _ } => {
-                let resolved = engine.resolve(&Type::TypeVar(var));
-                match &resolved {
-                    Type::TypeVar(_) => {
-                        warnings.push(format!(
-                            "warning: type of float literal is ambiguous (TypeVar {}); \
-                             add a type annotation such as `: F64`",
-                            var.raw()
-                        ));
-                    }
-                    ty if TypeFacts::is_float(ty) => {}
-                    other => {
-                        warnings.push(format!(
-                            "warning: float literal resolved to non-float type `{}`",
-                            engine.display_type(other)
-                        ));
-                    }
-                }
-            }
-            Constraint::Equality { .. } | Constraint::Coercion { .. } | Constraint::Try { .. } => {}
+            Constraint::FloatLiteral { .. }
+            | Constraint::Equality { .. }
+            | Constraint::Coercion { .. }
+            | Constraint::Try { .. } => {}
         }
     }
 
@@ -585,8 +568,8 @@ pub(super) fn solve_constraints_in_place_mode(
     let mut changed_type_vars = changed_type_vars.into_iter().collect::<Vec<_>>();
     changed_type_vars.sort_by_key(|id| id.raw());
     SolveResult {
-        warnings,
         errors,
+        #[cfg(test)]
         generic_bounds,
         changed_type_vars,
         deferred_predicates,

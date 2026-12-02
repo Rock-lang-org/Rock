@@ -110,6 +110,7 @@ impl MovePathTable {
         self.by_place_path.get(&place_path).copied()
     }
 
+    #[cfg(test)]
     pub fn place_path(&self, id: MovePathId) -> Option<PlacePathId> {
         self.paths.get(id.index()).map(|path| path.place_path)
     }

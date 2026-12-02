@@ -16,7 +16,6 @@ fn declarations_with_items(resolver: ResolverTables, items: DeclarationItems) ->
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     }
@@ -188,7 +187,6 @@ fn lowerer_from_declarations_preserves_real_local_extern_id_zero() {
         loaded_prelude_export_ids: HashMap::new(),
         module_file_cache: HashMap::new(),
         source_modules: crate::source_loader::SourceModuleSet::default(),
-        dependency_root_export_ids: HashMap::new(),
         source_map: Default::default(),
         language_items: Default::default(),
     };

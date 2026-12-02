@@ -40,6 +40,7 @@ impl InferenceEngine {
     }
 
     /// Apply defaults only to unresolved variables with numeric literal evidence.
+    #[cfg(test)]
     pub fn apply_numeric_defaults(&mut self, constraints: &ConstraintStore) {
         self.apply_numeric_defaults_for_owners(constraints, None);
     }

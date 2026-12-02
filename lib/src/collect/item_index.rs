@@ -204,6 +204,7 @@ impl ItemIndex {
     }
 }
 
+#[cfg(test)]
 pub fn index_module_items(
     crate_id: CrateId,
     module_id: ModuleId,
@@ -234,6 +235,7 @@ pub fn index_module_items(
     index
 }
 
+#[cfg(test)]
 pub fn index_root_module_items(ids: &mut IndexingIds, module: &ast::Module) -> ItemIndex {
     index_root_module_items_with_sources(ids, module, None, &SourceModuleMap::new())
 }

@@ -1,47 +1,18 @@
 //! Program-level lowering: entry points, module handling, and body lowering
 
 use crate::ast;
+#[cfg(test)]
 use crate::crate_system::CrateContext;
 
+#[cfg(test)]
 use crate::lower::error::ResolveError;
 use crate::lower::module_context::{ModuleLoweringContext, SourceModuleResolver};
+#[cfg(test)]
 use crate::lower::pipeline::LoweringPipeline;
 use crate::lower::resolution::LowerResolutionContext;
 use crate::lower::{collect_exports, Lowerer};
 
 impl Lowerer {
-    pub fn lower_program(
-        self,
-        program: &ast::Program,
-    ) -> Result<crate::infer::PartialHir, Vec<ResolveError>> {
-        self.lower_program_with_crates(program, None)
-    }
-
-    /// Lower a program with optional crate context
-    pub fn lower_program_with_crates(
-        self,
-        program: &ast::Program,
-        crate_ctx: Option<&CrateContext>,
-    ) -> Result<crate::infer::PartialHir, Vec<ResolveError>> {
-        let current_crate_name = self.modules.current_crate_name().map(ToString::to_string);
-        if let Some(crate_ctx) = crate_ctx {
-            lower_program_through_collection(
-                program,
-                crate_ctx,
-                self.prelude.is_enabled(),
-                current_crate_name.as_deref(),
-            )
-        } else {
-            let crate_ctx = CrateContext::new();
-            lower_program_through_collection(
-                program,
-                &crate_ctx,
-                self.prelude.is_enabled(),
-                current_crate_name.as_deref(),
-            )
-        }
-    }
-
     pub(crate) fn glob_import_targets(
         &mut self,
         module_path: &[String],
@@ -259,27 +230,13 @@ impl Lowerer {
 mod tests;
 
 /// Main entry point for lowering
+#[cfg(test)]
 pub fn lower(program: &ast::Program) -> Result<crate::infer::PartialHir, Vec<ResolveError>> {
     let crate_ctx = CrateContext::new();
     lower_program_through_collection(program, &crate_ctx, true, None)
 }
 
-/// Lower a program with crate context
-pub fn lower_with_crates(
-    program: &ast::Program,
-    crate_ctx: &CrateContext,
-) -> Result<crate::infer::PartialHir, Vec<ResolveError>> {
-    lower_with_crates_and_options(program, crate_ctx, true)
-}
-
-pub fn lower_with_crates_and_options(
-    program: &ast::Program,
-    crate_ctx: &CrateContext,
-    inject_prelude: bool,
-) -> Result<crate::infer::PartialHir, Vec<ResolveError>> {
-    lower_program_through_collection(program, crate_ctx, inject_prelude, None)
-}
-
+#[cfg(test)]
 fn lower_program_through_collection(
     program: &ast::Program,
     crate_ctx: &CrateContext,
@@ -294,6 +251,7 @@ fn lower_program_through_collection(
 ///
 /// Takes `Declarations` from the collect stage and lowers only function bodies,
 /// producing `PartialHir` for the infer stage.
+#[cfg(test)]
 pub fn lower_from_declarations(
     program: &ast::Program,
     decls: crate::collect::Declarations,

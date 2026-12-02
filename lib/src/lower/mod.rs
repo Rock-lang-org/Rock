@@ -34,7 +34,6 @@ pub mod types_helpers;
 
 pub use error::{ResolveError, ResolveErrorKind};
 pub use exports::{collect_exports, path_names, seg_name};
-pub use program::lower_with_crates_and_options;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 

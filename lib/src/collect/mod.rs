@@ -28,6 +28,7 @@ use crate::ids::DefId;
 use crate::language_items::LanguageItems;
 use crate::lower::ResolveError;
 use std::collections::{BTreeSet, HashMap, HashSet};
+#[cfg(test)]
 use std::path::PathBuf;
 
 use member_ids::{collected_id_environment_from_index, populate_member_id_environment};
@@ -66,6 +67,7 @@ pub struct Declarations {
     /// Declaring crate of each operator inherited from a dependency.
     pub infix_owners: HashMap<String, String>,
     /// Modules that need body lowering: (module_name, file_path)
+    #[cfg(test)]
     pub loaded_module_paths: Vec<(String, PathBuf)>,
     /// Collection-owned type variable allocator seed so lower can continue
     /// creating fresh type vars without ID conflicts.
@@ -75,9 +77,9 @@ pub struct Declarations {
     pub loaded_prelude_export_ids: HashMap<String, ArtifactExport>,
     /// Pre-parsed crate sub-module ASTs from current source crate loading.
     /// Carried through to the lower phase so it can serve file loads from cache.
+    #[cfg(test)]
     pub module_file_cache: HashMap<std::path::PathBuf, crate::ast::Module>,
     pub source_modules: crate::source_loader::SourceModuleSet,
-    pub dependency_root_export_ids: HashMap<String, HashMap<String, ArtifactExport>>,
     pub source_map: crate::source_map::SemanticSourceMap,
 }
 
@@ -137,6 +139,7 @@ impl CollectedIdEnvironment {
 ///
 /// Builds collect-owned bootstrap state, gathers declarations, and extracts
 /// the resulting state into `Declarations`.
+#[cfg(test)]
 pub fn collect(
     program: &ast::Program,
     crate_ctx: &CrateContext,
@@ -251,7 +254,6 @@ fn collect_impl(
         type_vars,
         loaded_prelude_export_ids,
         module_file_cache,
-        dependency_root_export_ids,
         language_items,
         resolver,
         mut errors,
@@ -319,12 +321,13 @@ fn collect_impl(
             &loaded_module_paths,
             &module_file_cache,
         ),
+        #[cfg(test)]
         loaded_module_paths,
         type_vars,
         inject_prelude,
         loaded_prelude_export_ids,
+        #[cfg(test)]
         module_file_cache,
-        dependency_root_export_ids,
         source_map,
     };
     validate_supported_current_crate_ids(&decls)?;

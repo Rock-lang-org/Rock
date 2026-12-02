@@ -19,13 +19,14 @@ impl Lowerer {
             function_type_vars,
             infix_precedence,
             infix_owners: _,
+            #[cfg(test)]
             loaded_module_paths: _,
             type_vars,
             inject_prelude,
             loaded_prelude_export_ids,
+            #[cfg(test)]
             module_file_cache: _,
             source_modules,
-            dependency_root_export_ids: _,
             source_map,
             language_items,
         } = decls;

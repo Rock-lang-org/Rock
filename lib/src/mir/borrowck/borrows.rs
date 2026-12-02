@@ -56,6 +56,7 @@ pub fn collect_statement_borrows(stmt: &StatementData, created_at: Location) -> 
     }
 }
 
+#[cfg(test)]
 pub fn collect_terminator_borrows(term: &Terminator, created_at: Location) -> Vec<BorrowData> {
     collect_terminator_borrows_with_context(term, created_at, None)
 }
@@ -309,6 +310,7 @@ fn borrow_from_reference_argument(
     })
 }
 
+#[cfg(test)]
 pub fn collect_function_borrows(func: &MirFunction) -> Vec<BorrowData> {
     let mut borrows = Vec::new();
 

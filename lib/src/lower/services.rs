@@ -83,10 +83,6 @@ impl LowerModuleService {
         self.context.associate_current_crate_module_ids(item_index);
     }
 
-    pub(crate) fn into_loaded_module_paths(self) -> Vec<(String, std::path::PathBuf)> {
-        self.source_provider.loaded_module_paths()
-    }
-
     pub(crate) fn current_module_prefix(&self) -> Option<String> {
         self.context.current_module_prefix(&self.source_provider)
     }

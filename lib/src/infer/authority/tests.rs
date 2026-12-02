@@ -42,8 +42,6 @@ fn hir(functions: HashMap<DefId, HirFunction>) -> PartialHir {
         type_aliases: HashMap::new(),
         engine: crate::infer::InferenceEngine::new(),
         function_type_vars: HashMap::new(),
-        import_aliases: HashMap::new(),
-        loaded_module_paths: Vec::new(),
         constraint_store: ConstraintStore::new(),
         resolver: ResolverTables::default(),
         current_def_ids: std::collections::BTreeSet::new(),

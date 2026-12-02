@@ -352,6 +352,7 @@ impl fmt::Display for LanguageItemProviderConflict {
 
 impl std::error::Error for LanguageItemProviderConflict {}
 
+#[cfg(test)]
 pub fn merge_language_item_providers<'a, D: Clone + 'a>(
     providers: impl IntoIterator<Item = (&'a str, &'a LanguageItems<D>)>,
 ) -> Result<LanguageItems<D>, LanguageItemProviderConflict> {

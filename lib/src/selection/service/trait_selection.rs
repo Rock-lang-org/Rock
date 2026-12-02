@@ -1,6 +1,7 @@
 use super::*;
 
 impl<'a> SelectionService<'a> {
+    #[cfg(test)]
     pub fn select_required_trait_method(
         &self,
         receiver: &HirExpr,
@@ -104,6 +105,7 @@ impl<'a> SelectionService<'a> {
         })
     }
 
+    #[cfg(test)]
     pub fn select_trait_impl(
         &self,
         receiver_ty: &Type,
@@ -156,55 +158,6 @@ impl<'a> SelectionService<'a> {
                 .map(|trait_def| format!("trait '{}'", trait_def.name))
                 .unwrap_or_else(|| "the requested trait".to_string()),
         )
-    }
-
-    pub fn select_static_trait_method(
-        &self,
-        owner: &HirExpr,
-        owner_ty: &Type,
-        trait_id: DefId,
-        trait_args: &[Type],
-        method_name: &str,
-    ) -> Result<SelectedMethod, SelectionDiagnostic> {
-        let mut candidates = self
-            .impl_ids_in_order()
-            .into_iter()
-            .filter_map(|id| self.impls.get(&id))
-            .filter_map(|imp| {
-                let subst =
-                    self.impl_trait_ref_substitution(imp, owner_ty, trait_id, Some(trait_args))?;
-                if imp
-                    .methods
-                    .get(method_name)
-                    .is_none_or(function_has_receiver)
-                {
-                    return None;
-                }
-                self.instantiate_impl_method_with_subst(
-                    imp,
-                    owner,
-                    owner_ty,
-                    method_name,
-                    subst,
-                    ReceiverAdjustment::None,
-                )
-                .map(|selected| (imp.id, selected))
-            })
-            .collect::<Vec<_>>();
-        candidates.sort_by_key(|candidate| candidate.0);
-        candidates.dedup_by_key(|candidate| candidate.0);
-        match candidates.as_slice() {
-            [(_, selected)] => Ok(selected.clone()),
-            [] => Err(SelectionDiagnostic::NoImplementation {
-                operation: method_name.to_string(),
-                receiver: owner_ty.clone(),
-            }),
-            _ => Err(SelectionDiagnostic::AmbiguousCandidates {
-                operation: method_name.to_string(),
-                receiver: owner_ty.clone(),
-                candidates: candidates.iter().map(|(impl_id, _)| *impl_id).collect(),
-            }),
-        }
     }
 
     pub fn select_static_trait_member(

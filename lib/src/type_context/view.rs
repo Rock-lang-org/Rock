@@ -1,8 +1,12 @@
 use crate::ids::TypeId;
-use crate::type_context::{Ty, TyFunctionCapture, TypeContext};
+#[cfg(test)]
+use crate::type_context::TyFunctionCapture;
+use crate::type_context::{Ty, TypeContext};
 use crate::type_services::facts::TypeFacts;
 use crate::type_services::kind::Kind;
-use crate::types::{CallableKind, Type};
+#[cfg(test)]
+use crate::types::CallableKind;
+use crate::types::Type;
 
 #[derive(Clone, Copy)]
 pub struct TypeView<'a> {
@@ -26,10 +30,6 @@ impl<'a> TypeView<'a> {
         self.context.kind(id)
     }
 
-    pub fn try_kind(&self, id: TypeId) -> Option<&'a Kind> {
-        self.context.try_kind(id)
-    }
-
     pub fn type_for(&self, id: TypeId) -> Type {
         self.context.type_for(id)
     }
@@ -38,6 +38,7 @@ impl<'a> TypeView<'a> {
         self.context.id_for_type(ty)
     }
 
+    #[cfg(test)]
     pub fn callable_kind(&self, id: TypeId) -> Option<CallableKind> {
         match self.ty(id) {
             Ty::Function { callable_kind, .. } => Some(*callable_kind),
@@ -45,6 +46,7 @@ impl<'a> TypeView<'a> {
         }
     }
 
+    #[cfg(test)]
     pub fn captures(&self, id: TypeId) -> Option<&'a [TyFunctionCapture]> {
         match self.ty(id) {
             Ty::Function { captures, .. } => Some(captures),
@@ -52,14 +54,12 @@ impl<'a> TypeView<'a> {
         }
     }
 
+    #[cfg(test)]
     pub fn is_slice_shape(&self, id: TypeId) -> bool {
         matches!(self.ty(id), Ty::Slice(_))
     }
 
-    pub fn is_str_shape(&self, id: TypeId) -> bool {
-        matches!(self.ty(id), Ty::Str)
-    }
-
+    #[cfg(test)]
     pub fn is_fat_pointer_shape(&self, id: TypeId) -> bool {
         match self.ty(id) {
             Ty::Reference { inner, .. } | Ty::Pointer(inner) => {

@@ -43,6 +43,7 @@ mod type_interning;
 use crate::collect::resolver::ResolverTables;
 use crate::crate_system::CrateContext;
 use crate::diagnostic::Diagnostics;
+#[cfg(test)]
 use crate::hir::AcceptedHirProgram;
 use crate::ids::{DefId, HirLocalId, TypeId};
 use crate::infer::ResolvedHirProgram;
@@ -59,13 +60,13 @@ pub(crate) use identity_context::CompilationIdentityContext;
 pub use registry::{
     GeneratedMethodInstance, InstanceImplOwner, InstanceKey, InstanceOrigin, InstanceRecord,
     InstanceRegistry, InstanceSymbols, MonomorphizedProgram, PreMirInstanceBodies,
-    PreMirInstanceBody,
 };
 
 /// Monomorphize a program with its session source metadata.
 ///
 /// Source locations are intentionally an explicit input so production callers
 /// cannot silently discard binding and declaration spans before MIR lowering.
+#[cfg(test)]
 pub fn monomorphize(
     program: AcceptedHirProgram,
     source_map: SemanticSourceMap,
@@ -230,6 +231,7 @@ impl Monomorphizer {
         }
     }
 
+    #[cfg(test)]
     fn with_source_map(mut self, source_map: SemanticSourceMap) -> Self {
         self.source_map = source_map;
         self

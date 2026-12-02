@@ -11,6 +11,7 @@ use super::{authority, constants, generalize, PartialHir, ResolvedHirProgram};
 
 /// Finalize types: apply inference substitutions and generalize.
 /// Consumes PartialHir and produces a fully-typed HirProgram.
+#[cfg(test)]
 pub fn finalize(hir: PartialHir) -> Result<ResolvedHirProgram, Vec<ResolveError>> {
     finalize_with_constant_methods(hir, HashMap::new(), true)
 }

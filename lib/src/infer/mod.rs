@@ -10,19 +10,18 @@ mod helpers;
 pub mod solve;
 mod type_vars;
 
-pub use constraints::{ConstraintOwner, ConstraintStore, ObligationId, ObligationState};
+pub use constraints::{ConstraintOwner, ConstraintStore, ObligationState};
 pub use engine::{InferenceEngine, InferenceError, UnifyError};
-pub use generalize::{generalize_single_function, generalize_single_function_with_exclusions};
 mod entry;
 mod partial_to_program;
 mod quiescence;
 mod validation;
 
+#[cfg(test)]
 pub use entry::finalize;
 pub(crate) use entry::finalize_with_crates;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::path::PathBuf;
 
 use crate::collect::resolver::ResolverTables;
 use crate::hir::{
@@ -134,8 +133,6 @@ pub struct PartialHir {
     pub type_aliases: HashMap<DefId, HirTypeAlias>,
     pub engine: InferenceEngine,
     pub function_type_vars: HashMap<DefId, HashSet<TypeVarId>>,
-    pub import_aliases: HashMap<String, String>,
-    pub loaded_module_paths: Vec<(String, PathBuf)>,
     pub constraint_store: ConstraintStore,
     pub resolver: ResolverTables,
     pub current_def_ids: BTreeSet<DefId>,

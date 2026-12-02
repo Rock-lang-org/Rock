@@ -251,6 +251,7 @@ impl ModuleLoweringContext {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn current_crate_name(&self) -> Option<&str> {
         self.current_crate_name.as_deref()
     }
@@ -458,10 +459,6 @@ impl ModuleSourceProvider {
 
     pub(crate) fn modules(&self) -> impl Iterator<Item = &crate::source_loader::LoadedModule> {
         self.modules.modules()
-    }
-
-    pub(crate) fn loaded_module_paths(&self) -> Vec<(String, PathBuf)> {
-        self.modules.loaded_module_paths()
     }
 
     pub(crate) fn source_module_for_qualified_name(

@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use crate::hir::{HirImpl, HirImplReceiverPattern, HirMethodCallTarget};
+#[cfg(test)]
+use crate::hir::HirImpl;
+use crate::hir::{HirImplReceiverPattern, HirMethodCallTarget};
 use crate::type_services::normalize::apply_type_lambda;
 use crate::types::{ArrayLen, FunctionSafety, GenericParamDecl, GenericParamId, Type};
 
@@ -10,10 +12,11 @@ mod type_patterns;
 use receiver_patterns::*;
 pub use receiver_patterns::{
     constructor_target_from_applied_type, constructor_target_substitution,
-    impl_receiver_pattern_substitution, receiver_pattern, receiver_pattern_substitution,
+    impl_receiver_pattern_substitution, receiver_pattern_substitution,
 };
 pub use type_patterns::{infer_generic_subst_from_types, type_pattern_matches};
 
+#[cfg(test)]
 pub fn seed_receiver_substitution_from_impl(
     imp: &HirImpl,
     recv_ty: &Type,

@@ -6,7 +6,7 @@ use crate::ids::{DefId, InstanceId, TypeId};
 
 use super::backend_contract::MirCallableKey;
 
-pub use aggregate::{MirAggregateIdentity, MirFieldIdentity};
+pub use aggregate::MirFieldIdentity;
 pub use intrinsic::MirIntrinsicId;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -19,6 +19,7 @@ pub enum MirFunctionId {
 }
 
 impl MirFunctionId {
+    #[cfg(test)]
     pub fn display_fallback(self, _fallback: &str) -> String {
         match self {
             MirFunctionId::Function(id) => format!("def#{}:{}", id.crate_id.0, id.local.0),
@@ -51,6 +52,7 @@ impl MirClosureId {
 pub enum MirRuntimeHelper {
     BoundsCheck,
     HeapAlloc,
+    #[allow(dead_code)]
     DropGlue,
     ArrayTailDrop(TypeId),
 }

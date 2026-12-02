@@ -17,6 +17,7 @@ pub enum MirCallableKey {
     Instance(InstanceId),
     Closure(MirFunctionId),
     Intrinsic(MirIntrinsicId),
+    #[allow(dead_code)]
     RuntimeHelper(MirRuntimeHelper),
 }
 
@@ -112,6 +113,7 @@ pub enum MirCallableKind {
     Extern { link_name: String, variadic: bool },
     ObjectProvided,
     Intrinsic(MirIntrinsicId),
+    #[allow(dead_code)]
     RuntimeHelper(MirRuntimeHelper),
 }
 
@@ -195,19 +197,6 @@ impl MirBackendContract {
         type_context
             .normalize_type(&projected)
             .expect("projection normalization must preserve kind correctness")
-    }
-
-    pub fn normalize_type_id(&self, type_context: &TypeContext, ty: TypeId) -> Option<TypeId> {
-        if !type_context.type_id_tree_is_valid(ty) {
-            return None;
-        }
-        let raw = type_context.type_for(ty);
-        let normalized = self.normalize_type(type_context, &raw);
-        if normalized == raw {
-            Some(ty)
-        } else {
-            type_context.id_for_type(&normalized)
-        }
     }
 
     pub fn place_type_id(

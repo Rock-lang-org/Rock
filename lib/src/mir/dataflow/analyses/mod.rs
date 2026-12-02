@@ -3,5 +3,7 @@
 pub mod init;
 pub mod loans;
 
-pub use init::{InitError, InitMap, InitState, InitializationAnalysis, MoveInfo};
-pub use loans::{LoanAnalysis, LoanData, LoanKind, LoanState, LoanTable};
+pub use init::{InitError, InitMap, InitializationAnalysis};
+pub use loans::{LoanAnalysis, LoanKind, LoanState, LoanTable};
+#[cfg(test)]
+pub use loans::LoanData;

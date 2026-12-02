@@ -79,17 +79,6 @@ impl<'a> LoweringPipeline<'a> {
         if lowerer.has_errors() {
             return Err(lowerer.diagnostics.into_inner().into_errors());
         }
-        let import_aliases = lowerer
-            .resolver
-            .import_aliases
-            .iter()
-            .filter_map(|(alias, id)| {
-                lowerer
-                    .canonical_name_for_def_id(*id)
-                    .map(|canonical| (alias.clone(), canonical.to_string()))
-            })
-            .collect();
-        let loaded_module_paths = lowerer.modules.into_loaded_module_paths();
         let items = lowerer.items.into_inner().into_validated_declarations()?;
         let (functions, _, structs, enums, traits, impls, externs, type_aliases) =
             items.into_id_maps();
@@ -104,8 +93,6 @@ impl<'a> LoweringPipeline<'a> {
             type_aliases,
             engine: lowerer.engine.into_inner(),
             function_type_vars: lowerer.function_type_vars,
-            import_aliases,
-            loaded_module_paths,
             constraint_store: lowerer.constraint_store.into_inner(),
             resolver: lowerer.resolver.into_inner(),
             current_def_ids: lowerer.current_def_ids,

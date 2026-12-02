@@ -533,6 +533,7 @@ pub struct InitError {
 
 impl InitializationAnalysis {
     /// Check if an operand is valid to use at the given state.
+    #[cfg(test)]
     pub fn check_operand(operand: &Operand, state: &InitMap) -> Result<(), InitError> {
         match operand {
             Operand::Copy(place) | Operand::Move(place) => {
