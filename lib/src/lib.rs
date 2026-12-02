@@ -12,6 +12,7 @@ pub mod fmt;
 pub(crate) mod hir;
 pub(crate) mod ids;
 pub(crate) mod infer;
+pub(crate) mod intrinsics;
 pub(crate) mod language_items;
 mod lexer;
 pub mod lint;

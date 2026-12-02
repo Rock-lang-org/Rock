@@ -369,10 +369,10 @@ impl Lowerer {
                         span,
                     };
                 }
-                if let Some(integer) = crate::mir::integer::IntegerIntrinsic::from_name(name) {
+                if let Some(integer) = crate::intrinsics::IntegerIntrinsic::from_name(name) {
                     if !matches!(
                         integer.op,
-                        crate::mir::integer::IntegerOp::Shl | crate::mir::integer::IntegerOp::Shr
+                        crate::intrinsics::IntegerOp::Shl | crate::intrinsics::IntegerOp::Shr
                     ) {
                         if let [left, right] = hir_args.as_slice() {
                             if self.engine.unify(&left.ty, &right.ty).is_err() {

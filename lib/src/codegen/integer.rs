@@ -4,7 +4,7 @@ use inkwell::intrinsics::Intrinsic;
 use inkwell::values::{BasicValueEnum, IntValue};
 use inkwell::IntPredicate;
 
-use crate::mir::integer::{IntegerIntrinsic, IntegerMode, IntegerOp};
+use crate::intrinsics::{IntegerIntrinsic, IntegerMode, IntegerOp};
 use crate::types::Type;
 
 use super::{CodeGen, CodegenError};

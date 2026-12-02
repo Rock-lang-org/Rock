@@ -9,7 +9,6 @@ pub mod borrowck;
 pub mod builder;
 pub mod dataflow;
 pub mod identity;
-pub mod integer;
 
 use crate::ids::{InstanceId, TypeId, VariantId};
 use crate::lexer::Span;

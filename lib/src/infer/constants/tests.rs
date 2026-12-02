@@ -1,6 +1,6 @@
 use super::mechanisms::{integer, mechanism, width};
 use super::*;
-use crate::mir::integer::{IntegerIntrinsic, IntegerMode, IntegerOp};
+use crate::intrinsics::{IntegerIntrinsic, IntegerMode, IntegerOp};
 use crate::types::Type;
 
 #[test]

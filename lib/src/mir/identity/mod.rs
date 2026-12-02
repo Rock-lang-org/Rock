@@ -1,13 +1,11 @@
 mod aggregate;
-mod intrinsic;
-mod intrinsic_names;
 
 use crate::ids::{DefId, InstanceId, TypeId};
 
 use super::backend_contract::MirCallableKey;
 
+pub use crate::intrinsics::Intrinsic as MirIntrinsicId;
 pub use aggregate::MirFieldIdentity;
-pub use intrinsic::MirIntrinsicId;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum MirFunctionId {
