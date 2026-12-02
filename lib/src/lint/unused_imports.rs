@@ -521,7 +521,7 @@ impl<'a> Visitor<'a> for ScopeCollector<'a, '_> {
                 self.visit_type_application(kind);
             }
         }
-        for signature in node.signatures.values() {
+        for (_, signature) in &node.signatures {
             self.visit_function_sig(signature);
         }
     }

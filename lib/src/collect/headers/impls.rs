@@ -389,7 +389,12 @@ pub(crate) fn build_impl_with_id(
         };
         // Receiver identity is already known at collection time, even when
         // this method's body is lowered after its callers in another module.
-        if imp.for_.is_none() && imp.signatures.contains_key(ident) {
+        if imp.for_.is_none()
+            && imp
+                .signatures
+                .iter()
+                .any(|(sig_ident, _)| sig_ident == ident)
+        {
             if let (Some(receiver_mode), Some(receiver)) =
                 (func.self_receiver, func.params.first_mut())
             {

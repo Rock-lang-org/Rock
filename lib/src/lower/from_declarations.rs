@@ -20,12 +20,12 @@ impl Lowerer {
             infix_precedence,
             infix_owners: _,
             #[cfg(test)]
-            loaded_module_paths: _,
+                loaded_module_paths: _,
             type_vars,
             inject_prelude,
             loaded_prelude_export_ids,
             #[cfg(test)]
-            module_file_cache: _,
+                module_file_cache: _,
             source_modules,
             source_map,
             language_items,
@@ -125,22 +125,18 @@ impl Lowerer {
             crate::infer::InferenceEngine::with_next_type_var(type_vars.next_raw());
         inference_engine.seed_var_spans(type_vars.var_spans().clone());
         let services = LowererServices {
-            engine: LowerInferenceService::new(inference_engine),
-            scope: LowerScopeService::new(scope),
-            items: LowerItemService::new(lower_items),
-            diagnostics: LowerDiagnosticService::new(
-                crate::lower::diagnostics::LowerDiagnosticSink::new(),
-            ),
+            engine: inference_engine,
+            scope,
+            items: lower_items,
+            diagnostics: crate::lower::diagnostics::LowerDiagnosticSink::new(),
             modules: LowerModuleService::from_source_modules(source_modules),
-            prelude: LowerPreludeService::new(crate::lower::prelude::PreludeImports::with_exports(
+            prelude: crate::lower::prelude::PreludeImports::with_exports(
                 inject_prelude,
                 loaded_prelude_export_ids,
-            )),
-            resolver: LowerResolverService::new(resolver),
-            dependency_resolvers: LowerDependencyResolverService::new(HashMap::new()),
-            constraint_store: LowerConstraintService::new(
-                crate::infer::constraints::ConstraintStore::new(),
             ),
+            resolver,
+            dependency_resolvers: HashMap::new(),
+            constraint_store: crate::infer::constraints::ConstraintStore::new(),
         };
 
         let mut lowerer = Self::from_services(services);

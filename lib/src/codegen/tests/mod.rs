@@ -59,6 +59,22 @@ fn local_instance_contract(
 
 impl<'ctx> CodeGen<'ctx> {
     pub(crate) fn new(context: &'ctx Context, module_name: &str) -> Self {
-        Self::new_inner(context, module_name, None)
+        let module = context.create_module(module_name);
+        let builder = context.create_builder();
+
+        Self {
+            context,
+            module,
+            builder,
+            type_context: crate::type_context::TypeContext::new(),
+            functions: std::collections::HashMap::new(),
+            callables: super::CallableSymbols::with_namespace(None),
+            mir_closure_metadata: std::collections::HashMap::new(),
+            projection_outputs: std::collections::HashMap::new(),
+            drop_glue_callables_by_type: std::collections::HashMap::new(),
+            nominal_layouts: super::NominalLayouts::default(),
+            current_function: None,
+            function_value_wrappers: std::collections::HashMap::new(),
+        }
     }
 }

@@ -115,8 +115,8 @@ impl Lowerer {
                 .items
                 .function(*function_id)
                 .is_some_and(|func| func.is_unsafe),
-            _ => self
-                .resolve_module_alias_or_item_def_id(function_name)
+            _ => crate::lower::resolution::LowerResolutionContext::new(self)
+                .resolve_module_alias_or_item_id(function_name)
                 .and_then(|id| self.items.function(id))
                 .is_some_and(|func| func.is_unsafe),
         };

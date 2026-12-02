@@ -49,8 +49,9 @@ fn h3_layout_errors_propagate_for_symbolic_array_lengths() {
             .is_err());
         codegen.nominal_layouts.register_enum(
             owner,
-            vec![crate::codegen::CodegenEnumVariantLayout {
-                fields: crate::codegen::CodegenEnumVariantFields::Positional(vec![id]),
+            vec![crate::mir::MirEnumVariantLayout {
+                name: "Only".to_string(),
+                fields: crate::mir::MirVariantLayoutFields::Positional(vec![id]),
             }],
             Vec::new(),
         );

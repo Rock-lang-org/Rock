@@ -98,8 +98,8 @@ impl TraitConformancePhase {
             .collect();
         owner_ids.sort();
         for owner_id in owner_ids {
-            let Some(name) = lowerer
-                .canonical_name_for_def_id(owner_id)
+            let Some(name) = crate::lower::resolution::LowerResolutionContext::new(lowerer)
+                .canonical_name(owner_id)
                 .map(str::to_string)
             else {
                 continue;

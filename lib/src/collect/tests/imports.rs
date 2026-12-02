@@ -709,7 +709,7 @@ fn lower_from_declarations_resolves_nested_imported_types_inside_inline_module_b
                         type_inner("Writer"),
                     ))],
                 },
-                fields: HashMap::new(),
+                fields: Vec::new(),
             }),
             secondaries: None,
             type_annotation: None,

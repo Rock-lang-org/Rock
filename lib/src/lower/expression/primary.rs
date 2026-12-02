@@ -271,8 +271,7 @@ impl Lowerer {
                 } = base_ty
                 {
                     if let Some(hir_struct) = self.items.structure(id) {
-                        let substitution = Self::generic_substitution_for_owner(
-                            hir_struct.id,
+                        let substitution = crate::selection::generic_substitution_for_owner(
                             &hir_struct.generic_params,
                             type_args,
                         );

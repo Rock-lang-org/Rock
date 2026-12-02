@@ -36,8 +36,7 @@ impl Lowerer {
         if fields.is_empty() {
             return expr;
         }
-        let substitution = Self::generic_substitution_for_owner(
-            enumeration.id,
+        let substitution = crate::selection::generic_substitution_for_owner(
             &enumeration.generic_params,
             type_args,
         );

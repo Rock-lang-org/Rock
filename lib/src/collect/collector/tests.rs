@@ -1,5 +1,4 @@
 use super::*;
-use std::collections::HashMap;
 
 use crate::ast::{
     FunctionDecl, FunctionSig, Ident, Impl, LambdaArrowKind, LambdaDecl, Module, ParseType,
@@ -115,8 +114,8 @@ fn local_collector_errors_when_member_id_environment_is_missing() {
                 generic_params: vec![],
                 for_: None,
                 associated_types: vec![],
-                methods: HashMap::from([(ident("show"), function_decl("show"))]),
-                signatures: HashMap::from([(ident("convert"), function_sig("convert"))]),
+                methods: vec![(ident("show"), function_decl("show"))],
+                signatures: vec![(ident("convert"), function_sig("convert"))],
                 exported: false,
                 language_items: Default::default(),
             }),
@@ -124,8 +123,8 @@ fn local_collector_errors_when_member_id_environment_is_missing() {
                 name: ParseType::Type(type_inner("Show")),
                 for_: Some(ParseType::Type(type_inner("Box"))),
                 associated_types: vec![],
-                methods: HashMap::from([(ident("show"), function_decl("show"))]),
-                signatures: HashMap::new(),
+                methods: vec![(ident("show"), function_decl("show"))],
+                signatures: Vec::new(),
                 where_clauses: vec![],
             }),
         ],

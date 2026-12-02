@@ -92,8 +92,8 @@ impl<'ctx> CodeGen<'ctx> {
             .enum_variants(&enum_id)
             .and_then(|variants| variants.get(variant_idx))
             .map(|variant| match &variant.fields {
-                crate::codegen::CodegenEnumVariantFields::Unit => Type::Unit,
-                crate::codegen::CodegenEnumVariantFields::Positional(types) => {
+                crate::mir::MirVariantLayoutFields::Unit => Type::Unit,
+                crate::mir::MirVariantLayoutFields::Positional(types) => {
                     if types.len() == 1 {
                         self.structural_type_for(types[0])
                             .substitute_generics(&subst)
@@ -106,7 +106,7 @@ impl<'ctx> CodeGen<'ctx> {
                         )
                     }
                 }
-                crate::codegen::CodegenEnumVariantFields::Named(fields) => Type::Tuple(
+                crate::mir::MirVariantLayoutFields::Named(fields) => Type::Tuple(
                     fields
                         .iter()
                         .map(|(_, ty)| self.structural_type_for(*ty).substitute_generics(&subst))
@@ -133,7 +133,7 @@ impl<'ctx> CodeGen<'ctx> {
                 crate::codegen::CodegenError::layout("Missing enum variant payload layout")
             })?;
         Ok(
-            matches!(&variant.fields, crate::codegen::CodegenEnumVariantFields::Positional(fields) if fields.len() == 1),
+            matches!(&variant.fields, crate::mir::MirVariantLayoutFields::Positional(fields) if fields.len() == 1),
         )
     }
 

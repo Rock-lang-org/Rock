@@ -12,7 +12,7 @@ fn collect_structural_inherent_method_has_declared_return_and_receiver() {
         },
         for_: None,
         associated_types: vec![],
-        methods: HashMap::from([(
+        methods: vec![(
             ident("pointer"),
             function_decl(
                 "pointer",
@@ -20,8 +20,8 @@ fn collect_structural_inherent_method_has_declared_return_and_receiver() {
                 Some(SelfReceiverMode::Shared),
                 LambdaArrowKind::Normal,
             ),
-        )]),
-        signatures: HashMap::from([(
+        )],
+        signatures: vec![(
             ident("pointer"),
             function_sig(
                 "pointer",
@@ -29,7 +29,7 @@ fn collect_structural_inherent_method_has_declared_return_and_receiver() {
                 Some(SelfReceiverMode::Shared),
                 vec![],
             ),
-        )]),
+        )],
         where_clauses: vec![],
     };
     let collected = build_impl_with_id(

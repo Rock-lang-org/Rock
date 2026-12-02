@@ -170,8 +170,12 @@ fn compile_backend(
         .as_deref()
         .unwrap_or(module_name.as_str());
 
-    let mut codegen =
-        codegen::CodeGen::new_with_symbol_namespace(&context, &module_name, symbol_namespace);
+    let mut codegen = codegen::CodeGen::new_with_symbol_namespace(
+        &context,
+        &module_name,
+        symbol_namespace,
+        mir_program.type_context.clone(),
+    );
     if let Err(e) = codegen.configure_target(&target) {
         let mut diagnostics = Diagnostics::default();
         diagnostics.push(e.into_diagnostic());

@@ -66,7 +66,9 @@ impl Lowerer {
             );
             return;
         };
-        let Some(trait_context_name) = self.canonical_name_for_def_id(trait_id).map(str::to_string)
+        let Some(trait_context_name) = crate::lower::resolution::LowerResolutionContext::new(self)
+            .canonical_name(trait_id)
+            .map(str::to_string)
         else {
             self.diagnostics.push_toolchain(
                 "missing canonical trait name while lowering default bodies".to_string(),

@@ -326,7 +326,8 @@ impl Lowerer {
                                 .find(|field| field.name == *field_name)
                                 .map(|field| {
                                     (
-                                        self.canonical_name_for_def_id(id)
+                                        crate::lower::resolution::LowerResolutionContext::new(self)
+                                            .canonical_name(id)
                                             .map(str::to_string)
                                             .unwrap_or_else(|| structure.name.clone()),
                                         structure.clone(),
@@ -377,7 +378,8 @@ impl Lowerer {
                 {
                     let found_struct = self.items.structure(*id);
                     let found_struct_name = found_struct.and_then(|hir_struct| {
-                        self.canonical_name_for_def_id(hir_struct.id)
+                        crate::lower::resolution::LowerResolutionContext::new(self)
+                            .canonical_name(hir_struct.id)
                             .map(str::to_string)
                             .or_else(|| Some(hir_struct.name.clone()))
                     });

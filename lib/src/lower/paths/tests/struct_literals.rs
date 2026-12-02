@@ -259,7 +259,7 @@ fn lowers_known_struct_literal_fields_with_resolved_field_locations() {
         name: ast::TypePath {
             path: vec![IdentOrType::Ident(ident("Point"))],
         },
-        fields: HashMap::from([(ident("x"), int_expr("1")), (ident("y"), int_expr("2"))]),
+        fields: vec![(ident("x"), int_expr("1")), (ident("y"), int_expr("2"))],
     });
 
     match literal.kind {
@@ -285,7 +285,7 @@ fn struct_literal_resolved_fields_all_have_locations() {
         name: ast::TypePath {
             path: vec![IdentOrType::Ident(ident("Point"))],
         },
-        fields: HashMap::from([(ident("x"), int_expr("1")), (ident("y"), int_expr("2"))]),
+        fields: vec![(ident("x"), int_expr("1")), (ident("y"), int_expr("2"))],
     });
 
     match literal.kind {
@@ -338,7 +338,7 @@ fn module_local_struct_alias_shadows_root_struct_for_instance_construction() {
         name: ast::TypePath {
             path: vec![IdentOrType::Ident(ident("Thing"))],
         },
-        fields: HashMap::new(),
+        fields: Vec::new(),
     });
 
     match literal.kind {
@@ -376,7 +376,7 @@ fn struct_literal_private_field_check_matches_current_impl_by_struct_id() {
         name: ast::TypePath {
             path: vec![IdentOrType::Ident(ident("String"))],
         },
-        fields: HashMap::from([(ident("ptr"), int_expr("1"))]),
+        fields: vec![(ident("ptr"), int_expr("1"))],
     });
 
     assert!(
@@ -412,7 +412,7 @@ fn struct_literal_private_field_check_matches_current_impl_by_pre_resolved_id() 
         name: ast::TypePath {
             path: vec![IdentOrType::Ident(ident("String"))],
         },
-        fields: HashMap::from([(ident("ptr"), int_expr("1"))]),
+        fields: vec![(ident("ptr"), int_expr("1"))],
     });
 
     assert!(
@@ -448,7 +448,7 @@ fn struct_literal_private_field_check_requires_resolved_current_impl_id() {
                 IdentOrType::Ident(ident("String")),
             ],
         },
-        fields: HashMap::from([(ident("ptr"), int_expr("1"))]),
+        fields: vec![(ident("ptr"), int_expr("1"))],
     });
 
     assert!(
@@ -474,7 +474,7 @@ fn lowers_known_enum_variant_constructor_with_resolved_variant_location() {
                 IdentOrType::Ident(ident("Some")),
             ],
         },
-        fields: HashMap::from([(ident("value"), int_expr("1"))]),
+        fields: vec![(ident("value"), int_expr("1"))],
     });
 
     match variant.kind {
@@ -502,12 +502,12 @@ fn lowers_named_enum_variant_fields_in_variant_definition_order() {
                 IdentOrType::Ident(ident("Pair")),
             ],
         },
-        fields: HashMap::from([
+        fields: vec![
             (ident("fourth"), int_expr("4")),
             (ident("third"), int_expr("3")),
             (ident("second"), int_expr("2")),
             (ident("first"), int_expr("1")),
-        ]),
+        ],
     });
 
     match variant.kind {
@@ -571,10 +571,8 @@ main = ->
         panic!("missing field must be rejected");
     };
     assert!(
-        errors
-            .iter()
-            .any(|error| error.message
-                == "missing field 'my_field' in construction of struct 'MyStruct'"),
+        errors.iter().any(|error| error.message
+            == "missing field 'my_field' in construction of struct 'MyStruct'"),
         "expected missing field diagnostic, got {errors:?}"
     );
 }
@@ -595,7 +593,7 @@ fn leaves_unknown_struct_literal_fields_unresolved() {
         name: ast::TypePath {
             path: vec![IdentOrType::Ident(ident("Unknown"))],
         },
-        fields: HashMap::from([(ident("value"), int_expr("1"))]),
+        fields: vec![(ident("value"), int_expr("1"))],
     });
 
     match literal.kind {

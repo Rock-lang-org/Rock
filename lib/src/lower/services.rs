@@ -9,47 +9,6 @@ use crate::lower::module_context::{ModuleLoweringContext, ModuleSourceProvider};
 use crate::lower::prelude::PreludeImports;
 use crate::lower::scope::Scope;
 
-macro_rules! lower_service_wrapper {
-    ($name:ident, $inner:ty) => {
-        pub(crate) struct $name($inner);
-
-        impl $name {
-            pub(crate) fn new(inner: $inner) -> Self {
-                Self(inner)
-            }
-
-            // Generated for every service; only some of them are unwrapped.
-            #[allow(dead_code)]
-            pub(crate) fn into_inner(self) -> $inner {
-                self.0
-            }
-        }
-
-        impl Deref for $name {
-            type Target = $inner;
-
-            fn deref(&self) -> &Self::Target {
-                &self.0
-            }
-        }
-
-        impl DerefMut for $name {
-            fn deref_mut(&mut self) -> &mut Self::Target {
-                &mut self.0
-            }
-        }
-    };
-}
-
-lower_service_wrapper!(LowerInferenceService, InferenceEngine);
-lower_service_wrapper!(LowerScopeService, Scope);
-lower_service_wrapper!(LowerItemService, LowerItems);
-lower_service_wrapper!(LowerDiagnosticService, LowerDiagnosticSink);
-lower_service_wrapper!(LowerPreludeService, PreludeImports);
-lower_service_wrapper!(LowerResolverService, ResolverTables);
-lower_service_wrapper!(LowerDependencyResolverService, HashMap<String, ResolverTables>);
-lower_service_wrapper!(LowerConstraintService, ConstraintStore);
-
 pub(crate) struct LowerModuleService {
     context: ModuleLoweringContext,
     source_provider: ModuleSourceProvider,
@@ -134,29 +93,29 @@ impl DerefMut for LowerModuleService {
 }
 
 pub(crate) struct LowererServices {
-    pub(crate) engine: LowerInferenceService,
-    pub(crate) scope: LowerScopeService,
-    pub(crate) items: LowerItemService,
-    pub(crate) diagnostics: LowerDiagnosticService,
+    pub(crate) engine: InferenceEngine,
+    pub(crate) scope: Scope,
+    pub(crate) items: LowerItems,
+    pub(crate) diagnostics: LowerDiagnosticSink,
     pub(crate) modules: LowerModuleService,
-    pub(crate) prelude: LowerPreludeService,
-    pub(crate) resolver: LowerResolverService,
-    pub(crate) dependency_resolvers: LowerDependencyResolverService,
-    pub(crate) constraint_store: LowerConstraintService,
+    pub(crate) prelude: PreludeImports,
+    pub(crate) resolver: ResolverTables,
+    pub(crate) dependency_resolvers: HashMap<String, ResolverTables>,
+    pub(crate) constraint_store: ConstraintStore,
 }
 
 impl LowererServices {
     pub(crate) fn new(inject_prelude: bool) -> Self {
         Self {
-            engine: LowerInferenceService::new(InferenceEngine::new()),
-            scope: LowerScopeService::new(Scope::new()),
-            items: LowerItemService::new(LowerItems::new()),
-            diagnostics: LowerDiagnosticService::new(LowerDiagnosticSink::new()),
+            engine: InferenceEngine::new(),
+            scope: Scope::new(),
+            items: LowerItems::new(),
+            diagnostics: LowerDiagnosticSink::new(),
             modules: LowerModuleService::new(ModuleLoweringContext::new()),
-            prelude: LowerPreludeService::new(PreludeImports::new(inject_prelude)),
-            resolver: LowerResolverService::new(ResolverTables::default()),
-            dependency_resolvers: LowerDependencyResolverService::new(HashMap::new()),
-            constraint_store: LowerConstraintService::new(ConstraintStore::new()),
+            prelude: PreludeImports::new(inject_prelude),
+            resolver: ResolverTables::default(),
+            dependency_resolvers: HashMap::new(),
+            constraint_store: ConstraintStore::new(),
         }
     }
 }

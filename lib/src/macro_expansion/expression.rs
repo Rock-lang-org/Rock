@@ -41,12 +41,12 @@ pub(super) fn expand_module_expressions(
                 }
             }
             TopLevel::TraitDecl(trait_decl) => {
-                for method in trait_decl.methods.values_mut() {
+                for (_, method) in &mut trait_decl.methods {
                     expander.function(method);
                 }
             }
             TopLevel::Impl(implementation) => {
-                for method in implementation.methods.values_mut() {
+                for (_, method) in &mut implementation.methods {
                     expander.function(method);
                 }
             }
@@ -162,7 +162,7 @@ impl ExpressionExpander<'_, '_> {
                 _ => {}
             },
             Operand::Instance(instance) => {
-                for value in instance.fields.values_mut() {
+                for (_, value) in &mut instance.fields {
                     self.expression(value, depth, parent);
                 }
             }

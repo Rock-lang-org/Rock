@@ -56,8 +56,8 @@ impl CoherencePhase {
                 |ty| lowerer.display_type(ty),
                 |id| {
                     crate::type_services::display::short_item_name(
-                        lowerer
-                            .canonical_name_for_def_id(id)
+                        crate::lower::resolution::LowerResolutionContext::new(lowerer)
+                            .canonical_name(id)
                             .unwrap_or("<unknown item>"),
                     )
                     .to_string()

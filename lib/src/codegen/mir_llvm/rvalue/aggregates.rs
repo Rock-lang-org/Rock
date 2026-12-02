@@ -256,9 +256,9 @@ impl<'ctx> CodeGen<'ctx> {
         })?;
 
         Ok(match &variant.fields {
-            crate::codegen::CodegenEnumVariantFields::Unit => 0,
-            crate::codegen::CodegenEnumVariantFields::Positional(fields) => fields.len(),
-            crate::codegen::CodegenEnumVariantFields::Named(fields) => fields.len(),
+            crate::mir::MirVariantLayoutFields::Unit => 0,
+            crate::mir::MirVariantLayoutFields::Positional(fields) => fields.len(),
+            crate::mir::MirVariantLayoutFields::Named(fields) => fields.len(),
         })
     }
 

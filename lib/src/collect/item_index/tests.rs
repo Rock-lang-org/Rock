@@ -38,8 +38,8 @@ fn trait_item(name: &str) -> TopLevel {
         generic_params: vec![],
         for_: None,
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         exported: false,
         language_items: Default::default(),
     })

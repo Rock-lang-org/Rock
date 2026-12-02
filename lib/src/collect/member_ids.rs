@@ -184,13 +184,13 @@ fn collect_member_sources_in_module(
                         trait_path: qualified_member_owner_path(module_path, &trait_decl.name.name),
                         method_names: trait_decl
                             .methods
-                            .keys()
-                            .map(|ident| ident.name.clone())
+                            .iter()
+                            .map(|(ident, _)| ident.name.clone())
                             .collect(),
                         signature_names: trait_decl
                             .signatures
-                            .keys()
-                            .map(|ident| ident.name.clone())
+                            .iter()
+                            .map(|(ident, _)| ident.name.clone())
                             .collect(),
                     });
                 }
@@ -204,8 +204,8 @@ fn collect_member_sources_in_module(
                         impl_id: owner.def_id,
                         method_names: impl_decl
                             .methods
-                            .keys()
-                            .map(|ident| ident.name.clone())
+                            .iter()
+                            .map(|(ident, _)| ident.name.clone())
                             .collect(),
                     });
                 }

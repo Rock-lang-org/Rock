@@ -71,7 +71,7 @@ impl LocalCollector {
             .unwrap_or_default();
         let mut missing = false;
 
-        for ident in trait_decl.methods.keys() {
+        for (ident, _) in &trait_decl.methods {
             if !member_ids.methods.contains_key(&ident.name) {
                 missing = true;
                 self.context.push_error_with_span(
@@ -84,7 +84,7 @@ impl LocalCollector {
             }
         }
 
-        for ident in trait_decl.signatures.keys() {
+        for (ident, _) in &trait_decl.signatures {
             if !member_ids.signatures.contains_key(&ident.name) {
                 missing = true;
                 self.context.push_error_with_span(
@@ -118,7 +118,7 @@ impl LocalCollector {
             .unwrap_or_default();
         let mut missing = false;
 
-        for ident in impl_decl.methods.keys() {
+        for (ident, _) in &impl_decl.methods {
             if !method_ids.contains_key(&ident.name) {
                 missing = true;
                 self.context.push_error_with_span(

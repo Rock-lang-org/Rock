@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::{
     ast::{AssociatedTypeDef, ParseType},
     lexer::TokenType,
@@ -62,17 +60,17 @@ pub fn r#impl(stream: Input) -> IResult<Impl> {
     )
         .map(|(_, name, for_, where_clauses, _, items)| {
             let mut associated_types = Vec::new();
-            let mut methods = HashMap::new();
-            let mut signatures = HashMap::new();
+            let mut methods = Vec::new();
+            let mut signatures = Vec::new();
 
             for item in items {
                 match item {
                     FnDeclOrSig::AssociatedType(assoc) => associated_types.push(assoc),
                     FnDeclOrSig::Decl(decl) => {
-                        methods.insert(decl.name.clone(), decl);
+                        methods.push((decl.name.clone(), decl));
                     }
                     FnDeclOrSig::Sig(sig) => {
-                        signatures.insert(sig.name.clone(), sig);
+                        signatures.push((sig.name.clone(), sig));
                     }
                 }
             }

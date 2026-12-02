@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::lexer::Span;
 
 use super::*;
@@ -27,8 +25,8 @@ fn ast_walk_visits_associated_types_and_signatures_in_traits() {
             name: ident("Value"),
             kind: None,
         }],
-        methods: HashMap::new(),
-        signatures: HashMap::from([(
+        methods: Vec::new(),
+        signatures: vec![(
             signature_name.clone(),
             FunctionSig {
                 name: signature_name,
@@ -39,7 +37,7 @@ fn ast_walk_visits_associated_types_and_signatures_in_traits() {
                 exported: false,
                 link_name: None,
             },
-        )]),
+        )],
         exported: false,
         language_items: Default::default(),
     };

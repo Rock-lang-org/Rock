@@ -77,9 +77,9 @@ impl<'a> LoweringPipeline<'a> {
 
     fn finish(self, lowerer: Lowerer) -> Result<PartialHir, Vec<ResolveError>> {
         if lowerer.has_errors() {
-            return Err(lowerer.diagnostics.into_inner().into_errors());
+            return Err(lowerer.diagnostics.into_errors());
         }
-        let items = lowerer.items.into_inner().into_validated_declarations()?;
+        let items = lowerer.items.into_validated_declarations()?;
         let (functions, _, structs, enums, traits, impls, externs, type_aliases) =
             items.into_id_maps();
 
@@ -91,10 +91,10 @@ impl<'a> LoweringPipeline<'a> {
             impls,
             externs,
             type_aliases,
-            engine: lowerer.engine.into_inner(),
+            engine: lowerer.engine,
             function_type_vars: lowerer.function_type_vars,
-            constraint_store: lowerer.constraint_store.into_inner(),
-            resolver: lowerer.resolver.into_inner(),
+            constraint_store: lowerer.constraint_store,
+            resolver: lowerer.resolver,
             current_def_ids: lowerer.current_def_ids,
             root_crate_id: lowerer.root_crate_id,
             local_def_ids: lowerer.local_def_ids,

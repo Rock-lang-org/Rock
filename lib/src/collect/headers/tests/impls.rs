@@ -51,8 +51,8 @@ fn build_impl_resolves_trait_id_through_import_alias() {
                 pointee: Box::new(ParseType::Slice(Box::new(generic_type("T")))),
             },
         }],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 
@@ -88,8 +88,8 @@ fn build_impl_resolves_trait_id_through_canonical_import_alias() {
         name: ParseType::Type(type_inner("Clone")),
         for_: Some(ParseType::Type(type_inner("String"))),
         associated_types: Vec::new(),
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 
@@ -137,7 +137,7 @@ fn test_build_impl_registers_methods_and_tracks_function_type_vars_by_id() {
         }),
         for_: Some(named_type("Point")),
         associated_types: vec![],
-        methods: HashMap::from([(
+        methods: vec![(
             ident("render"),
             function_decl(
                 "render",
@@ -145,8 +145,8 @@ fn test_build_impl_registers_methods_and_tracks_function_type_vars_by_id() {
                 Some(SelfReceiverMode::Shared),
                 LambdaArrowKind::Normal,
             ),
-        )]),
-        signatures: HashMap::new(),
+        )],
+        signatures: Vec::new(),
         where_clauses: vec![],
     };
 
@@ -172,8 +172,8 @@ fn build_impl_assigns_source_order_associated_type_def_ids_per_owner() {
             kind: None,
             ty: named_type("I32"),
         }],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: vec![],
     };
     let right = Impl {
@@ -191,8 +191,8 @@ fn build_impl_assigns_source_order_associated_type_def_ids_per_owner() {
                 ty: named_type("Bool"),
             },
         ],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: vec![],
     };
 
@@ -258,8 +258,8 @@ fn build_impl_preserves_constructor_valued_associated_type_kind() {
             kind: Some(constructor_kind_syntax("Family", 1)),
             ty: named_type("Box"),
         }],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 
@@ -295,8 +295,8 @@ fn build_impl_accepts_constructor_generic_in_receiver_pattern() {
         name: ParseType::Type(type_inner("Functor")),
         for_: Some(receiver),
         associated_types: Vec::new(),
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: vec![ast::WhereClause {
             subject: ParseType::Application(constructor_kind_syntax("F", 1)),
             trait_bound: None,
@@ -357,8 +357,8 @@ fn build_impl_does_not_rekind_existing_ordinary_generic() {
         }),
         for_: Some(named_type("I64")),
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: vec![WhereClause {
             subject: ParseType::Application(constructor_kind_syntax("F", 1)),
             trait_bound: None,
@@ -429,8 +429,8 @@ fn build_impl_records_constructor_trait_target_explicitly() {
         name: ParseType::Type(type_inner("Functor")),
         for_: Some(named_type("Option")),
         associated_types: Vec::new(),
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: Vec::new(),
     };
 
@@ -477,7 +477,7 @@ fn test_build_impl_tracks_receiver_and_trait_generics() {
             span: Span::test(),
         })),
         associated_types: vec![],
-        methods: HashMap::from([(
+        methods: vec![(
             ident("render"),
             function_decl(
                 "render",
@@ -485,8 +485,8 @@ fn test_build_impl_tracks_receiver_and_trait_generics() {
                 Some(SelfReceiverMode::Shared),
                 LambdaArrowKind::Normal,
             ),
-        )]),
-        signatures: HashMap::new(),
+        )],
+        signatures: Vec::new(),
         where_clauses: vec![],
     };
 
@@ -552,8 +552,8 @@ fn build_impl_uses_marked_renamed_sized_trait_id() {
             span: Span::test(),
         })),
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: vec![],
     };
 
@@ -598,8 +598,8 @@ fn build_impl_does_not_inject_sized_bound_without_marked_bundle() {
             span: Span::test(),
         })),
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         where_clauses: vec![],
     };
 

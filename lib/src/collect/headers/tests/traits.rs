@@ -34,7 +34,7 @@ fn test_build_trait_uses_temporary_trait_context_and_restores_it() {
             name: ident("Item"),
             kind: None,
         }],
-        methods: HashMap::from([(
+        methods: vec![(
             ident("next"),
             function_decl(
                 "next",
@@ -42,8 +42,8 @@ fn test_build_trait_uses_temporary_trait_context_and_restores_it() {
                 Some(SelfReceiverMode::Shared),
                 LambdaArrowKind::Normal,
             ),
-        )]),
-        signatures: HashMap::from([(
+        )],
+        signatures: vec![(
             ident("collect"),
             function_sig(
                 "collect",
@@ -54,7 +54,7 @@ fn test_build_trait_uses_temporary_trait_context_and_restores_it() {
                 None,
                 vec![],
             ),
-        )]),
+        )],
         exported: false,
         language_items: Default::default(),
     };
@@ -135,8 +135,8 @@ fn build_trait_lowers_constructor_target_and_typed_supertrait_predicate() {
             trait_bound: Some(named_type("Functor")),
         }],
         associated_types: Vec::new(),
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         exported: false,
         language_items: Default::default(),
     };
@@ -220,8 +220,8 @@ fn build_trait_method_reuses_trait_generic_without_redeclaring_it() {
         generic_params: vec![generic_param("T")],
         for_: None,
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::from([(
+        methods: Vec::new(),
+        signatures: vec![(
             ident("map"),
             function_sig(
                 "map",
@@ -229,7 +229,7 @@ fn build_trait_method_reuses_trait_generic_without_redeclaring_it() {
                 None,
                 vec![],
             ),
-        )]),
+        )],
         exported: false,
         language_items: Default::default(),
     };
@@ -271,11 +271,11 @@ fn trait_member_owned_generics_do_not_collide_across_members() {
         generic_params: vec![generic_param("T")],
         for_: None,
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::from([
+        methods: Vec::new(),
+        signatures: vec![
             (ident("first"), signature("first")),
             (ident("second"), signature("second")),
-        ]),
+        ],
         exported: false,
         language_items: Default::default(),
     };
@@ -326,8 +326,8 @@ fn trait_member_bound_only_generic_uses_member_owner() {
         generic_params: vec![generic_param("T")],
         for_: None,
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::from([(
+        methods: Vec::new(),
+        signatures: vec![(
             ident("check"),
             function_sig(
                 "check",
@@ -338,7 +338,7 @@ fn trait_member_bound_only_generic_uses_member_owner() {
                     trait_bound: Some(named_type("Marker")),
                 }],
             ),
-        )]),
+        )],
         exported: false,
         language_items: Default::default(),
     };
@@ -415,8 +415,8 @@ fn constructor_binder_does_not_rekind_existing_ordinary_generic() {
         generic_params: vec![generic_param("F")],
         for_: None,
         associated_types: vec![],
-        methods: HashMap::new(),
-        signatures: HashMap::from([(
+        methods: Vec::new(),
+        signatures: vec![(
             ident("check"),
             function_sig(
                 "check",
@@ -427,7 +427,7 @@ fn constructor_binder_does_not_rekind_existing_ordinary_generic() {
                     trait_bound: Some(named_type("Marker")),
                 }],
             ),
-        )]),
+        )],
         exported: false,
         language_items: Default::default(),
     };
@@ -460,8 +460,8 @@ fn build_trait_assigns_source_order_associated_type_ids_per_owner() {
             name: ident("Item"),
             kind: None,
         }],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         exported: false,
         language_items: Default::default(),
     };
@@ -480,8 +480,8 @@ fn build_trait_assigns_source_order_associated_type_ids_per_owner() {
                 kind: None,
             },
         ],
-        methods: HashMap::new(),
-        signatures: HashMap::new(),
+        methods: Vec::new(),
+        signatures: Vec::new(),
         exported: false,
         language_items: Default::default(),
     };

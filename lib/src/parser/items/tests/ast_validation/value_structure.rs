@@ -220,20 +220,17 @@ main = ->
 
     if let Operand::Instance(inst) = &pe.operand {
         assert_eq!(inst.fields.len(), 2);
-        // Fields are in a BTreeMap so they come out alphabetically
         let x_expr = inst
             .fields
-            .get(&Ident {
-                name: "x".to_string(),
-                span: crate::lexer::Span::test(),
-            })
+            .iter()
+            .find(|(ident, _)| ident.name == "x")
+            .map(|(_, expr)| expr)
             .expect("should have x");
         let y_expr = inst
             .fields
-            .get(&Ident {
-                name: "y".to_string(),
-                span: crate::lexer::Span::test(),
-            })
+            .iter()
+            .find(|(ident, _)| ident.name == "y")
+            .map(|(_, expr)| expr)
             .expect("should have y");
         assert_eq!(lit_number(x_expr), 10);
         assert_eq!(lit_number(y_expr), 20);
@@ -259,10 +256,9 @@ main = ->
     if let Operand::Instance(inst) = &pe.operand {
         let x_expr = inst
             .fields
-            .get(&Ident {
-                name: "x".to_string(),
-                span: crate::lexer::Span::test(),
-            })
+            .iter()
+            .find(|(ident, _)| ident.name == "x")
+            .map(|(_, expr)| expr)
             .expect("should have x");
         // x's value should be a BinopExpr: 1 + 2
         assert!(
@@ -290,10 +286,9 @@ impl Foo
     let i = find_impl(&p, "Foo");
     let get = i
         .methods
-        .get(&Ident {
-            name: "get".to_string(),
-            span: crate::lexer::Span::test(),
-        })
+        .iter()
+        .find(|(ident, _)| ident.name == "get")
+        .map(|(_, decl)| decl)
         .expect("should have get method");
     let body_expr = as_expr(&get.lambda.body.statements[0]);
     let pe = as_primary(body_expr);

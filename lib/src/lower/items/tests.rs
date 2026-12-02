@@ -210,8 +210,8 @@ fn function_mutation_uses_resolved_id_when_alias_and_display_name_differ() {
     };
 
     let mut lowerer = Lowerer::from_declarations(decls).unwrap();
-    let resolved_id = lowerer
-        .resolve_module_alias_or_item_def_id("answer")
+    let resolved_id = crate::lower::resolution::LowerResolutionContext::new(&lowerer)
+        .resolve_module_alias_or_item_id("answer")
         .unwrap();
     lowerer.items.function_mut(resolved_id).unwrap().name = "lowered answer".to_string();
 

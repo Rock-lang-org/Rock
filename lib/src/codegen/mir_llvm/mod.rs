@@ -22,10 +22,12 @@ pub(crate) struct MirFunctionContext<'ctx> {
     blocks: Vec<LlvmBasicBlock<'ctx>>,
 }
 
+#[cfg(test)]
 pub(crate) fn compile_mir_program(
     codegen: &mut CodeGen<'_>,
     program: &MirProgram,
 ) -> Result<(), CodegenError> {
+    codegen.set_type_context(program.type_context.clone());
     compile_mir_program_with_validation(codegen, program, false)
 }
 
@@ -34,7 +36,6 @@ pub(crate) fn compile_mir_program_with_validation(
     program: &MirProgram,
     already_validated_agreement: bool,
 ) -> Result<(), CodegenError> {
-    codegen.set_type_context(program.type_context.clone());
     codegen.prepare_mir_program_declarations(program, already_validated_agreement)?;
     codegen.compile_mir_program_bodies(program)
 }
