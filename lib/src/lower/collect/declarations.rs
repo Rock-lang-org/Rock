@@ -23,8 +23,10 @@ impl Lowerer {
                     module_prefix.split("::").map(ToString::to_string).collect();
                 match SourceModuleResolver::new(&mut self.modules).load_module_by_path(&segments) {
                     Ok((sub_module, resolved_prefix)) => {
-                        for (name, source) in self.expand_glob_exports(collect_exports(&sub_module))
-                        {
+                        for (name, source) in self.expand_glob_exports_with_prefix(
+                            &resolved_prefix,
+                            collect_exports(&sub_module),
+                        ) {
                             if !name.ends_with("::*") {
                                 expanded.insert(
                                     name.clone(),

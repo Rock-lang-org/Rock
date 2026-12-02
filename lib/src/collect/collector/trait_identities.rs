@@ -131,9 +131,10 @@ impl LocalCollector {
 
         let outer = self.context.modules.enter(file_path);
 
-        let exports = self
-            .context
-            .expand_glob_exports(collect_exports(&loaded_module));
+        let exports = self.context.expand_glob_exports_with_prefix(
+            &qualified_module_name,
+            collect_exports(&loaded_module),
+        );
         let reference_exports = parent_reference_exports
             .map(|parent_reference_exports| {
                 let inherited_references = child_export_references(

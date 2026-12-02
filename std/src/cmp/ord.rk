@@ -63,77 +63,46 @@ impl Eq for Ordering
 < trait Ord where Self: Eq, Self: PartialOrd
     @cmp: &Self -> Ordering
 
-impl Ord for I64
-    @cmp = other ->
-        if ~I64Lt *self, *other
-            Ordering::Less
-        else if ~I64Gt *self, *other
-            Ordering::Greater
-        else
-            Ordering::Equal
+macro impl_int_ord
+    $t:ty, $lt:expr, $gt:expr =>
+        impl Ord for $t
+            @cmp = other ->
+                if $lt *self, *other
+                    Ordering::Less
+                else if $gt *self, *other
+                    Ordering::Greater
+                else
+                    Ordering::Equal
 
-impl Ord for I32
-    @cmp = other ->
-        if ~I32Lt *self, *other
-            Ordering::Less
-        else if ~I32Gt *self, *other
-            Ordering::Greater
-        else
-            Ordering::Equal
+macro impl_partial_ord_from_ord
+    $t:ty =>
+        impl PartialOrd for $t
+            @partial_cmp = other -> Option::Some (self.cmp other)
 
-impl Ord for I16
-    @cmp = other ->
-        if ~I16Lt *self, *other
-            Ordering::Less
-        else if ~I16Gt *self, *other
-            Ordering::Greater
-        else
-            Ordering::Equal
+macro impl_float_ord
+    $t:ty, $lt:expr, $gt:expr, $eq:expr =>
+        impl $t
+            @is_nan: Bool
+            @is_nan = -> !(*self == *self)
+        impl PartialOrd for $t
+            @partial_cmp = other ->
+                if $lt *self, *other
+                    Option::Some Ordering::Less
+                else if $gt *self, *other
+                    Option::Some Ordering::Greater
+                else if $eq *self, *other
+                    Option::Some Ordering::Equal
+                else
+                    Option::None
 
-impl Ord for I8
-    @cmp = other ->
-        if ~I8Lt *self, *other
-            Ordering::Less
-        else if ~I8Gt *self, *other
-            Ordering::Greater
-        else
-            Ordering::Equal
-
-impl Ord for U64
-    @cmp = other ->
-        if ~U64Lt *self, *other
-            Ordering::Less
-        else if ~U64Gt *self, *other
-            Ordering::Greater
-        else
-            Ordering::Equal
-
-impl Ord for U32
-    @cmp = other ->
-        if ~U32Lt *self, *other
-            Ordering::Less
-        else if ~U32Gt *self, *other
-            Ordering::Greater
-        else
-            Ordering::Equal
-
-impl Ord for U16
-    @cmp = other ->
-        if ~U16Lt *self, *other
-            Ordering::Less
-        else if ~U16Gt *self, *other
-            Ordering::Greater
-        else
-            Ordering::Equal
-
-impl Ord for U8
-    @cmp = other ->
-        if ~U8Lt *self, *other
-            Ordering::Less
-        else if ~U8Gt *self, *other
-            Ordering::Greater
-        else
-            Ordering::Equal
+%impl_int_ord I64, ~I64Lt, ~I64Gt
+%impl_int_ord I32, ~I32Lt, ~I32Gt
+%impl_int_ord I16, ~I16Lt, ~I16Gt
+%impl_int_ord I8, ~I8Lt, ~I8Gt
+%impl_int_ord U64, ~U64Lt, ~U64Gt
+%impl_int_ord U32, ~U32Lt, ~U32Gt
+%impl_int_ord U16, ~U16Lt, ~U16Gt
+%impl_int_ord U8, ~U8Lt, ~U8Gt
 
 impl Ord for Bool
     @cmp = other ->
@@ -164,71 +133,23 @@ impl Ord for &Str
             i = i + 1
         left.len!.cmp &(right.len!)
 
-impl PartialOrd for I64
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for I32
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for I16
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for I8
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for U64
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for U32
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for U16
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for U8
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for Bool
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for Char
-    @partial_cmp = other -> Option::Some (self.cmp other)
+%impl_partial_ord_from_ord I64
+%impl_partial_ord_from_ord I32
+%impl_partial_ord_from_ord I16
+%impl_partial_ord_from_ord I8
+%impl_partial_ord_from_ord U64
+%impl_partial_ord_from_ord U32
+%impl_partial_ord_from_ord U16
+%impl_partial_ord_from_ord U8
+%impl_partial_ord_from_ord Bool
+%impl_partial_ord_from_ord Char
+%impl_partial_ord_from_ord Ordering
 
 impl PartialOrd for ()
-    @partial_cmp = other -> Option::Some (self.cmp other)
-
-impl PartialOrd for Ordering
     @partial_cmp = other -> Option::Some (self.cmp other)
 
 impl PartialOrd for &Str
     @partial_cmp = other -> Option::Some (self.cmp other)
 
-impl F64
-    @is_nan: Bool
-    @is_nan = -> !(*self == *self)
-
-impl F32
-    @is_nan: Bool
-    @is_nan = -> !(*self == *self)
-
-impl PartialOrd for F64
-    @partial_cmp = other ->
-        if ~F64Lt *self, *other
-            Option::Some Ordering::Less
-        else if ~F64Gt *self, *other
-            Option::Some Ordering::Greater
-        else if ~F64Eq *self, *other
-            Option::Some Ordering::Equal
-        else
-            Option::None
-
-impl PartialOrd for F32
-    @partial_cmp = other ->
-        if ~F32Lt *self, *other
-            Option::Some Ordering::Less
-        else if ~F32Gt *self, *other
-            Option::Some Ordering::Greater
-        else if ~F32Eq *self, *other
-            Option::Some Ordering::Equal
-        else
-            Option::None
+%impl_float_ord F64, ~F64Lt, ~F64Gt, ~F64Eq
+%impl_float_ord F32, ~F32Lt, ~F32Gt, ~F32Eq

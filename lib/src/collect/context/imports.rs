@@ -367,6 +367,14 @@ impl CollectContext {
         &mut self,
         exports: HashMap<String, Option<String>>,
     ) -> HashMap<String, Option<String>> {
+        self.expand_glob_exports_inner(exports, true)
+    }
+
+    fn expand_glob_exports_inner(
+        &mut self,
+        exports: HashMap<String, Option<String>>,
+        report_errors: bool,
+    ) -> HashMap<String, Option<String>> {
         let mut expanded = HashMap::new();
 
         for (key, value) in &exports {
@@ -375,9 +383,10 @@ impl CollectContext {
                     module_prefix.split("::").map(ToString::to_string).collect();
                 match self.load_module_by_path(&segments) {
                     Ok((sub_module, resolved_prefix)) => {
-                        let sub_exports = self.expand_glob_exports_with_prefix(
+                        let sub_exports = self.expand_glob_exports_with_prefix_inner(
                             &resolved_prefix,
                             collect_exports(&sub_module),
+                            report_errors,
                         );
                         for (name, source) in sub_exports {
                             if name.ends_with("::*") {
@@ -389,10 +398,11 @@ impl CollectContext {
                             expanded.insert(name, Some(qualified));
                         }
                     }
-                    Err(err) => self.push_error(format!(
+                    Err(err) if report_errors => self.push_error(format!(
                         "Failed to expand glob export {}::*: {}",
                         module_prefix, err
                     )),
+                    Err(_) => {}
                 }
             } else {
                 expanded.insert(key.clone(), value.clone());
@@ -407,8 +417,25 @@ impl CollectContext {
         prefix: &str,
         exports: HashMap<String, Option<String>>,
     ) -> HashMap<String, Option<String>> {
+        self.expand_glob_exports_with_prefix_inner(prefix, exports, true)
+    }
+
+    pub(crate) fn expand_glob_exports_with_prefix_best_effort(
+        &mut self,
+        prefix: &str,
+        exports: HashMap<String, Option<String>>,
+    ) -> HashMap<String, Option<String>> {
+        self.expand_glob_exports_with_prefix_inner(prefix, exports, false)
+    }
+
+    fn expand_glob_exports_with_prefix_inner(
+        &mut self,
+        prefix: &str,
+        exports: HashMap<String, Option<String>>,
+        report_errors: bool,
+    ) -> HashMap<String, Option<String>> {
         let previous_prefix = self.modules.enter_qualified_prefix(prefix.to_string());
-        let expanded = self.expand_glob_exports(exports);
+        let expanded = self.expand_glob_exports_inner(exports, report_errors);
         self.modules.leave_qualified_prefix(previous_prefix);
         expanded
     }

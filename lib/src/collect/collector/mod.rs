@@ -36,9 +36,14 @@ impl LocalCollector {
     pub fn collect_local_declarations(&mut self, module: &ast::Module, root_module_id: ModuleId) {
         self.predeclare_nominal_identities(module, root_module_id, None);
         self.predeclare_export_aliases(module, None, false);
-        self.register_export_aliases("", &collect_exports(module));
+        let root_exports = match self.context.current_crate_name.clone() {
+            Some(crate_name) => self
+                .context
+                .expand_glob_exports_with_prefix(&crate_name, collect_exports(module)),
+            None => self.context.expand_glob_exports(collect_exports(module)),
+        };
+        self.register_export_aliases("", &root_exports);
         if let Some(crate_name) = self.context.current_crate_name.clone() {
-            let root_exports = collect_exports(module);
             self.predeclare_source_backed_trait_identities(
                 module,
                 root_module_id,
@@ -48,7 +53,7 @@ impl LocalCollector {
             );
         }
 
-        self.collect_declarations(module, root_module_id);
+        self.collect_declarations(module, root_module_id, &root_exports);
     }
 
     pub(crate) fn finish(
