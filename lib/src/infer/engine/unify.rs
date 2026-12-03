@@ -1,5 +1,4 @@
 use crate::type_services::facts::TypeFacts;
-use crate::type_services::normalize::TypeNormalizer;
 use crate::type_services::visit::fold_type;
 use crate::types::Type;
 
@@ -23,19 +22,19 @@ impl InferenceEngine {
         let original_a = a.clone();
         let original_b = b.clone();
         let resolved_a = self.resolve(a);
-        let a = TypeNormalizer::new(&self.normalization_env)
-            .normalize(&resolved_a)
-            .map_err(|error| UnifyError::Normalization {
+        let a = self.normalizer().normalize(&resolved_a).map_err(|error| {
+            UnifyError::Normalization {
                 ty: resolved_a.clone(),
                 detail: error,
-            })?;
+            }
+        })?;
         let resolved_b = self.resolve(b);
-        let b = TypeNormalizer::new(&self.normalization_env)
-            .normalize(&resolved_b)
-            .map_err(|error| UnifyError::Normalization {
+        let b = self.normalizer().normalize(&resolved_b).map_err(|error| {
+            UnifyError::Normalization {
                 ty: resolved_b.clone(),
                 detail: error,
-            })?;
+            }
+        })?;
 
         if a == b {
             if let Type::TypeVar(id) = original_a {
@@ -48,13 +47,15 @@ impl InferenceEngine {
             return Ok(());
         }
 
-        let a_kind = TypeNormalizer::new(&self.normalization_env)
+        let a_kind = self
+            .normalizer()
             .kind_of(&a)
             .map_err(|error| UnifyError::Normalization {
                 ty: a.clone(),
                 detail: error,
             })?;
-        let b_kind = TypeNormalizer::new(&self.normalization_env)
+        let b_kind = self
+            .normalizer()
             .kind_of(&b)
             .map_err(|error| UnifyError::Normalization {
                 ty: b.clone(),

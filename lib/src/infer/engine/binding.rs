@@ -1,5 +1,4 @@
 use crate::ids::TypeVarId;
-use crate::type_services::normalize::TypeNormalizer;
 use crate::types::Type;
 
 use super::errors::UnifyError;
@@ -11,12 +10,13 @@ impl InferenceEngine {
             return Ok(());
         }
         let variable_kind = self.kind_of_type_var(id);
-        let type_kind = TypeNormalizer::new(&self.normalization_env)
-            .kind_of(&ty)
-            .map_err(|error| UnifyError::Normalization {
-                ty: ty.clone(),
-                detail: error,
-            })?;
+        let type_kind =
+            self.normalizer()
+                .kind_of(&ty)
+                .map_err(|error| UnifyError::Normalization {
+                    ty: ty.clone(),
+                    detail: error,
+                })?;
         if variable_kind != type_kind {
             return Err(UnifyError::KindMismatch {
                 expected: variable_kind,
@@ -60,7 +60,7 @@ impl InferenceEngine {
     }
 
     pub(crate) fn normalize_resolved_type(&self, ty: &Type) -> Result<Type, String> {
-        TypeNormalizer::new(&self.normalization_env)
+        self.normalizer()
             .normalize(&self.resolve(ty))
             .map_err(|error| error.to_string())
     }
@@ -69,9 +69,7 @@ impl InferenceEngine {
         let Type::TypeVar(id) = original else {
             return;
         };
-        let Ok(normalized) =
-            TypeNormalizer::new(&self.normalization_env).normalize(&self.resolve(other))
-        else {
+        let Ok(normalized) = self.normalizer().normalize(&self.resolve(other)) else {
             return;
         };
         if matches!(normalized, Type::TypeVar(_)) || self.occurs_in(*id, &normalized) {
@@ -148,11 +146,7 @@ impl InferenceEngine {
         }
         let pattern_kinds = pattern_args
             .iter()
-            .map(|arg| {
-                TypeNormalizer::new(&probe.normalization_env)
-                    .kind_of(&probe.resolve(arg))
-                    .ok()
-            })
+            .map(|arg| probe.normalizer().kind_of(&probe.resolve(arg)).ok())
             .collect::<Option<Vec<_>>>();
         let Some(pattern_kinds) = pattern_kinds else {
             return Some(Err(Self::constructor_inference_error(pattern, actual)));

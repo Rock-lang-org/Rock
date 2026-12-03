@@ -1,4 +1,3 @@
-use crate::type_services::normalize::TypeNormalizer;
 use crate::types::Type;
 
 use super::errors::UnifyError;
@@ -9,13 +8,15 @@ impl InferenceEngine {
         let mut probe = self.clone_for_probe();
         probe.unify(a, b)?;
         probe.unify(b, a)?;
-        let resolved_a = TypeNormalizer::new(&probe.normalization_env)
+        let resolved_a = probe
+            .normalizer()
             .normalize(&probe.resolve(a))
             .map_err(|error| UnifyError::Normalization {
                 ty: probe.resolve(a),
                 detail: error,
             })?;
-        let resolved_b = TypeNormalizer::new(&probe.normalization_env)
+        let resolved_b = probe
+            .normalizer()
             .normalize(&probe.resolve(b))
             .map_err(|error| UnifyError::Normalization {
                 ty: probe.resolve(b),

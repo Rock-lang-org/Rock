@@ -87,10 +87,12 @@ impl InferenceEngine {
         }
     }
 
-    pub(crate) fn set_normalization_env(&mut self, mut env: TypeNormalizationEnv) {
-        for (id, kind) in self.var_kinds.iter() {
-            env.register_inference_kind(*id, kind.clone());
-        }
+    pub(crate) fn normalizer(&self) -> TypeNormalizer<'_> {
+        let (delta, base) = self.var_kinds.as_maps();
+        TypeNormalizer::new(&self.normalization_env).with_inference_kinds(delta, base)
+    }
+
+    pub(crate) fn set_normalization_env(&mut self, env: TypeNormalizationEnv) {
         self.normalization_env = env.into();
     }
 
@@ -111,17 +113,16 @@ impl InferenceEngine {
     }
 
     pub fn kind_of(&self, ty: &Type) -> Result<Kind, String> {
-        TypeNormalizer::new(&self.normalization_env)
+        self.normalizer()
             .kind_of(&self.resolve(ty))
             .map_err(|error| error.to_string())
     }
 
     pub(crate) fn normalization_env(&self) -> TypeNormalizationEnv {
-        (*self.normalization_env).clone()
-    }
-
-    /// The current environment without copying it.
-    pub(crate) fn shared_normalization_env(&self) -> std::sync::Arc<TypeNormalizationEnv> {
-        std::sync::Arc::clone(&self.normalization_env)
+        let mut env = (*self.normalization_env).clone();
+        for (id, kind) in self.var_kinds.iter() {
+            env.register_inference_kind(*id, kind.clone());
+        }
+        env
     }
 }

@@ -29,6 +29,10 @@ impl<K, V> Default for LayeredMap<K, V> {
 }
 
 impl<K: Eq + Hash + Clone, V: Clone> LayeredMap<K, V> {
+    pub(crate) fn as_maps(&self) -> (&HashMap<K, V>, &HashMap<K, V>) {
+        (&self.delta, &self.base)
+    }
+
     pub(crate) fn get(&self, key: &K) -> Option<&V> {
         self.delta.get(key).or_else(|| self.base.get(key))
     }

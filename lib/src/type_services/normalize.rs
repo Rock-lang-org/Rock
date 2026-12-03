@@ -199,6 +199,10 @@ impl TypeNormalizationEnv {
 
 pub struct TypeNormalizer<'a> {
     env: &'a TypeNormalizationEnv,
+    inference_kind_override: Option<(
+        &'a HashMap<crate::ids::TypeVarId, Kind>,
+        &'a HashMap<crate::ids::TypeVarId, Kind>,
+    )>,
     limits: NormalizationLimits,
     nodes: usize,
     alias_stack: Vec<DefId>,
@@ -212,10 +216,20 @@ impl<'a> TypeNormalizer<'a> {
     pub fn with_limits(env: &'a TypeNormalizationEnv, limits: NormalizationLimits) -> Self {
         Self {
             env,
+            inference_kind_override: None,
             limits,
             nodes: 0,
             alias_stack: Vec::new(),
         }
+    }
+
+    pub fn with_inference_kinds(
+        mut self,
+        delta: &'a HashMap<crate::ids::TypeVarId, Kind>,
+        base: &'a HashMap<crate::ids::TypeVarId, Kind>,
+    ) -> Self {
+        self.inference_kind_override = Some((delta, base));
+        self
     }
 
     pub fn normalize(mut self, ty: &Type) -> Result<Type, NormalizeError> {
@@ -550,9 +564,9 @@ impl<'a> TypeNormalizer<'a> {
                 .cloned()
                 .unwrap_or(Kind::Type)),
             Type::TypeVar(id) => Ok(self
-                .env
-                .inference_kinds
-                .get(id)
+                .inference_kind_override
+                .and_then(|(delta, base)| delta.get(id).or_else(|| base.get(id)))
+                .or_else(|| self.env.inference_kinds.get(id))
                 .cloned()
                 .unwrap_or(Kind::Type)),
             Type::Projection { assoc_type, .. } => Ok(self

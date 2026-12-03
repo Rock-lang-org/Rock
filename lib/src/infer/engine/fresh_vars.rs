@@ -61,8 +61,7 @@ impl InferenceEngine {
 
     pub fn fresh_type_var_of_kind(&mut self, kind: Kind) -> Type {
         let id = self.next_var.fresh();
-        self.var_kinds.insert(id, kind.clone());
-        std::sync::Arc::make_mut(&mut self.normalization_env).register_inference_kind(id, kind);
+        self.var_kinds.insert(id, kind);
         Type::TypeVar(id)
     }
 
@@ -74,8 +73,7 @@ impl InferenceEngine {
     pub fn fresh_type_var_at_kind(&mut self, span: Span, kind: Kind) -> Type {
         let id = self.next_var.fresh();
         self.var_spans.insert(id, span);
-        self.var_kinds.insert(id, kind.clone());
-        std::sync::Arc::make_mut(&mut self.normalization_env).register_inference_kind(id, kind);
+        self.var_kinds.insert(id, kind);
         Type::TypeVar(id)
     }
 
@@ -83,8 +81,6 @@ impl InferenceEngine {
         for (id, span) in spans {
             self.var_spans.insert(id, span);
             self.var_kinds.insert(id, Kind::Type);
-            std::sync::Arc::make_mut(&mut self.normalization_env)
-                .register_inference_kind(id, Kind::Type);
         }
     }
 }
