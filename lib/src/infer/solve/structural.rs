@@ -16,10 +16,12 @@ use super::impl_lookup::{callable_trait_satisfied, ImplTableProjections};
 use super::type_predicates::{contains_unresolved_type, try_head_is_pending};
 use super::BuiltinTraitIds;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn solve_structural_constraints_to_fixed_point(
     engine: &mut InferenceEngine,
     store: &mut ConstraintStore,
     impls: &HashMap<DefId, HirImpl>,
+    selection_index: &crate::selection::SelectionIndex,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -124,6 +126,7 @@ pub(super) fn solve_structural_constraints_to_fixed_point(
                     &ty,
                     &bound,
                     impls,
+                    selection_index,
                     structs,
                     enums,
                     builtin_traits,
@@ -162,6 +165,7 @@ pub(super) fn solve_structural_constraints_to_fixed_point(
                             &concrete,
                             &bound,
                             impls,
+                            selection_index,
                             structs,
                             enums,
                             builtin_traits,
@@ -215,7 +219,10 @@ pub(super) fn solve_structural_constraints_to_fixed_point(
             } => {
                 // Impl arguments are matched by unification, which cannot see
                 // through `&<String as Index Range>::Output` to `&Str`.
-                let projections = ImplTableProjections(impls);
+                let projections = ImplTableProjections {
+                    impls,
+                    selection_index,
+                };
                 let bound = TraitBound {
                     trait_id: bound.trait_id,
                     type_args: bound
@@ -232,6 +239,7 @@ pub(super) fn solve_structural_constraints_to_fixed_point(
                         &ty,
                         &bound,
                         impls,
+                        selection_index,
                         structs,
                         enums,
                         builtin_traits,
@@ -248,6 +256,7 @@ pub(super) fn solve_structural_constraints_to_fixed_point(
                         &engine.resolve(&ty),
                         &bound,
                         impls,
+                        selection_index,
                         structs,
                         enums,
                         builtin_traits,

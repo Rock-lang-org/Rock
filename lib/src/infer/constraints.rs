@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::ids::TypeVarId;
+use crate::ids::{Idx, TypeVarId};
 use crate::lexer::Span;
 use crate::types::{TraitBound, Type};
 
@@ -105,6 +105,7 @@ pub struct ConstraintStore {
     constraints: Vec<Constraint>,
     obligations: Vec<ObligationMeta>,
     dependencies: HashMap<TypeVarId, Vec<ObligationId>>,
+    obligation_dependencies: Vec<Vec<TypeVarId>>,
     by_owner: HashMap<ConstraintOwner, Vec<ObligationId>>,
     owner: ConstraintOwner,
 }
@@ -283,9 +284,12 @@ impl ConstraintStore {
                 .expect("an obligation is created with its constraint"),
             &mut vars,
         );
-        for var in vars {
+        let mut sorted_vars: Vec<_> = vars.into_iter().collect();
+        sorted_vars.sort_unstable_by_key(|var| var.index());
+        for &var in &sorted_vars {
             self.dependencies.entry(var).or_default().push(id);
         }
+        self.obligation_dependencies.push(sorted_vars);
         id
     }
 
@@ -388,23 +392,50 @@ impl ConstraintStore {
         id: ObligationId,
         engine: &crate::infer::InferenceEngine,
     ) {
-        for dependents in self.dependencies.values_mut() {
-            dependents.retain(|dependent| *dependent != id);
+        let idx = id.raw() as usize;
+        if idx >= self.obligation_dependencies.len() {
+            return;
+        }
+        if matches!(
+            self.state(id),
+            Some(ObligationState::Solved | ObligationState::Failed)
+        ) {
+            let old_vars = std::mem::take(&mut self.obligation_dependencies[idx]);
+            for old_var in old_vars {
+                if let Some(dependents) = self.dependencies.get_mut(&old_var) {
+                    dependents.retain(|dependent| *dependent != id);
+                }
+            }
+            return;
         }
         let Some(constraint) = self.constraint(id) else {
             return;
         };
-        let mut vars = HashSet::new();
-        collect_constraint_vars(constraint, &mut vars);
-        for var in vars {
-            let representative = engine
-                .unresolved_type_var_representative_for_dependency(var)
-                .unwrap_or(var);
-            self.dependencies
-                .entry(representative)
-                .or_default()
-                .push(id);
+        let mut raw_vars = HashSet::new();
+        collect_constraint_vars(constraint, &mut raw_vars);
+        let mut new_vars: Vec<TypeVarId> = raw_vars
+            .into_iter()
+            .map(|var| {
+                engine
+                    .unresolved_type_var_representative_for_dependency(var)
+                    .unwrap_or(var)
+            })
+            .collect();
+        new_vars.sort_unstable_by_key(|var| var.index());
+        new_vars.dedup();
+        if self.obligation_dependencies[idx] == new_vars {
+            return;
         }
+        let old_vars = std::mem::take(&mut self.obligation_dependencies[idx]);
+        for old_var in old_vars {
+            if let Some(dependents) = self.dependencies.get_mut(&old_var) {
+                dependents.retain(|dependent| *dependent != id);
+            }
+        }
+        for &var in &new_vars {
+            self.dependencies.entry(var).or_default().push(id);
+        }
+        self.obligation_dependencies[idx] = new_vars;
     }
 
     pub(crate) fn dependents_for(&self, var: TypeVarId) -> &[ObligationId] {
