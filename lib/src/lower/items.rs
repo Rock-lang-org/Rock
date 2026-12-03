@@ -5,6 +5,7 @@ use crate::hir::{
     HirEnum, HirExtern, HirFunction, HirFunctionSig, HirImpl, HirStruct, HirTrait, HirTypeAlias,
 };
 use crate::ids::DefId;
+use crate::selection::SelectionIndex;
 
 /// Owns the lowered item maps so the `Lowerer` shell does not directly carry
 /// every mutable HIR collection.
@@ -12,6 +13,7 @@ use crate::ids::DefId;
 pub(crate) struct LowerItems {
     declarations: DeclarationItems,
     impl_order: Vec<DefId>,
+    selection_index: SelectionIndex,
 }
 
 impl LowerItems {
@@ -19,6 +21,7 @@ impl LowerItems {
         Self {
             declarations: DeclarationItems::default(),
             impl_order: Vec::new(),
+            selection_index: SelectionIndex::default(),
         }
     }
 
@@ -28,9 +31,11 @@ impl LowerItems {
         declarations.validate()?;
         let mut impl_order: Vec<_> = declarations.impl_defs().map(|(id, _)| id).collect();
         impl_order.sort();
+        let selection_index = SelectionIndex::build(declarations.traits(), declarations.impls());
         Ok(Self {
             declarations,
             impl_order,
+            selection_index,
         })
     }
 
@@ -66,6 +71,24 @@ impl LowerItems {
         self.declarations.impls()
     }
 
+    pub(crate) fn selection_index(&self) -> &SelectionIndex {
+        &self.selection_index
+    }
+
+    pub(crate) fn impl_defs_for_method(
+        &self,
+        method_name: &str,
+    ) -> impl Iterator<Item = (DefId, &HirImpl)> + '_ {
+        self.selection_index
+            .impls_for_method(method_name)
+            .iter()
+            .filter_map(|id| {
+                self.declarations
+                    .impl_def(*id)
+                    .map(|impl_def| (*id, impl_def))
+            })
+    }
+
     pub(crate) fn impl_defs_in_order(
         &self,
     ) -> impl DoubleEndedIterator<Item = (DefId, &HirImpl)> + '_ {
@@ -86,6 +109,8 @@ impl LowerItems {
                 "duplicate impl declaration for DefId {id:?}"
             )));
         }
+        self.selection_index
+            .insert_impl(self.declarations.traits(), &impl_def);
         self.declarations.insert_impl(impl_def);
         let position = self
             .impl_order

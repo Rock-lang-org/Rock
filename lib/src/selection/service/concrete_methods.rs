@@ -129,8 +129,7 @@ impl<'a> SelectionService<'a> {
             .fold(Vec::new(), |mut found, candidate| {
                 let candidate_ty = normalize(&candidate.expr.ty);
                 let mut candidates = self
-                    .impl_ids_in_order()
-                    .into_iter()
+                    .impl_ids_for_method(method_name)
                     .filter_map(|id| self.impls.get(&id))
                     .filter_map(|imp| {
                         self.select_impl_method_candidate(
@@ -152,35 +151,33 @@ impl<'a> SelectionService<'a> {
 
     fn select_impl_method_candidate(
         &self,
-        imp: &HirImpl,
+        imp: &'a HirImpl,
         candidate: &ReceiverCandidate,
         candidate_ty: &Type,
         method_name: &str,
     ) -> Option<SelectedMethod> {
-        if !function_has_receiver(&self.impl_method(imp, method_name)?) {
+        let method = self.impl_method(imp, method_name)?;
+        if !function_has_receiver(method) {
             return None;
         }
         if !self.impl_matches_receiver_type(imp, candidate_ty) {
             return None;
         }
-        let subst = self.impl_receiver_substitution(imp, method_name, candidate_ty)?;
-        self.impl_bound_obligations(imp, &subst)?;
-        let receiver_adjustment = self.impl_method_self_type_adjustment(
-            imp,
-            method_name,
-            candidate_ty,
-            candidate.can_autoref_mut,
-        )?;
+        let subst = impl_receiver_pattern_substitution(imp, candidate_ty, self.impls.values())?;
+        let receiver_adjustment =
+            self.method_self_type_adjustment(imp, method, candidate_ty, candidate.can_autoref_mut)?;
         let receiver_adjustment = if receiver_adjustment == ReceiverAdjustment::None {
             candidate.adjustment
         } else {
             receiver_adjustment
         };
-        self.instantiate_impl_method(
+        self.instantiate_impl_method_func(
             imp,
             &candidate.expr,
             candidate_ty,
+            method,
             method_name,
+            subst,
             receiver_adjustment,
         )
     }
@@ -199,10 +196,13 @@ impl<'a> SelectionService<'a> {
     where
         F: FnMut(&Type) -> Type,
     {
-        self.impl_ids_in_order()
+        self.impl_ids_for_method(method_name)
             .filter_map(|id| self.impls.get(&id))
             .filter_map(|imp| {
-                if !function_has_receiver(&self.impl_method(imp, method_name)?) {
+                if !self
+                    .impl_method(imp, method_name)
+                    .is_some_and(function_has_receiver)
+                {
                     return None;
                 }
                 let receiver_ty = inferred_rigid_receiver_type(&imp.receiver_pattern)?;
@@ -235,8 +235,7 @@ impl<'a> SelectionService<'a> {
     {
         receiver_candidates.iter().any(|candidate| {
             let candidate_ty = normalize(&candidate.expr.ty);
-            self.impl_ids_in_order()
-                .into_iter()
+            self.impl_ids_for_method(method_name)
                 .filter_map(|id| self.impls.get(&id))
                 .any(|imp| {
                     if !self.impl_matches_receiver_type(imp, &candidate_ty) {

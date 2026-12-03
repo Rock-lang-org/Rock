@@ -134,6 +134,7 @@ struct MethodAuthorityContext<'a> {
     materialized_functions: HashMap<DefId, HirFunction>,
     traits: &'a HashMap<DefId, crate::hir::HirTrait>,
     impls: &'a HashMap<DefId, crate::hir::HirImpl>,
+    selection_index: &'a crate::selection::SelectionIndex,
     sized_trait_id: Option<DefId>,
     bounds: HirGenericBounds,
     constraint_store: &'a mut ConstraintStore,

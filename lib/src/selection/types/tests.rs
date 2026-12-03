@@ -71,7 +71,6 @@ fn selected_method_authority_records_impl_trait_method_and_args() {
             span: crate::Span::test(),
         },
         function: None,
-        impl_def: None,
         target,
         origin: SelectedOrigin::TraitImpl { impl_id, trait_id },
         receiver_adjustment: ReceiverAdjustment::BuiltinDeref,

@@ -11,7 +11,7 @@ pub use matching::{
 };
 #[cfg(test)]
 pub use matching::seed_receiver_substitution_from_impl;
-pub use service::SelectionService;
+pub use service::{SelectionIndex, SelectionService};
 pub use types::{
     ReceiverAdjustment, ReceiverCandidate, SelectedConstructorMember, SelectedMethod,
     SelectedOrigin, SelectionDiagnostic,

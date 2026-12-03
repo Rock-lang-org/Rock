@@ -1,6 +1,7 @@
 use super::*;
 
 impl<'a> SelectionService<'a> {
+    #[cfg(test)]
     pub(super) fn instantiate_impl_method(
         &self,
         imp: &HirImpl,
@@ -19,16 +20,16 @@ impl<'a> SelectionService<'a> {
         )
     }
 
-    pub(super) fn instantiate_impl_method_with_subst(
+    pub(super) fn instantiate_impl_method_func(
         &self,
         imp: &HirImpl,
         receiver: &HirExpr,
         receiver_ty: &Type,
+        method_func: &HirFunction,
         method_name: &str,
         subst: HashMap<GenericParamId, Type>,
         receiver_adjustment: ReceiverAdjustment,
     ) -> Option<SelectedMethod> {
-        let method_func = self.impl_method(imp, method_name)?;
         let trait_member_id = match imp.trait_id {
             Some(trait_id) => Some(self.trait_member_id(trait_id, method_name)?),
             None => None,
@@ -52,12 +53,34 @@ impl<'a> SelectionService<'a> {
         )
     }
 
+    #[cfg(test)]
+    pub(super) fn instantiate_impl_method_with_subst(
+        &self,
+        imp: &HirImpl,
+        receiver: &HirExpr,
+        receiver_ty: &Type,
+        method_name: &str,
+        subst: HashMap<GenericParamId, Type>,
+        receiver_adjustment: ReceiverAdjustment,
+    ) -> Option<SelectedMethod> {
+        let method_func = self.impl_method(imp, method_name)?;
+        self.instantiate_impl_method_func(
+            imp,
+            receiver,
+            receiver_ty,
+            method_func,
+            method_name,
+            subst,
+            receiver_adjustment,
+        )
+    }
+
     pub(super) fn instantiate_method_function_with_subst(
         &self,
         imp: &HirImpl,
         receiver: &HirExpr,
         receiver_ty: &Type,
-        mut method_func: HirFunction,
+        method_func: &HirFunction,
         trait_member_id: Option<DefId>,
         inherited_trait_default: bool,
         mut subst: HashMap<GenericParamId, Type>,
@@ -100,6 +123,8 @@ impl<'a> SelectionService<'a> {
             }
         }
 
+        let pending_impl_bounds = self.impl_bound_obligations(imp, &subst)?;
+        let mut method_func = Self::clone_function_signature(method_func);
         for param in &mut method_func.params {
             param.ty = param.ty.substitute_generics(&subst);
         }
@@ -108,7 +133,6 @@ impl<'a> SelectionService<'a> {
                 self_param.ty = receiver_ty.clone();
             }
         }
-        let pending_impl_bounds = self.impl_bound_obligations(imp, &subst)?;
         let owner_generic_params: Vec<GenericParamId> =
             imp.type_generics.iter().map(|decl| decl.id).collect();
         let associated_types = imp
@@ -179,7 +203,6 @@ impl<'a> SelectionService<'a> {
             substituted_params: method_func.params[param_start..].to_vec(),
             return_type: method_func.ret_type.clone(),
             function: Some(method_func),
-            impl_def: Some(imp.clone()),
             target,
             origin,
             receiver_adjustment,
@@ -193,19 +216,20 @@ impl<'a> SelectionService<'a> {
     pub(super) fn instantiate_constructor_member_with_subst(
         &self,
         imp: &HirImpl,
-        mut method_func: HirFunction,
+        method_func: &HirFunction,
         trait_member_id: DefId,
         subst: HashMap<GenericParamId, Type>,
     ) -> Option<SelectedConstructorMember> {
-        if function_has_receiver(&method_func) {
+        if function_has_receiver(method_func) {
             return None;
         }
+        let pending_impl_bounds = self.impl_bound_obligations(imp, &subst)?;
+        let mut method_func = Self::clone_function_signature(method_func);
         for param in &mut method_func.params {
             param.ty = param.ty.substitute_generics(&subst);
         }
         method_func.ret_type = method_func.ret_type.substitute_generics(&subst);
         Self::substitute_function_generic_bounds(&mut method_func, &subst);
-        let pending_impl_bounds = self.impl_bound_obligations(imp, &subst)?;
         let owner_generic_params = imp
             .type_generics
             .iter()
@@ -243,7 +267,6 @@ impl<'a> SelectionService<'a> {
             substituted_params: method_func.params.clone(),
             return_type: method_func.ret_type.clone(),
             function: method_func,
-            impl_def: imp.clone(),
             target,
             pending_impl_bounds,
             owner_substitution: subst,
@@ -292,7 +315,6 @@ impl<'a> SelectionService<'a> {
             substituted_params: method_func.params[param_start..].to_vec(),
             return_type: method_func.ret_type.clone(),
             function: Some(method_func),
-            impl_def: None,
             target,
             origin: SelectedOrigin::CurrentTrait { trait_id },
             receiver_adjustment: ReceiverAdjustment::None,

@@ -143,8 +143,8 @@ impl<'a> SelectionService<'a> {
                 ),
             }
         })?;
-        let mut method_func = if let Some(method) = trait_def.methods.get(method_name).cloned() {
-            method
+        let mut method_func = if let Some(method) = trait_def.methods.get(method_name) {
+            Self::clone_function_signature(method)
         } else {
             let sig = trait_def.signatures.get(method_name).ok_or_else(|| {
                 SelectionDiagnostic::SelectedTargetMissing {
@@ -206,7 +206,6 @@ impl<'a> SelectionService<'a> {
         Ok(SelectedMethod {
             receiver,
             function: Some(method_func),
-            impl_def: None,
             target,
             origin: SelectedOrigin::UnresolvedGeneric { trait_id },
             receiver_adjustment: ReceiverAdjustment::None,
@@ -240,9 +239,8 @@ impl<'a> SelectionService<'a> {
             .methods
             .values()
             .find(|method| method.id == member_id)
-            .cloned()
         {
-            method
+            Self::clone_function_signature(method)
         } else {
             let signature = trait_def
                 .signatures
@@ -293,7 +291,6 @@ impl<'a> SelectionService<'a> {
         Ok(SelectedMethod {
             receiver,
             function: Some(method_func),
-            impl_def: None,
             target: HirMethodCallTarget::trait_method(
                 trait_id,
                 member_id,
@@ -328,8 +325,8 @@ impl<'a> SelectionService<'a> {
             let candidate_ty = normalize(&candidate.expr.ty);
 
             let mut candidates = self
-                .impls
-                .values()
+                .impl_ids_for_trait(index_trait_id)
+                .filter_map(|id| self.impls.get(&id))
                 .filter_map(|imp| {
                     if imp.trait_id != Some(index_trait_id)
                         || !self.impl_matches_receiver_type(imp, &candidate_ty)
@@ -339,7 +336,7 @@ impl<'a> SelectionService<'a> {
                     let method = self.impl_method_for_trait_member(imp, index_member_id)?;
                     let receiver_adjustment = self.method_self_type_adjustment(
                         imp,
-                        &method.function,
+                        method.function,
                         &candidate_ty,
                         candidate.can_autoref_mut,
                     )?;

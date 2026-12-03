@@ -71,8 +71,11 @@ impl SelectionService<'_> {
                     selected.retain(|selected| {
                         (!matches!(ty, Type::Reference { .. })
                             || selected.pending_impl_bounds.is_empty())
-                            && selected.impl_def.as_ref().is_none_or(|imp| {
-                                match &imp.receiver_pattern {
+                            && selected
+                                .target
+                                .impl_id()
+                                .and_then(|id| self.impl_by_id(id))
+                                .is_none_or(|imp| match &imp.receiver_pattern {
                                     crate::hir::HirImplReceiverPattern::Exact(pattern) => {
                                         super::type_pattern_matches(
                                             pattern,
@@ -81,8 +84,7 @@ impl SelectionService<'_> {
                                         )
                                     }
                                     _ => true,
-                                }
-                            })
+                                })
                             && selected.target.trait_id() == Some(trait_id)
                             && match &selected.target.target {
                                 crate::hir::HirSelectedMethodTarget::ImplMethod {

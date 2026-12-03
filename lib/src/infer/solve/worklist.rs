@@ -145,6 +145,7 @@ pub(super) fn solve_constraints_in_place_mode(
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     traits: &HashMap<DefId, crate::hir::HirTrait>,
+    selection_index: &crate::selection::SelectionIndex,
     language_items: &LanguageItems<DefId>,
     finalize_pending: bool,
     owners: Option<&HashSet<ConstraintOwner>>,
@@ -282,9 +283,10 @@ pub(super) fn solve_constraints_in_place_mode(
                 let normalization_env = engine.shared_normalization_env();
                 // Impl projections whose base was inferred late
                 // (`&<String as Index Range>::Output`) reduce here as well.
-                let projections = crate::selection::SelectionService::new(
+                let projections = crate::selection::SelectionService::with_index(
                     traits,
                     impls,
+                    selection_index,
                     builtin_traits.sized,
                     None,
                     &owner_bounds,
@@ -405,9 +407,10 @@ pub(super) fn solve_constraints_in_place_mode(
                         let generic_impl =
                             crate::type_services::visit::type_any(concrete_ty, |ty| {
                                 matches!(ty, Type::Generic(_))
-                            }) && crate::selection::SelectionService::new(
+                            }) && crate::selection::SelectionService::with_index(
                                 traits,
                                 impls,
+                                selection_index,
                                 builtin_traits.sized,
                                 None,
                                 &owner_bounds,

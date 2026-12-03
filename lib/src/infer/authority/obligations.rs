@@ -76,6 +76,7 @@ pub(in crate::infer) fn authority_obligations(
 
 pub(in crate::infer) fn run_authority_obligation(
     hir: &mut PartialHir,
+    selection_index: &crate::selection::SelectionIndex,
     obligation: &mut AuthorityObligation,
     strict: bool,
     try_strict: bool,
@@ -108,6 +109,7 @@ pub(in crate::infer) fn run_authority_obligation(
         | AuthorityObligationKind::TryBranch
         | AuthorityObligationKind::FromResidual => materialize_authority_site(
             hir,
+            selection_index,
             obligation.owner,
             obligation.site.clone().expect("selection obligation site"),
             strict,

@@ -3,13 +3,11 @@ use super::*;
 impl<'a> SelectionService<'a> {
     pub(super) fn impl_receiver_substitution(
         &self,
-        imp: &HirImpl,
+        imp: &'a HirImpl,
         method_name: &str,
         receiver_ty: &Type,
     ) -> Option<HashMap<GenericParamId, Type>> {
-        if self.impl_method(imp, method_name).is_none() {
-            return None;
-        }
+        self.impl_method(imp, method_name)?;
         impl_receiver_pattern_substitution(imp, receiver_ty, self.impls.values())
     }
 

@@ -146,8 +146,10 @@ fn strict_materialization_rejects_targetless_renamed_method_call() {
         .iter_mut()
         .find(|obligation| obligation.kind != authority::AuthorityObligationKind::Propagation)
         .expect("targetless method call must register an authority obligation");
-    let errors = authority::run_authority_obligation(&mut partial, obligation, true, true)
-        .expect_err("strict inference must reject targetless method dispatch");
+    let selection_index = crate::selection::SelectionIndex::build(&partial.traits, &partial.impls);
+    let errors =
+        authority::run_authority_obligation(&mut partial, &selection_index, obligation, true, true)
+            .expect_err("strict inference must reject targetless method dispatch");
     assert!(errors.iter().any(|error| {
         error
             .message

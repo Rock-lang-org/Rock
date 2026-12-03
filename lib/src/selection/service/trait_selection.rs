@@ -62,7 +62,7 @@ impl<'a> SelectionService<'a> {
             let Some(method) = self.impl_method_for_trait_member(imp, member_id) else {
                 return false;
             };
-            self.method_self_type_adjustment(imp, &method.function, receiver_ty, false)
+            self.method_self_type_adjustment(imp, method.function, receiver_ty, false)
                 .is_some()
         })
         .and_then(|imp| {
@@ -78,7 +78,7 @@ impl<'a> SelectionService<'a> {
                     ),
                 })?;
             let receiver_adjustment = self
-                .method_self_type_adjustment(imp, &method.function, receiver_ty, false)
+                .method_self_type_adjustment(imp, method.function, receiver_ty, false)
                 .ok_or_else(|| SelectionDiagnostic::ReceiverMismatch {
                     operation: method_name.to_string(),
                     receiver: receiver_ty.clone(),
@@ -118,7 +118,7 @@ impl<'a> SelectionService<'a> {
     /// Infer a bound's arguments from a unique, fully applicable receiver impl.
     /// This supplies callback input types before lowering an inline lambda body.
     pub fn infer_trait_arguments(&self, receiver_ty: &Type, trait_id: DefId) -> Option<Vec<Type>> {
-        let mut candidates = self.impl_ids_in_order().filter_map(|id| {
+        let mut candidates = self.impl_ids_for_trait(trait_id).filter_map(|id| {
             let imp = self.impls.get(&id)?;
             if imp.trait_id != Some(trait_id) {
                 return None;
@@ -145,8 +145,7 @@ impl<'a> SelectionService<'a> {
         trait_args: &[Type],
     ) -> Result<&'a HirImpl, SelectionDiagnostic> {
         self.unique_matching_impl(
-            self.impl_ids_in_order()
-                .into_iter()
+            self.impl_ids_for_trait(trait_id)
                 .filter_map(|id| self.impls.get(&id))
                 .filter(|imp| {
                     self.impl_matches_trait_ref_strict(imp, receiver_ty, trait_id, Some(trait_args))
@@ -175,13 +174,13 @@ impl<'a> SelectionService<'a> {
             },
         )?;
         let mut candidates = self
-            .impl_ids_in_order()
+            .impl_ids_for_trait(trait_id)
             .filter_map(|id| self.impls.get(&id))
             .filter_map(|imp| {
                 let subst =
                     self.impl_trait_ref_substitution(imp, owner_ty, trait_id, Some(trait_args))?;
                 let method = self.impl_method_for_trait_member(imp, member_id)?;
-                if function_has_receiver(&method.function) {
+                if function_has_receiver(method.function) {
                     return None;
                 }
                 self.instantiate_method_function_with_subst(
@@ -199,18 +198,20 @@ impl<'a> SelectionService<'a> {
             .collect::<Vec<_>>();
         candidates.sort_by_key(|candidate| candidate.0);
         candidates.dedup_by_key(|candidate| candidate.0);
-        match candidates.as_slice() {
-            [(_, selected)] => Ok(selected.clone()),
-            [] => Err(SelectionDiagnostic::NoImplementation {
-                operation: method_name.to_string(),
-                receiver: owner_ty.clone(),
-            }),
-            _ => Err(SelectionDiagnostic::AmbiguousCandidates {
-                operation: method_name.to_string(),
-                receiver: owner_ty.clone(),
-                candidates: candidates.iter().map(|(impl_id, _)| *impl_id).collect(),
-            }),
+        if candidates.len() == 1 {
+            return Ok(candidates.pop().expect("one candidate").1);
         }
+        if candidates.is_empty() {
+            return Err(SelectionDiagnostic::NoImplementation {
+                operation: method_name.to_string(),
+                receiver: owner_ty.clone(),
+            });
+        }
+        Err(SelectionDiagnostic::AmbiguousCandidates {
+            operation: method_name.to_string(),
+            receiver: owner_ty.clone(),
+            candidates: candidates.iter().map(|(impl_id, _)| *impl_id).collect(),
+        })
     }
 
     pub fn select_constructor_trait_member(
@@ -227,7 +228,7 @@ impl<'a> SelectionService<'a> {
             },
         )?;
         let mut candidates = self
-            .impl_ids_in_order()
+            .impl_ids_for_trait(trait_id)
             .filter_map(|id| self.impls.get(&id))
             .filter_map(|imp| {
                 let mut subst = constructor_target_substitution(&imp.receiver_pattern, target)?;
@@ -251,7 +252,7 @@ impl<'a> SelectionService<'a> {
                     return None;
                 }
                 let method = self.impl_method_for_trait_member(imp, member_id)?;
-                if function_has_receiver(&method.function) {
+                if function_has_receiver(method.function) {
                     return None;
                 }
                 self.instantiate_constructor_member_with_subst(
@@ -265,20 +266,22 @@ impl<'a> SelectionService<'a> {
             .collect::<Vec<_>>();
         candidates.sort_by_key(|candidate| candidate.0);
         candidates.dedup_by_key(|candidate| candidate.0);
-        match candidates.as_slice() {
-            [(_, selected)] => Ok(selected.clone()),
-            [] => Err(SelectionDiagnostic::NoImplementation {
+        if candidates.len() == 1 {
+            return Ok(candidates.pop().expect("one candidate").1);
+        }
+        if candidates.is_empty() {
+            return Err(SelectionDiagnostic::NoImplementation {
                 operation: method_name.to_string(),
                 receiver: target.clone(),
-            }),
-            _ => Err(SelectionDiagnostic::AmbiguousCandidates {
-                operation: format!(
-                    "{method_name} (upstream coherence invariant violation: overlapping constructor impls reached selection)"
-                ),
-                receiver: target.clone(),
-                candidates: candidates.iter().map(|(impl_id, _)| *impl_id).collect(),
-            }),
+            });
         }
+        Err(SelectionDiagnostic::AmbiguousCandidates {
+            operation: format!(
+                "{method_name} (upstream coherence invariant violation: overlapping constructor impls reached selection)"
+            ),
+            receiver: target.clone(),
+            candidates: candidates.iter().map(|(impl_id, _)| *impl_id).collect(),
+        })
     }
 
     pub fn infer_constructor_target_for_applied_type(
@@ -288,7 +291,7 @@ impl<'a> SelectionService<'a> {
         trait_args: &[Type],
     ) -> Result<Option<Type>, SelectionDiagnostic> {
         let mut candidates = self
-            .impl_ids_in_order()
+            .impl_ids_for_trait(trait_id)
             .filter_map(|id| self.impls.get(&id))
             .filter_map(|imp| {
                 if imp.trait_id != Some(trait_id) || imp.trait_arg_types.len() != trait_args.len() {
@@ -324,11 +327,10 @@ impl<'a> SelectionService<'a> {
         mut predicate: F,
     ) -> Result<&'a HirImpl, SelectionDiagnostic>
     where
-        F: FnMut(&HirImpl) -> bool,
+        F: FnMut(&'a HirImpl) -> bool,
     {
         self.unique_matching_impl(
-            self.impl_ids_in_order()
-                .into_iter()
+            self.impl_ids_for_trait(trait_id)
                 .filter_map(|id| self.impls.get(&id))
                 .filter(|imp| {
                     self.impl_matches_trait_ref(imp, receiver_ty, trait_id, trait_args)
