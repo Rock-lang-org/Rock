@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use crate::hir::AcceptedHirImpl as HirImpl;
 use crate::macro_expansion::exports::macro_path_segments;
 use crate::macro_expansion::proc_macro::ProcMacroArtifact;
 use crate::macro_expansion::{MacroKey, MacroOrigin};
@@ -92,8 +91,10 @@ impl CrateContext {
         self.extern_crates.iter()
     }
 
-    pub(crate) fn impl_body_provider(&self, imp: &HirImpl) -> Option<ExternCrateRef<'_>> {
-        self.extern_crates().find(|dep| dep.provides_impl_body(imp))
+    pub(crate) fn extern_crate_arcs(
+        &self,
+    ) -> impl Iterator<Item = std::sync::Arc<ExternCrateRecord>> + '_ {
+        self.extern_crates.iter_arcs()
     }
 
     pub(crate) fn proc_macro_artifacts(&self) -> impl Iterator<Item = &ProcMacroArtifact> + '_ {

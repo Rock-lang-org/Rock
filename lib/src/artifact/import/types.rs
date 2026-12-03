@@ -84,8 +84,19 @@ impl ArtifactCrateInterface {
             .collect()
     }
 
+    pub(crate) fn function_item(&self, id: DefId) -> Option<(String, HirFunction)> {
+        self.functions.get(&id).map(|function| {
+            let name = self.definition_name(function.id, &function.name);
+            (name, hir_function_from_interface(function))
+        })
+    }
+
     pub(crate) fn impl_items(&self) -> Vec<HirImpl> {
         self.impls.values().map(hir_impl_from_interface).collect()
+    }
+
+    pub(crate) fn impl_item(&self, id: DefId) -> Option<HirImpl> {
+        self.impls.get(&id).map(hir_impl_from_interface)
     }
 
     pub(crate) fn extern_items(&self) -> Vec<HirExtern> {
