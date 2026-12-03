@@ -300,15 +300,7 @@ pub(crate) fn remap_expr_child_locations<P: crate::hir::HirPhase>(
     type_validator: &ProductNominalTypeValidator,
     depth: usize,
 ) -> Result<(), String> {
-    let mut local_scope = BTreeSet::new();
-    super::body_remap::remap_expr_child_locations_with_scope(
-        expr,
-        remap,
-        validator,
-        type_validator,
-        &mut local_scope,
-        depth,
-    )
+    super::body_remap::remap_expr_child_locations(expr, remap, validator, type_validator, depth)
 }
 
 // The tools report resolved paths: Darwin's temp dir is a symlink into

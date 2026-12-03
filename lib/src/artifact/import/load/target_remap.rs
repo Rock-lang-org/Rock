@@ -1,3 +1,4 @@
+#[cfg(test)]
 use std::collections::BTreeSet;
 
 use super::child_location_validator::{
@@ -9,11 +10,23 @@ use super::ProductIdentityRemap;
 use crate::artifact::ProductDefId;
 use crate::hir::HirMethodCallTarget;
 
+#[cfg(test)]
 pub(super) fn remap_var_target_child_location(
     reference: &mut crate::hir::HirVarRef,
     remap: &ProductIdentityRemap,
     validator: &ProductNominalTypeValidator,
     local_scope: &BTreeSet<crate::ids::HirLocalId>,
+) -> Result<(), String> {
+    remap_var_target_child_location_with_scope(reference, remap, validator, |id| {
+        local_scope.contains(id)
+    })
+}
+
+pub(super) fn remap_var_target_child_location_with_scope(
+    reference: &mut crate::hir::HirVarRef,
+    remap: &ProductIdentityRemap,
+    validator: &ProductNominalTypeValidator,
+    contains_local: impl Fn(&crate::ids::HirLocalId) -> bool,
 ) -> Result<(), String> {
     match &mut reference.target {
         crate::hir::HirVarTarget::Function(id) => {
@@ -33,7 +46,7 @@ pub(super) fn remap_var_target_child_location(
             ));
         }
         crate::hir::HirVarTarget::Local(id) => {
-            if !local_scope.contains(id) {
+            if !contains_local(id) {
                 return Err(format!(
                     "Product artifact references unknown local var target {:?}",
                     id
@@ -44,11 +57,11 @@ pub(super) fn remap_var_target_child_location(
     Ok(())
 }
 
-pub(super) fn remap_call_target_child_location(
+pub(super) fn remap_call_target_child_location_with_scope(
     target: &mut crate::hir::HirCallTarget,
     remap: &ProductIdentityRemap,
     validator: &ProductNominalTypeValidator,
-    local_ids: &BTreeSet<crate::ids::HirLocalId>,
+    contains_local: impl Fn(&crate::ids::HirLocalId) -> bool,
 ) -> Result<(), String> {
     match target {
         crate::hir::HirCallTarget::Function(id) => {
@@ -62,7 +75,7 @@ pub(super) fn remap_call_target_child_location(
             *id = remap.def_id(product_id)?;
         }
         crate::hir::HirCallTarget::Local(id) => {
-            if !local_ids.contains(id) {
+            if !contains_local(id) {
                 return Err(format!(
                     "Product artifact references unknown local call target {:?}",
                     id

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
 use super::child_location_validator::{
     ProductChildLocationValidator, MAX_ARTIFACT_HIR_REMAP_DEPTH,
@@ -6,11 +6,60 @@ use super::child_location_validator::{
 use super::generic_remap::{remap_generic_bounds, remap_generic_param_decls, remap_type_def_ids};
 use super::nominal_validator::ProductNominalTypeValidator;
 use super::target_remap::{
-    remap_call_target_child_location, remap_method_target_child_location,
-    remap_pattern_child_locations, remap_var_target_child_location,
+    remap_call_target_child_location_with_scope, remap_method_target_child_location,
+    remap_pattern_child_locations, remap_var_target_child_location_with_scope,
 };
 use super::ProductIdentityRemap;
 use crate::artifact::ProductDefId;
+
+#[derive(Default)]
+struct LocalScope {
+    active: HashSet<crate::ids::HirLocalId>,
+    undo: Vec<crate::ids::HirLocalId>,
+}
+
+impl LocalScope {
+    fn insert(&mut self, id: crate::ids::HirLocalId) {
+        if self.active.insert(id) {
+            self.undo.push(id);
+        }
+    }
+
+    fn contains(&self, id: &crate::ids::HirLocalId) -> bool {
+        self.active.contains(id)
+    }
+
+    fn checkpoint(&self) -> usize {
+        self.undo.len()
+    }
+
+    fn rollback(&mut self, mark: usize) {
+        while self.undo.len() > mark {
+            if let Some(id) = self.undo.pop() {
+                self.active.remove(&id);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+pub(super) fn remap_expr_child_locations<P: crate::hir::HirPhase>(
+    expr: &mut crate::hir::HirExprFor<P>,
+    remap: &ProductIdentityRemap,
+    validator: &ProductChildLocationValidator,
+    type_validator: &ProductNominalTypeValidator,
+    depth: usize,
+) -> Result<(), String> {
+    let mut local_scope = LocalScope::default();
+    remap_expr_child_locations_with_scope(
+        expr,
+        remap,
+        validator,
+        type_validator,
+        &mut local_scope,
+        depth,
+    )
+}
 
 pub(super) fn remap_function_child_locations<P: crate::hir::HirPhase>(
     function: &mut crate::hir::HirFunctionFor<P>,
@@ -18,7 +67,7 @@ pub(super) fn remap_function_child_locations<P: crate::hir::HirPhase>(
     validator: &ProductChildLocationValidator,
     type_validator: &ProductNominalTypeValidator,
 ) -> Result<(), String> {
-    let mut local_scope = BTreeSet::new();
+    let mut local_scope = LocalScope::default();
     for param in &function.params {
         local_scope.insert(param.local_id);
     }
@@ -39,10 +88,7 @@ pub(super) fn remap_function_child_locations<P: crate::hir::HirPhase>(
     )
 }
 
-fn add_pattern_local_ids(
-    pattern: &crate::hir::HirPattern,
-    local_scope: &mut BTreeSet<crate::ids::HirLocalId>,
-) {
+fn add_pattern_local_ids(pattern: &crate::hir::HirPattern, local_scope: &mut LocalScope) {
     match pattern {
         crate::hir::HirPattern::Binding { local_id, .. } => {
             local_scope.insert(*local_id);
@@ -70,7 +116,7 @@ fn remap_block_child_locations<P: crate::hir::HirPhase>(
     remap: &ProductIdentityRemap,
     validator: &ProductChildLocationValidator,
     type_validator: &ProductNominalTypeValidator,
-    local_scope: &mut BTreeSet<crate::ids::HirLocalId>,
+    local_scope: &mut LocalScope,
     depth: usize,
 ) -> Result<(), String> {
     if depth > MAX_ARTIFACT_HIR_REMAP_DEPTH {
@@ -89,7 +135,7 @@ fn remap_stmt_child_locations<P: crate::hir::HirPhase>(
     remap: &ProductIdentityRemap,
     validator: &ProductChildLocationValidator,
     type_validator: &ProductNominalTypeValidator,
-    local_scope: &mut BTreeSet<crate::ids::HirLocalId>,
+    local_scope: &mut LocalScope,
     depth: usize,
 ) -> Result<(), String> {
     match stmt {
@@ -134,12 +180,12 @@ fn remap_stmt_child_locations<P: crate::hir::HirPhase>(
     }
 }
 
-pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
+fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
     expr: &mut crate::hir::HirExprFor<P>,
     remap: &ProductIdentityRemap,
     validator: &ProductChildLocationValidator,
     type_validator: &ProductNominalTypeValidator,
-    local_scope: &mut BTreeSet<crate::ids::HirLocalId>,
+    local_scope: &mut LocalScope,
     depth: usize,
 ) -> Result<(), String> {
     use crate::hir::HirExprKindFor;
@@ -160,7 +206,9 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
         | HirExprKindFor::Unit
         | HirExprKindFor::Var(_) => Ok(()),
         HirExprKindFor::ResolvedVar(reference) => {
-            remap_var_target_child_location(reference, remap, type_validator, local_scope)
+            remap_var_target_child_location_with_scope(reference, remap, type_validator, |id| {
+                local_scope.contains(id)
+            })
         }
         HirExprKindFor::ArrayLiteral(values) | HirExprKindFor::TupleLiteral(values) => {
             for value in values {
@@ -245,7 +293,9 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
                 ) if target.method.method_id() == Some(*callee_id)
             );
             if let Some(target) = target {
-                remap_call_target_child_location(target, remap, type_validator, local_scope)?;
+                remap_call_target_child_location_with_scope(target, remap, type_validator, |id| {
+                    local_scope.contains(id)
+                })?;
             }
             if authorized_static_callee {
                 let Some(crate::hir::HirCallTarget::StaticMethod(target)) = target.as_ref() else {
@@ -334,7 +384,9 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
             }
 
             if let Some(target) = P::residual_authority_mut(from_residual_target) {
-                remap_call_target_child_location(target, remap, type_validator, local_scope)?;
+                remap_call_target_child_location_with_scope(target, remap, type_validator, |id| {
+                    local_scope.contains(id)
+                })?;
             }
 
             let product_control_flow = ProductDefId::from(*control_flow_enum);
@@ -435,25 +487,27 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
                 local_scope,
                 depth + 1,
             )?;
-            let mut then_scope = local_scope.clone();
+            let mark = local_scope.checkpoint();
             remap_block_child_locations(
                 then_branch,
                 remap,
                 validator,
                 type_validator,
-                &mut then_scope,
+                local_scope,
                 depth + 1,
             )?;
+            local_scope.rollback(mark);
             if let Some(else_branch) = else_branch {
-                let mut else_scope = local_scope.clone();
+                let mark = local_scope.checkpoint();
                 remap_block_child_locations(
                     else_branch,
                     remap,
                     validator,
                     type_validator,
-                    &mut else_scope,
+                    local_scope,
                     depth + 1,
                 )?;
+                local_scope.rollback(mark);
             }
             Ok(())
         }
@@ -467,7 +521,7 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
                 depth + 1,
             )?;
             for arm in arms {
-                let mut arm_scope = local_scope.clone();
+                let mark = local_scope.checkpoint();
                 remap_pattern_child_locations(
                     &mut arm.pattern,
                     remap,
@@ -475,14 +529,14 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
                     type_validator,
                     depth + 1,
                 )?;
-                add_pattern_local_ids(&arm.pattern, &mut arm_scope);
+                add_pattern_local_ids(&arm.pattern, local_scope);
                 if let Some(guard) = &mut arm.guard {
                     remap_expr_child_locations_with_scope(
                         guard,
                         remap,
                         validator,
                         type_validator,
-                        &mut arm_scope,
+                        local_scope,
                         depth + 1,
                     )?;
                 }
@@ -491,9 +545,10 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
                     remap,
                     validator,
                     type_validator,
-                    &mut arm_scope,
+                    local_scope,
                     depth + 1,
                 )?;
+                local_scope.rollback(mark);
             }
             Ok(())
         }
@@ -506,15 +561,17 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
                 local_scope,
                 depth + 1,
             )?;
-            let mut body_scope = local_scope.clone();
-            remap_block_child_locations(
+            let mark = local_scope.checkpoint();
+            let result = remap_block_child_locations(
                 body,
                 remap,
                 validator,
                 type_validator,
-                &mut body_scope,
+                local_scope,
                 depth + 1,
-            )
+            );
+            local_scope.rollback(mark);
+            result
         }
         HirExprKindFor::For {
             local_id,
@@ -530,36 +587,40 @@ pub(super) fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
                 local_scope,
                 depth + 1,
             )?;
-            let mut body_scope = local_scope.clone();
-            body_scope.insert(*local_id);
-            remap_block_child_locations(
+            let mark = local_scope.checkpoint();
+            local_scope.insert(*local_id);
+            let result = remap_block_child_locations(
                 body,
                 remap,
                 validator,
                 type_validator,
-                &mut body_scope,
+                local_scope,
                 depth + 1,
-            )
+            );
+            local_scope.rollback(mark);
+            result
         }
         HirExprKindFor::Loop(body)
         | HirExprKindFor::Block(body)
         | HirExprKindFor::UnsafeBlock(body) => {
-            let mut body_scope = local_scope.clone();
-            remap_block_child_locations(
+            let mark = local_scope.checkpoint();
+            let result = remap_block_child_locations(
                 body,
                 remap,
                 validator,
                 type_validator,
-                &mut body_scope,
+                local_scope,
                 depth + 1,
-            )
+            );
+            local_scope.rollback(mark);
+            result
         }
         HirExprKindFor::Lambda {
             params,
             body,
             captures,
         } => {
-            let mut lambda_scope = BTreeSet::new();
+            let mut lambda_scope = LocalScope::default();
             for param in params {
                 remap_type_def_ids(&mut param.ty, remap, type_validator)?;
                 lambda_scope.insert(param.local_id);

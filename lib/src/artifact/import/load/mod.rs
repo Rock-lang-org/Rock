@@ -238,7 +238,7 @@ impl CrateContext {
         // Stage only newly minted crate-ID mappings so rollback on error never
         // clones previously loaded ExternCrateRecords.
         let (remap, staged_ids) = ProductIdentityRemap::from_products(self, &products)?;
-        let extern_record = extern_crate_from_products(&products, &artifact_path, &remap, self)?;
+        let extern_record = extern_crate_from_products(products, &artifact_path, &remap, self)?;
         timer.lap("extern/remap");
         let mut staged_context = context.as_deref().cloned();
         intern_loaded_extern_crate_types(&extern_record, staged_context.as_mut())?;

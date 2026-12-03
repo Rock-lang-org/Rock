@@ -29,6 +29,16 @@ pub(super) fn remap_function_interface_id(
     remap: &ProductIdentityRemap,
     type_validator: &ProductNominalTypeValidator,
 ) -> Result<ProductFunctionInterface, String> {
+    remap_function_interface_id_mut(&mut function, id, remap, type_validator)?;
+    Ok(function)
+}
+
+fn remap_function_interface_id_mut(
+    function: &mut ProductFunctionInterface,
+    id: ProductDefId,
+    remap: &ProductIdentityRemap,
+    type_validator: &ProductNominalTypeValidator,
+) -> Result<(), String> {
     if let Some(summary) = &function.constant_arithmetic {
         summary.validate(function.params.len())?;
     }
@@ -39,7 +49,7 @@ pub(super) fn remap_function_interface_id(
         remap_type_def_ids(param, remap, type_validator)?;
     }
     remap_type_def_ids(&mut function.ret_type, remap, type_validator)?;
-    Ok(function)
+    Ok(())
 }
 
 pub(super) fn remap_struct_interface_id(
@@ -117,7 +127,7 @@ pub(super) fn remap_trait_interface_ids(
     remap_predicates(&mut trait_def.predicates, remap, type_validator)?;
     for method in trait_def.methods.values_mut() {
         let method_id = ProductDefId::from(method.id);
-        *method = remap_function_interface_id(method.clone(), method_id, remap, type_validator)?;
+        remap_function_interface_id_mut(method, method_id, remap, type_validator)?;
     }
     for sig in trait_def.signatures.values_mut() {
         sig.id = remap.def_id(ProductDefId::from(sig.id))?;
@@ -161,7 +171,7 @@ pub(super) fn remap_impl_interface_ids(
     remap_generic_bounds(&mut imp.bounds, remap, type_validator)?;
     for method in imp.methods.values_mut() {
         let method_id = ProductDefId::from(method.id);
-        *method = remap_function_interface_id(method.clone(), method_id, remap, type_validator)?;
+        remap_function_interface_id_mut(method, method_id, remap, type_validator)?;
     }
     Ok(imp)
 }
