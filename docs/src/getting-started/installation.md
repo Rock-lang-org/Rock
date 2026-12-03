@@ -17,7 +17,7 @@ LLVM 18 is statically linked, so end users do not need to install LLVM. The exec
 
 Install the linker for your platform yourself; the installer never invokes `sudo` or installs operating-system packages. Neither Rust nor LLVM is required to use a binary release.
 
-- **Ubuntu 24.04:** `sudo apt install build-essential curl ca-certificates`.
+- **Ubuntu 24.04:** `sudo apt install build-essential curl ca-certificates`. Optionally install `mold` or `lld` for faster linking; Rock uses it automatically (see [Tooling](../reference/tooling.md)).
 - **macOS:** `xcode-select --install` for the Command Line Tools. `curl` and `shasum` ship with macOS.
 - **Windows:** install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the "Desktop development with C++" workload, and run Rock from a "Developer PowerShell" or "x64 Native Tools" prompt so `link.exe` and its libraries are found. `curl.exe` ships with Windows 10 1803 and later.
 

@@ -61,6 +61,9 @@ pub(crate) struct CodeGen<'ctx> {
     /// Wrapper thunks used when a named function is passed as a first-class value.
     function_value_wrappers:
         HashMap<(String, TypeId, Option<MirCallableSignature>), FunctionValue<'ctx>>,
+    /// Target machine built once by `configure_target` and reused for object
+    /// emission.
+    target_machine: Option<output::ConfiguredTarget>,
 }
 
 impl<'ctx> CodeGen<'ctx> {
@@ -86,6 +89,7 @@ impl<'ctx> CodeGen<'ctx> {
             nominal_layouts: NominalLayouts::default(),
             current_function: None,
             function_value_wrappers: HashMap::new(),
+            target_machine: None,
         }
     }
 

@@ -4,9 +4,10 @@
 //! selected compilation target.
 
 use std::ffi::OsString;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Once;
+use std::sync::{Once, OnceLock};
 
 use inkwell::passes::PassBuilderOptions;
 use inkwell::targets::{
@@ -71,14 +72,27 @@ fn target_machine(
         })
 }
 
+/// The target machine for one compilation, with the optimization level it was
+/// built for.
+pub(super) struct ConfiguredTarget {
+    machine: TargetMachine,
+    opt_level: OptimizationLevel,
+}
+
 impl<'ctx> CodeGen<'ctx> {
-    /// Stamp the module with the target triple and data layout, so emitted IR
-    /// and layout-dependent constants agree with object emission.
-    pub(crate) fn configure_target(&self, target: &Target) -> Result<(), CodegenError> {
-        let machine = target_machine(target, OptimizationLevel::None)?;
+    /// Build the target machine and stamp the module with its triple and data
+    /// layout, so emitted IR and layout-dependent constants agree with object
+    /// emission. The machine is kept for `write_object`.
+    pub(crate) fn configure_target(
+        &mut self,
+        target: &Target,
+        opt_level: OptimizationLevel,
+    ) -> Result<(), CodegenError> {
+        let machine = target_machine(target, opt_level)?;
         self.module.set_triple(&machine.get_triple());
         self.module
             .set_data_layout(&machine.get_target_data().get_data_layout());
+        self.target_machine = Some(ConfiguredTarget { machine, opt_level });
         Ok(())
     }
 
@@ -94,28 +108,25 @@ impl<'ctx> CodeGen<'ctx> {
         self.module.print_to_string().to_string()
     }
 
-    /// Compile to an object file for `target`.
-    pub(crate) fn write_object(
-        &self,
-        path: &Path,
-        target: &Target,
-        opt_level: OptimizationLevel,
-    ) -> Result<(), CodegenError> {
-        let machine = target_machine(target, opt_level)?;
-        self.module.set_triple(&machine.get_triple());
-        self.module
-            .set_data_layout(&machine.get_target_data().get_data_layout());
+    /// Compile to an object file for the target set by `configure_target`.
+    pub(crate) fn write_object(&self, path: &Path) -> Result<(), CodegenError> {
+        let ConfiguredTarget { machine, opt_level } =
+            self.target_machine.as_ref().ok_or_else(|| {
+                CodegenError::toolchain(
+                    "object emission requested before the target was configured",
+                )
+            })?;
 
         // Run optimization passes (skip at O0 — saves time without losing correctness)
-        if opt_level != OptimizationLevel::None {
-            let passes = match opt_level {
-                OptimizationLevel::None => unreachable!(),
-                OptimizationLevel::Less => "default<O1>",
-                OptimizationLevel::Default => "default<O2>",
-                OptimizationLevel::Aggressive => "default<O3>",
-            };
+        let passes = match opt_level {
+            OptimizationLevel::None => None,
+            OptimizationLevel::Less => Some("default<O1>"),
+            OptimizationLevel::Default => Some("default<O2>"),
+            OptimizationLevel::Aggressive => Some("default<O3>"),
+        };
+        if let Some(passes) = passes {
             self.module
-                .run_passes(passes, &machine, PassBuilderOptions::create())
+                .run_passes(passes, machine, PassBuilderOptions::create())
                 .map_err(|e| CodegenError::toolchain(e.to_string()))?;
         }
 
@@ -129,26 +140,50 @@ impl<'ctx> CodeGen<'ctx> {
     /// # Arguments
     /// * `output_path` - Path to the output executable
     /// * `target` - Target the executable runs on
-    /// * `opt_level` - Optimization level (0-3)
     /// * `crate_objects` - List of object files from external crates to link
     pub(crate) fn write_executable(
         &self,
         output_path: &Path,
         target: &Target,
-        opt_level: OptimizationLevel,
         crate_objects: &[PathBuf],
     ) -> Result<(), CodegenError> {
         let link = linker_invocation(target, output_path)?;
         let obj_path = output_path.with_extension(target.object_extension());
-        self.write_object(&obj_path, target, opt_level)?;
+        self.write_object(&obj_path)?;
 
-        let mut cmd = Command::new(&link.program);
-        cmd.args(&link.leading)
-            .arg(&obj_path)
-            .args(crate_objects)
-            .args(&link.trailing);
+        let command = |fuse_ld: Option<&OsString>| {
+            let mut cmd = Command::new(&link.program);
+            cmd.args(&link.leading)
+                .args(fuse_ld)
+                .arg(&obj_path)
+                .args(crate_objects)
+                .args(&link.trailing);
+            cmd
+        };
 
-        let status = cmd.status().map_err(|e| {
+        // An auto-detected fast linker the driver may not accept is tried with
+        // captured output first; on failure the default linker runs as usual.
+        if let Some(FuseLd {
+            flag,
+            auto_detected: true,
+        }) = &link.fuse_ld
+        {
+            if let Ok(output) = command(Some(flag)).output() {
+                if output.status.success() {
+                    let _ = std::io::stdout().write_all(&output.stdout);
+                    let _ = std::io::stderr().write_all(&output.stderr);
+                    let _ = std::fs::remove_file(&obj_path);
+                    return Ok(());
+                }
+            }
+        }
+        let explicit_fuse_ld = link
+            .fuse_ld
+            .as_ref()
+            .filter(|fuse_ld| !fuse_ld.auto_detected)
+            .map(|fuse_ld| &fuse_ld.flag);
+
+        let status = command(explicit_fuse_ld).status().map_err(|e| {
             CodegenError::link(format!(
                 "Failed to run linker {}: {}",
                 link.program.to_string_lossy(),
@@ -174,6 +209,61 @@ struct LinkerInvocation {
     program: OsString,
     leading: Vec<OsString>,
     trailing: Vec<OsString>,
+    /// `-fuse-ld=...` for C compiler drivers.
+    fuse_ld: Option<FuseLd>,
+}
+
+struct FuseLd {
+    flag: OsString,
+    /// Found on `PATH` rather than requested, so a failed link falls back to
+    /// the driver's default linker.
+    auto_detected: bool,
+}
+
+/// Selects the linker a C compiler driver uses: `ROCK_FUSE_LD=mold|lld|...`
+/// forces one, an empty value or `default` keeps the driver's default.
+const FUSE_LD_ENV: &str = "ROCK_FUSE_LD";
+
+/// Fast linkers probed on Linux, as `(executable the driver runs, -fuse-ld value)`,
+/// fastest first.
+const FAST_LINKERS: &[(&str, &str)] = &[("ld.mold", "mold"), ("ld.lld", "lld")];
+
+/// Linux host links without `ROCK_LINKER` auto-detect a fast linker; an
+/// explicit `ROCK_FUSE_LD` applies to every `cc`-style driver.
+fn fuse_ld(target: &Target, linker_overridden: bool) -> Option<FuseLd> {
+    if matches!(target.os, TargetOs::Windows) {
+        return None;
+    }
+    if let Some(value) = std::env::var_os(FUSE_LD_ENV) {
+        if value.is_empty() || value == "default" {
+            return None;
+        }
+        let mut flag = OsString::from("-fuse-ld=");
+        flag.push(value);
+        return Some(FuseLd {
+            flag,
+            auto_detected: false,
+        });
+    }
+    if !matches!(target.os, TargetOs::Linux) || linker_overridden {
+        return None;
+    }
+    detected_fast_linker().map(|name| FuseLd {
+        flag: format!("-fuse-ld={name}").into(),
+        auto_detected: true,
+    })
+}
+
+fn detected_fast_linker() -> Option<&'static str> {
+    static DETECTED: OnceLock<Option<&'static str>> = OnceLock::new();
+    *DETECTED.get_or_init(|| {
+        let path = std::env::var_os("PATH")?;
+        let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        FAST_LINKERS
+            .iter()
+            .find(|(exe, _)| dirs.iter().any(|dir| dir.join(exe).is_file()))
+            .map(|(_, name)| *name)
+    })
 }
 
 /// Selects the linker for `target`. A foreign target without an explicit
@@ -193,18 +283,21 @@ fn linker_invocation(
         )));
     }
 
+    let fuse_ld = fuse_ld(target, override_linker.is_some());
     let os_args = |values: &[&str]| values.iter().map(OsString::from).collect::<Vec<_>>();
     let invocation = match target.os {
         TargetOs::Linux => LinkerInvocation {
             program: override_linker.unwrap_or_else(|| "cc".into()),
             leading: vec!["-o".into(), output_path.into(), "-no-pie".into()],
             trailing: os_args(&["-lm", "-pthread"]),
+            fuse_ld,
         },
         // libm and pthreads live in libSystem on Darwin.
         TargetOs::MacOs => LinkerInvocation {
             program: override_linker.unwrap_or_else(|| "cc".into()),
             leading: vec!["-o".into(), output_path.into()],
             trailing: Vec::new(),
+            fuse_ld,
         },
         // MSVC link.exe; LIB from the developer environment locates the CRT
         // and SDK import libraries.
@@ -221,6 +314,7 @@ fn linker_invocation(
                     "/STACK:8388608".into(),
                 ],
                 trailing: os_args(&["libcmt.lib", "ws2_32.lib", "kernel32.lib", "shell32.lib"]),
+                fuse_ld,
             }
         }
     };

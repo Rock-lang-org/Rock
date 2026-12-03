@@ -134,6 +134,9 @@ jobs:
           "$GITHUB_WORKSPACE/target/release/rock" run --release -- café-ü
 
       - name: Full test suite
+        # Release compilers skip per-function LLVM verification unless asked.
+        env:
+          ROCK_VERIFY_LLVM: "1"
         run: cargo test --locked --workspace --release --all-features --no-fail-fast
 
       - name: Installer tests
