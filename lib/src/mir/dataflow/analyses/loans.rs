@@ -122,10 +122,26 @@ impl LoanTable {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct LoanState {
     active: BitSet<LoanId>,
     owners: Vec<LocalSet>,
+}
+
+impl Clone for LoanState {
+    fn clone(&self) -> Self {
+        Self {
+            active: self.active.clone(),
+            owners: self.owners.clone(),
+        }
+    }
+
+    /// Reuses `self`'s allocations; borrow checking copies a state per
+    /// statement.
+    fn clone_from(&mut self, source: &Self) {
+        self.active.clone_from(&source.active);
+        self.owners.clone_from(&source.owners);
+    }
 }
 
 impl LoanState {
@@ -221,12 +237,7 @@ impl LoanState {
     {
         let mut changed = false;
         for (index, owners) in self.owners.iter_mut().enumerate() {
-            let current: Vec<_> = owners.iter().collect();
-            for owner in current {
-                if !keep(owner) {
-                    changed |= owners.remove(owner);
-                }
-            }
+            changed |= owners.retain(&mut keep);
             if owners.is_empty() {
                 changed |= self.active.remove(LoanId(index as u32));
             }
@@ -328,13 +339,13 @@ impl LoanAnalysis {
         table: &LoanTable,
         active_loans: &LoanState,
     ) -> Result<(), LoanId> {
-        let original_place = place.clone();
+        // No active loan, nothing to conflict with: skip resolving the place.
+        if active_loans.active_ids().next().is_none() {
+            return Ok(());
+        }
+        let access_path =
+            crate::mir::borrowck::provenance::resolve_place_path(place, table, active_loans);
         let place = crate::mir::borrowck::provenance::resolve_place(place, table, active_loans);
-        let access_path = crate::mir::borrowck::provenance::resolve_place_path(
-            &original_place,
-            table,
-            active_loans,
-        );
 
         for loan_id in active_loans.active_ids() {
             let Some(loan) = table.get(loan_id) else {

@@ -10,15 +10,20 @@ use crate::type_context::{Ty, TypeView};
 
 use super::*;
 
-pub(super) type OriginSet = HashSet<ReferenceOrigin>;
+/// Small sets of `Copy` origins, hashed on every dataflow join.
+pub(super) type OriginSet = super::fx_hash::FxHashSet<ReferenceOrigin>;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct ReferenceOriginState {
-    pub(super) origins: HashMap<Place, OriginSet>,
+    pub(super) origins: super::fx_hash::FxHashMap<Place, OriginSet>,
 }
 
 impl Lattice for ReferenceOriginState {
     fn join(&mut self, other: &Self) -> bool {
+        if self.origins.is_empty() {
+            self.origins.clone_from(&other.origins);
+            return other.origins.values().any(|origins| !origins.is_empty());
+        }
         let mut changed = false;
         for (place, origins) in &other.origins {
             match self.origins.get_mut(place) {
@@ -224,16 +229,16 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
                 || self.local_type_is_reference(normalized.local)
             {
                 if !self.local_is_argument(normalized.local) {
-                    return OriginSet::new();
+                    return OriginSet::default();
                 }
                 return self
                     .local_origin(normalized.local)
-                    .map(|origin| HashSet::from([origin]))
-                    .unwrap_or_else(|| HashSet::from([ReferenceOrigin::UnknownExternal]));
+                    .map(|origin| OriginSet::from_iter([origin]))
+                    .unwrap_or_else(|| OriginSet::from_iter([ReferenceOrigin::UnknownExternal]));
             }
 
             if let Some(origin) = self.local_origin(normalized.local) {
-                return HashSet::from([origin]);
+                return OriginSet::from_iter([origin]);
             }
         }
 
@@ -251,7 +256,7 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
             {
                 return self
                     .local_origin(normalized.local)
-                    .map(|origin| HashSet::from([origin]))
+                    .map(|origin| OriginSet::from_iter([origin]))
                     .unwrap_or_default();
             }
 
@@ -260,14 +265,14 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
             {
                 return if self.local_is_argument(normalized.local) {
                     self.local_origin(normalized.local)
-                        .map(|origin| HashSet::from([origin]))
+                        .map(|origin| OriginSet::from_iter([origin]))
                         .unwrap_or_default()
                 } else {
-                    OriginSet::new()
+                    OriginSet::default()
                 };
             }
 
-            return OriginSet::new();
+            return OriginSet::default();
         }
 
         if normalized.projection.is_empty()
@@ -277,9 +282,9 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
         {
             return match self.local_origin(normalized.local) {
                 Some(ReferenceOrigin::Param(local)) => {
-                    HashSet::from([ReferenceOrigin::Param(local)])
+                    OriginSet::from_iter([ReferenceOrigin::Param(local)])
                 }
-                _ => OriginSet::new(),
+                _ => OriginSet::default(),
             };
         }
 
@@ -288,15 +293,15 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
                 || self.local_type_is_pointer(normalized.local))
             && !self.local_is_argument(normalized.local)
         {
-            return OriginSet::new();
+            return OriginSet::default();
         }
 
         if normalized.projection.is_empty() && !self.local_type_tracks_origin(normalized.local) {
-            return OriginSet::new();
+            return OriginSet::default();
         }
 
         self.local_origin(normalized.local)
-            .map(|origin| HashSet::from([origin]))
+            .map(|origin| OriginSet::from_iter([origin]))
             .unwrap_or_default()
     }
 
@@ -322,7 +327,7 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
         {
             return self
                 .local_origin(normalized.local)
-                .map(|origin| HashSet::from([origin]))
+                .map(|origin| OriginSet::from_iter([origin]))
                 .unwrap_or_default();
         }
 
@@ -335,16 +340,16 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
             || self.local_type_is_pointer(normalized.local))
             && !self.local_is_argument(normalized.local)
         {
-            return OriginSet::new();
+            return OriginSet::default();
         }
 
         self.local_origin(normalized.local)
-            .map(|origin| HashSet::from([origin]))
+            .map(|origin| OriginSet::from_iter([origin]))
             .unwrap_or_default()
     }
 
     fn child_origins_for_place(&self, state: &ReferenceOriginState, place: &Place) -> OriginSet {
-        let mut origins = OriginSet::new();
+        let mut origins = OriginSet::default();
         for (tracked_place, tracked_origins) in &state.origins {
             if tracked_place != place && Self::place_is_prefix(place, tracked_place) {
                 origins.extend(tracked_origins.iter().copied());
@@ -356,8 +361,10 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
     fn origins_for_operand(&self, state: &ReferenceOriginState, operand: &Operand) -> OriginSet {
         match operand {
             Operand::Copy(place) | Operand::Move(place) => self.origins_for_place(state, place),
-            Operand::Constant(Constant::String(_)) => HashSet::from([ReferenceOrigin::Static]),
-            Operand::Constant(_) => OriginSet::new(),
+            Operand::Constant(Constant::String(_)) => {
+                OriginSet::from_iter([ReferenceOrigin::Static])
+            }
+            Operand::Constant(_) => OriginSet::default(),
         }
     }
 
@@ -482,7 +489,7 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
         destination: &Place,
     ) -> OriginSet {
         if !destination.projection.is_empty() || !self.local_type_tracks_origin(destination.local) {
-            return OriginSet::new();
+            return OriginSet::default();
         }
 
         let Operand::Constant(Constant::Callable(callable)) = func else {
@@ -510,7 +517,7 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
                 return args
                     .first()
                     .map(|arg| self.origins_for_operand(state, arg))
-                    .unwrap_or_else(|| HashSet::from([ReferenceOrigin::UnknownExternal]));
+                    .unwrap_or_else(|| OriginSet::from_iter([ReferenceOrigin::UnknownExternal]));
             }
             MirCallable::Resolved(
                 MirCallableKey::Extern(_)
@@ -523,23 +530,23 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
         }
 
         let Some(function_id) = Self::callable_function_id(callable) else {
-            return HashSet::from([ReferenceOrigin::Local(destination.local)]);
+            return OriginSet::from_iter([ReferenceOrigin::Local(destination.local)]);
         };
         let Some(summary) = self.return_summaries.get(&function_id) else {
             return match self.missing_summary_mode {
-                MissingSummaryMode::Defer => OriginSet::new(),
+                MissingSummaryMode::Defer => OriginSet::default(),
                 MissingSummaryMode::Conservative
                     if self.local_type_tracks_origin(destination.local) =>
                 {
                     self.opaque_call_return_origins(state, args)
                 }
                 MissingSummaryMode::Conservative => {
-                    HashSet::from([ReferenceOrigin::Local(destination.local)])
+                    OriginSet::from_iter([ReferenceOrigin::Local(destination.local)])
                 }
             };
         };
 
-        let mut origins = OriginSet::new();
+        let mut origins = OriginSet::default();
         for origin in summary {
             match origin {
                 ReferenceOrigin::Param(local) => {
@@ -575,7 +582,7 @@ impl<'a> ReferenceEscapeAnalysis<'a> {
         state: &ReferenceOriginState,
         args: &[Operand],
     ) -> OriginSet {
-        let mut origins = HashSet::from([ReferenceOrigin::UnknownExternal]);
+        let mut origins = OriginSet::from_iter([ReferenceOrigin::UnknownExternal]);
         for arg in args {
             origins.extend(self.origins_for_operand(state, arg));
         }
@@ -596,7 +603,7 @@ impl Analysis for ReferenceEscapeAnalysis<'_> {
                 local: *local,
                 projection: Vec::new(),
             };
-            state.origins.insert(place, HashSet::from([*origin]));
+            state.origins.insert(place, OriginSet::from_iter([*origin]));
         }
         for (index, decl) in self.func.local_decls.iter().enumerate() {
             let local = Local(index);
@@ -606,7 +613,7 @@ impl Analysis for ReferenceEscapeAnalysis<'_> {
                         local,
                         projection: Vec::new(),
                     },
-                    HashSet::from([ReferenceOrigin::Param(local)]),
+                    OriginSet::from_iter([ReferenceOrigin::Param(local)]),
                 );
             }
         }
@@ -622,6 +629,17 @@ impl Analysis for ReferenceEscapeAnalysis<'_> {
             return;
         };
 
+        // `assign_origins` drops the origins of a whole local that tracks
+        // none, so skip computing them. Aggregates record field places
+        // regardless and keep the general path.
+        if !matches!(rvalue, Rvalue::Aggregate(..))
+            && dest.projection.is_empty()
+            && !self.local_type_tracks_origin(dest.local)
+        {
+            self.assign_origins(state, dest, OriginSet::default());
+            return;
+        }
+
         match rvalue {
             Rvalue::Ref(_, place) => {
                 let origins = self.origins_for_borrowed_place(state, place);
@@ -632,7 +650,7 @@ impl Analysis for ReferenceEscapeAnalysis<'_> {
                 self.assign_origins(state, dest, origins);
             }
             Rvalue::Aggregate(_, operands) => {
-                self.assign_origins(state, dest, OriginSet::new());
+                self.assign_origins(state, dest, OriginSet::default());
                 for (index, operand) in operands.iter().enumerate() {
                     let origins = self.origins_for_operand(state, operand);
                     if !origins.is_empty() {
@@ -642,7 +660,7 @@ impl Analysis for ReferenceEscapeAnalysis<'_> {
                 }
             }
             Rvalue::Closure(closure) => {
-                let mut origins = OriginSet::new();
+                let mut origins = OriginSet::default();
                 for capture in &closure.captures {
                     let place = capture.place();
                     let captured = match capture.kind {
@@ -659,7 +677,7 @@ impl Analysis for ReferenceEscapeAnalysis<'_> {
                 self.assign_origins(state, dest, origins);
             }
             Rvalue::BinaryOp(_, _, _) | Rvalue::UnaryOp(_, _) | Rvalue::Discriminant(_) => {
-                self.assign_origins(state, dest, OriginSet::new());
+                self.assign_origins(state, dest, OriginSet::default());
             }
         }
     }

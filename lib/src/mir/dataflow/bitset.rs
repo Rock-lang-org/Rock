@@ -5,10 +5,23 @@ use crate::mir::Local;
 
 use super::Lattice;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct BitSet<I> {
     bits: Vec<bool>,
     _marker: PhantomData<fn() -> I>,
+}
+
+impl<I> Clone for BitSet<I> {
+    fn clone(&self) -> Self {
+        Self {
+            bits: self.bits.clone(),
+            _marker: PhantomData,
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.bits.clone_from(&source.bits);
+    }
 }
 
 impl<I> Default for BitSet<I> {
@@ -97,9 +110,21 @@ impl<I: Idx> Iterator for BitSetIter<'_, I> {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct LocalSet {
     bits: Vec<bool>,
+}
+
+impl Clone for LocalSet {
+    fn clone(&self) -> Self {
+        Self {
+            bits: self.bits.clone(),
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.bits.clone_from(&source.bits);
+    }
 }
 
 impl LocalSet {
@@ -142,6 +167,18 @@ impl LocalSet {
 
     pub fn iter(&self) -> LocalSetIter<'_> {
         LocalSetIter { set: self, next: 0 }
+    }
+
+    /// Removes every local `keep` rejects; true when any was removed.
+    pub fn retain(&mut self, mut keep: impl FnMut(Local) -> bool) -> bool {
+        let mut changed = false;
+        for (index, bit) in self.bits.iter_mut().enumerate() {
+            if *bit && !keep(Local(index)) {
+                *bit = false;
+                changed = true;
+            }
+        }
+        changed
     }
 }
 

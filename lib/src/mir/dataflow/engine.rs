@@ -88,10 +88,13 @@ pub fn run_fixpoint<A: Analysis>(analysis: &A, func: &MirFunction) -> Results<A:
         let mut state = entry_sets[block_idx].clone();
         analysis.apply_block(&mut state, func, block_id);
 
-        // Check if exit state changed
-        let changed = {
-            let exit = &mut exit_sets[block_idx];
-            exit.join(&state)
+        // Check if exit state changed. A first visit finds the exit at
+        // bottom, which joins to exactly `state`: move it in instead.
+        let changed = if processed[block_idx] {
+            exit_sets[block_idx].join(&state)
+        } else {
+            exit_sets[block_idx] = state;
+            true
         };
 
         // If changed, enqueue successors
