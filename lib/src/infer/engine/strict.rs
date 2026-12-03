@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use crate::ids::TypeVarId;
-use crate::type_services::normalize::TypeNormalizer;
 use crate::type_services::visit::fold_type;
 use crate::types::Type;
 
@@ -61,7 +60,7 @@ impl InferenceEngine {
                 reported: HashSet::new(),
             },
         );
-        match TypeNormalizer::new(&self.normalization_env).normalize(&finalized) {
+        match self.normalizer().normalize(&finalized) {
             Ok(normalized) => normalized,
             Err(error) => {
                 let mut span = None;

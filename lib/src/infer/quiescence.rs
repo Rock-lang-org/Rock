@@ -1,6 +1,6 @@
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
-use crate::ids::DefId;
+use crate::ids::{DefId, TypeVarId};
 use crate::lower::ResolveError;
 use crate::types::Type;
 
@@ -10,6 +10,50 @@ pub(super) fn drive_inference_to_quiescence(
     hir: &mut PartialHir,
     selection_index: &crate::selection::SelectionIndex,
 ) -> Result<(), Vec<ResolveError>> {
+    type ComponentWork = (
+        Vec<DefId>,
+        HashSet<ConstraintOwner>,
+        Vec<authority::AuthorityObligation>,
+    );
+
+    fn register_component_var(
+        var_to_components: &mut HashMap<TypeVarId, Vec<usize>>,
+        var: TypeVarId,
+        component: usize,
+    ) {
+        let bucket = var_to_components.entry(var).or_default();
+        if !bucket.contains(&component) {
+            bucket.push(component);
+        }
+    }
+
+    fn register_resolved_type_vars(
+        hir: &PartialHir,
+        var: TypeVarId,
+        component: usize,
+        var_to_components: &mut HashMap<TypeVarId, Vec<usize>>,
+    ) {
+        register_component_var(var_to_components, var, component);
+        let resolved = hir.engine.resolve(&Type::TypeVar(var));
+        crate::type_services::visit::visit_type(&resolved, &mut |nested: &Type| {
+            if let Type::TypeVar(nested_id) = nested {
+                register_component_var(var_to_components, *nested_id, component);
+            }
+        });
+    }
+
+    fn register_obligation_vars(
+        hir: &PartialHir,
+        obligations: &[authority::AuthorityObligation],
+        component: usize,
+        var_to_components: &mut HashMap<TypeVarId, Vec<usize>>,
+    ) {
+        for obligation in obligations {
+            for var in obligation.dependency_vars() {
+                register_resolved_type_vars(hir, var, component, var_to_components);
+            }
+        }
+    }
     fn declaration_bounds(hir: &PartialHir) -> solve::ScopedAssumptions {
         let mut base = crate::hir::HirGenericBounds::new();
         let mut owner_predicates =
@@ -106,7 +150,12 @@ pub(super) fn drive_inference_to_quiescence(
         authority_obligations: &mut [authority::AuthorityObligation],
         strict: bool,
         assumptions: &solve::ScopedAssumptions,
-    ) -> Result<(), Vec<ResolveError>> {
+    ) -> Result<HashSet<TypeVarId>, Vec<ResolveError>> {
+        let mut all_changed = hir
+            .engine
+            .take_changed_type_vars()
+            .into_iter()
+            .collect::<HashSet<_>>();
         if strict {
             for obligation in authority_obligations.iter_mut() {
                 obligation.wake();
@@ -156,6 +205,7 @@ pub(super) fn drive_inference_to_quiescence(
                             .collect());
                     }
                     let changed = solved.changed_type_vars.into_iter().collect::<HashSet<_>>();
+                    all_changed.extend(changed.iter().copied());
                     for obligation in authority_obligations.iter_mut() {
                         if obligation.depends_on_any(&changed) {
                             obligation.wake();
@@ -181,6 +231,7 @@ pub(super) fn drive_inference_to_quiescence(
                         .take_changed_type_vars()
                         .into_iter()
                         .collect::<HashSet<_>>();
+                    all_changed.extend(changed.iter().copied());
                     let added_constraints = hir.constraint_store.iter().count() != constraint_count;
                     if (!changed.is_empty() || added_constraints) && !structural_queued {
                         structural_queued = true;
@@ -207,6 +258,83 @@ pub(super) fn drive_inference_to_quiescence(
                             }
                         }
                     }
+                }
+            }
+        }
+        all_changed.extend(hir.engine.take_changed_type_vars());
+        Ok(all_changed)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_component_queue(
+        hir: &mut PartialHir,
+        selection_index: &crate::selection::SelectionIndex,
+        component_work: &mut [ComponentWork],
+        owner_to_component: &HashMap<ConstraintOwner, usize>,
+        var_to_components: &mut HashMap<TypeVarId, Vec<usize>>,
+        assumptions: &solve::ScopedAssumptions,
+    ) -> Result<(), Vec<ResolveError>> {
+        let mut component_queue: VecDeque<usize> = (0..component_work.len()).collect();
+        let mut in_queue = vec![true; component_work.len()];
+        while let Some(index) = component_queue.pop_front() {
+            in_queue[index] = false;
+            let changed_vars = {
+                let (_, owners, authority_obligations) = &mut component_work[index];
+                solve_component_worklist(
+                    hir,
+                    selection_index,
+                    owners,
+                    authority_obligations,
+                    false,
+                    assumptions,
+                )?
+            };
+            register_obligation_vars(hir, &component_work[index].2, index, var_to_components);
+            if changed_vars.is_empty() {
+                continue;
+            }
+
+            let mut to_wake = Vec::new();
+            for &var in &changed_vars {
+                let mut component_hits = Vec::new();
+                for &constraint_id in hir.constraint_store.dependents_for(var) {
+                    if let Some(&dep_index) = hir
+                        .constraint_store
+                        .owner(constraint_id)
+                        .and_then(|owner| owner_to_component.get(&owner))
+                    {
+                        component_hits.push(dep_index);
+                    }
+                }
+                if let Some(indexed) = var_to_components.get(&var) {
+                    component_hits.extend(indexed.iter().copied());
+                }
+                if !component_hits.is_empty() {
+                    let resolved = hir.engine.resolve(&Type::TypeVar(var));
+                    crate::type_services::visit::visit_type(&resolved, &mut |nested: &Type| {
+                        if let Type::TypeVar(nested_id) = nested {
+                            for &dep_index in &component_hits {
+                                register_component_var(var_to_components, *nested_id, dep_index);
+                            }
+                        }
+                    });
+                    for dep_index in component_hits {
+                        if dep_index != index && !to_wake.contains(&dep_index) {
+                            to_wake.push(dep_index);
+                        }
+                    }
+                }
+            }
+
+            for dep_index in to_wake {
+                for obligation in &mut component_work[dep_index].2 {
+                    if obligation.depends_on_any(&changed_vars) {
+                        obligation.wake();
+                    }
+                }
+                if !in_queue[dep_index] {
+                    in_queue[dep_index] = true;
+                    component_queue.push_back(dep_index);
                 }
             }
         }
@@ -262,22 +390,36 @@ pub(super) fn drive_inference_to_quiescence(
 
     // Declaration bounds and declared parameter types do not change until generalization.
     let assumptions = declaration_bounds(hir);
-    let mut component_queue = (0..component_work.len()).collect::<VecDeque<_>>();
-    while let Some(index) = component_queue.pop_front() {
-        let generation = hir.engine.substitution_generation();
-        let (_, owners, authority_obligations) = &mut component_work[index];
-        solve_component_worklist(
+    let mut owner_to_component = HashMap::new();
+    let mut var_to_components = HashMap::new();
+    for (component_index, (ids, owners, authority_obligations)) in component_work.iter().enumerate()
+    {
+        for &owner in owners {
+            owner_to_component.insert(owner, component_index);
+        }
+        register_obligation_vars(
             hir,
-            selection_index,
-            owners,
             authority_obligations,
-            false,
-            &assumptions,
-        )?;
-        if generation != hir.engine.substitution_generation() {
-            component_queue.extend(0..index);
+            component_index,
+            &mut var_to_components,
+        );
+        for fn_id in ids {
+            if let Some(vars) = hir.function_type_vars.get(fn_id) {
+                for &var in vars {
+                    register_resolved_type_vars(hir, var, component_index, &mut var_to_components);
+                }
+            }
         }
     }
+
+    run_component_queue(
+        hir,
+        selection_index,
+        &mut component_work,
+        &owner_to_component,
+        &mut var_to_components,
+        &assumptions,
+    )?;
 
     for (_, owners, _) in &component_work {
         hir.engine
@@ -293,22 +435,14 @@ pub(super) fn drive_inference_to_quiescence(
         }
     }
 
-    let mut component_queue = (0..component_work.len()).collect::<VecDeque<_>>();
-    while let Some(index) = component_queue.pop_front() {
-        let generation = hir.engine.substitution_generation();
-        let (_, owners, authority_obligations) = &mut component_work[index];
-        solve_component_worklist(
-            hir,
-            selection_index,
-            owners,
-            authority_obligations,
-            false,
-            &assumptions,
-        )?;
-        if generation != hir.engine.substitution_generation() {
-            component_queue.extend(0..index);
-        }
-    }
+    run_component_queue(
+        hir,
+        selection_index,
+        &mut component_work,
+        &owner_to_component,
+        &mut var_to_components,
+        &assumptions,
+    )?;
 
     // A value determined by a function parameter is inferred generically, not
     // an unconstrained construction site eligible for a declaration fallback.
@@ -356,7 +490,8 @@ pub(super) fn drive_inference_to_quiescence(
                 undetermined_receivers.extend(errors);
                 continue;
             }
-            result => result?,
+            Err(errors) => return Err(errors),
+            Ok(_) => {}
         }
         if authority_obligations.iter().any(|obligation| {
             obligation.kind != authority::AuthorityObligationKind::Propagation

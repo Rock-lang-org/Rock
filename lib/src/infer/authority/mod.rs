@@ -108,6 +108,10 @@ impl AuthorityObligation {
         self.dependencies.iter().any(|var| changed.contains(var))
     }
 
+    pub(super) fn dependency_vars(&self) -> impl Iterator<Item = crate::ids::TypeVarId> + '_ {
+        self.dependencies.iter().copied()
+    }
+
     pub(super) fn wake(&mut self) {
         if matches!(
             self.state,

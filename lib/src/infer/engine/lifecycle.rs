@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use crate::ids::{IdGen, TypeVarId};
 use crate::type_services::kind::Kind;
-use crate::type_services::normalize::TypeNormalizationEnv;
 use crate::types::Type;
 
 use super::InferenceEngine;
@@ -26,11 +25,9 @@ impl InferenceEngine {
 
     pub fn with_next_type_var(next: u32) -> Self {
         let mut var_kinds = HashMap::new();
-        let mut normalization_env = TypeNormalizationEnv::new();
         for raw in 0..next {
             let id = TypeVarId(raw);
             var_kinds.insert(id, Kind::Type);
-            normalization_env.register_inference_kind(id, Kind::Type);
         }
         Self {
             next_var: IdGen::with_next_raw(next),
@@ -41,7 +38,7 @@ impl InferenceEngine {
             trait_bounds: Default::default(),
             var_spans: Default::default(),
             var_kinds: var_kinds.into_iter().collect(),
-            normalization_env: normalization_env.into(),
+            normalization_env: Default::default(),
             type_display_context: Default::default(),
             generic_defaults: Vec::new(),
         }

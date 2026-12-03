@@ -7,7 +7,6 @@ use crate::infer::constraints::{Constraint, ConstraintOwner, ConstraintStore, Ob
 use crate::infer::InferenceEngine;
 use crate::language_items::LanguageItems;
 use crate::type_services::facts::TypeFacts;
-use crate::type_services::normalize::TypeNormalizer;
 use crate::type_services::projection::ProjectionNormalizer;
 use crate::types::{TraitBound, Type};
 
@@ -280,7 +279,6 @@ pub(super) fn solve_constraints_in_place_mode(
                 let owner_bounds = assumptions.bounds_for_owner(owner);
                 let owner_assumed =
                     |ty: &Type, trait_id: DefId, args: &[Type]| assumed(owner, ty, trait_id, args);
-                let normalization_env = engine.shared_normalization_env();
                 // Impl projections whose base was inferred late
                 // (`&<String as Index Range>::Output`) reduce here as well.
                 let projections = crate::selection::SelectionService::with_index(
@@ -293,9 +291,7 @@ pub(super) fn solve_constraints_in_place_mode(
                 );
                 let normalize = |ty: &Type| {
                     let resolved = engine.resolve(ty);
-                    let normalized = TypeNormalizer::new(&normalization_env)
-                        .normalize(&resolved)
-                        .unwrap_or(resolved);
+                    let normalized = engine.normalizer().normalize(&resolved).unwrap_or(resolved);
                     ProjectionNormalizer::normalize(&projections, &normalized)
                 };
                 let resolved = normalize(&ty);
