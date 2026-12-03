@@ -11,8 +11,11 @@ pub(super) fn type_id_contains_reference_with_contract(
     backend_contract: &MirBackendContract,
     ty: TypeId,
 ) -> bool {
-    let mut seen = HashSet::new();
-    type_id_contains_reference_inner(view, backend_contract, ty, &mut seen)
+    crate::mir::borrowck::type_fact_cache::cached_type_fact(
+        ty,
+        crate::mir::borrowck::type_fact_cache::TypeFact::LivenessContainsReference,
+        || type_id_contains_reference_inner(view, backend_contract, ty, &mut HashSet::new()),
+    )
 }
 
 fn type_id_contains_reference_inner(

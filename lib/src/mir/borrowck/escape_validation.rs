@@ -1,50 +1,99 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::diagnostic::Diagnostics;
 use crate::lexer::Span;
 use crate::mir::dataflow::{run_fixpoint, Analysis};
 use crate::mir::{
-    Local, MirBackendContract, MirFunction, MirFunctionId, MirProgram, Place, ReferenceOrigin,
-    StatementKind, Terminator,
+    Constant, Local, MirBackendContract, MirFunction, MirFunctionId, MirProgram, Operand, Place,
+    ReferenceOrigin, StatementKind, Terminator,
 };
 use crate::type_context::TypeView;
 
 use super::*;
 
 impl BorrowChecker {
-    pub(super) fn reference_return_summaries(
-        program: &MirProgram,
+    /// Return-origin summaries of every function in `roots` and of everything
+    /// they transitively call; the summaries of other functions are never read
+    /// while checking `roots`.
+    ///
+    /// Computes the same fixpoint as recomputing every summary from the
+    /// previous round until nothing changes, but a round only recomputes
+    /// functions whose callees' summaries changed in the round before: a
+    /// summary reads nothing but its own body and its callees' summaries.
+    pub(super) fn reference_return_summaries<'p>(
+        program: &'p MirProgram,
+        roots: impl IntoIterator<Item = &'p MirFunctionId>,
     ) -> HashMap<MirFunctionId, OriginSet> {
-        let mut summaries = HashMap::new();
-
-        loop {
-            let previous = summaries.clone();
-            let mut next = HashMap::new();
-            for (id, func) in program.functions() {
-                if !type_id_tracks_origin(
-                    TypeView::new(&program.type_context),
-                    &program.backend_contract,
-                    func.ret_type,
-                ) {
+        let view = TypeView::new(&program.type_context);
+        let mut callers: HashMap<&MirFunctionId, Vec<&MirFunctionId>> = HashMap::new();
+        let mut summarized: Vec<&MirFunctionId> = Vec::new();
+        let mut visited: HashSet<&MirFunctionId> = HashSet::new();
+        let mut stack: Vec<&MirFunctionId> = roots.into_iter().collect();
+        while let Some(id) = stack.pop() {
+            if !visited.insert(id) {
+                continue;
+            }
+            let Some(func) = program.functions.get(id) else {
+                continue;
+            };
+            if type_id_tracks_origin(view, &program.backend_contract, func.ret_type) {
+                summarized.push(id);
+            }
+            for callee in Self::summary_callees(func) {
+                let Some((callee, _)) = program.functions.get_key_value(&callee) else {
                     continue;
-                }
+                };
+                callers.entry(callee).or_default().push(id);
+                stack.push(callee);
+            }
+        }
+        let summarized_set: HashSet<&MirFunctionId> = summarized.iter().copied().collect();
 
+        let mut summaries: HashMap<MirFunctionId, OriginSet> = HashMap::new();
+        let mut dirty = summarized;
+        while !dirty.is_empty() {
+            let mut changed = Vec::new();
+            let mut next = summaries.clone();
+            for id in dirty {
                 let origins = Self::reference_return_origins(
-                    func,
+                    &program.functions[id],
                     &program.type_context,
                     &program.backend_contract,
-                    &previous,
+                    &summaries,
                 );
-                if !origins.is_empty() {
-                    next.insert(id.clone(), origins);
+                let updated = if origins.is_empty() {
+                    next.remove(id).is_some()
+                } else {
+                    next.insert(id.clone(), origins.clone()).as_ref() != Some(&origins)
+                };
+                if updated {
+                    changed.push(id);
                 }
             }
-
-            if next == previous {
-                return next;
-            }
             summaries = next;
+
+            let mut queued = HashSet::new();
+            dirty = changed
+                .into_iter()
+                .flat_map(|callee| callers.get(callee).into_iter().flatten().copied())
+                .filter(|caller| summarized_set.contains(caller) && queued.insert(*caller))
+                .collect();
         }
+        summaries
+    }
+
+    /// Functions whose summary `ReferenceEscapeAnalysis` may read while
+    /// analysing `func`: the constant callees of its call terminators.
+    fn summary_callees(func: &MirFunction) -> impl Iterator<Item = MirFunctionId> + '_ {
+        func.basic_blocks
+            .iter()
+            .filter_map(|block| match &block.terminator {
+                Some(Terminator::Call {
+                    func: Operand::Constant(Constant::Callable(callable)),
+                    ..
+                }) => callable.function_id(),
+                _ => None,
+            })
     }
 
     pub(super) fn reference_return_origins(
@@ -81,34 +130,23 @@ impl BorrowChecker {
         origins
     }
 
-    pub(super) fn validate_reference_escapes(
+    /// Reports references to temporaries or locals that escape `func`, given
+    /// the conservative origin fixpoint `results` of `analysis` on `func`.
+    /// Callers skip it when no local tracks origins and the return type holds
+    /// no reference, since nothing can escape then.
+    pub(super) fn validate_reference_escapes_with_origins(
         func: &MirFunction,
-        type_context: &crate::type_context::TypeContext,
-        backend_contract: &MirBackendContract,
-        return_summaries: &HashMap<MirFunctionId, OriginSet>,
+        analysis: &ReferenceEscapeAnalysis<'_>,
+        results: &crate::mir::dataflow::Results<ReferenceOriginState>,
         diagnostics: &mut Diagnostics,
     ) {
-        if !type_id_contains_reference(TypeView::new(type_context), backend_contract, func.ret_type)
-            && !func.local_decls.iter().any(|decl| {
-                type_id_tracks_origin(TypeView::new(type_context), backend_contract, decl.ty)
-            })
-        {
-            return;
-        }
+        Self::validate_temporary_reference_storage(func, analysis, results, diagnostics);
 
-        let analysis = ReferenceEscapeAnalysis::new(
-            func,
-            type_context,
-            backend_contract,
-            return_summaries,
-            MissingSummaryMode::Conservative,
-        );
-        let results = run_fixpoint(&analysis, func);
-
-        Self::validate_temporary_reference_storage(func, &analysis, &results, diagnostics);
-
-        if !type_id_contains_reference(TypeView::new(type_context), backend_contract, func.ret_type)
-        {
+        if !type_id_contains_reference(
+            TypeView::new(analysis.type_context),
+            analysis.backend_contract,
+            func.ret_type,
+        ) {
             return;
         }
 

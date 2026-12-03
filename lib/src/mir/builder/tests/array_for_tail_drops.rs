@@ -90,7 +90,7 @@ fn lower_array_for_with_exits<'a>(
     let array_ty = Type::Array(Box::new(elem_ty), crate::types::ArrayLen::Value(len));
     let mut builder = builder_with_var(program, type_context, "arr", array_ty.clone());
     if cleanup_elems {
-        builder.direct_drop_types.insert(struct_ty(0));
+        builder.add_direct_drop_type(struct_ty(0));
     }
     builder.blocks.push(BasicBlock {
         statements: vec![],

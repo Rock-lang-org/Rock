@@ -3,6 +3,7 @@
 //! Tracks which locals are initialized, moved, or uninitialized.
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::ids::{Idx, MovePathId, PlacePathId};
 use crate::lexer::Span;
@@ -37,13 +38,22 @@ pub enum InitState {
 pub struct InitMap {
     reachable: bool,
     states: Vec<InitState>,
-    local_roots: HashMap<Local, MovePathId>,
+    /// Root move path of each local; shared by every state of one analysis
+    /// instead of rebuilt and cloned per block.
+    local_roots: Rc<HashMap<Local, MovePathId>>,
 }
 
 impl InitMap {
     pub fn new_for_move_paths(moves: &MovePathTable, initial: InitState) -> Self {
+        Self::with_local_roots(moves, Rc::new(moves.local_roots()), initial)
+    }
+
+    fn with_local_roots(
+        moves: &MovePathTable,
+        local_roots: Rc<HashMap<Local, MovePathId>>,
+        initial: InitState,
+    ) -> Self {
         let states = moves.iter_ids().map(|_| initial.clone()).collect();
-        let local_roots = moves.local_roots();
 
         Self {
             reachable: true,
@@ -52,9 +62,11 @@ impl InitMap {
         }
     }
 
-    fn unreachable_for_move_paths(moves: &MovePathTable) -> Self {
+    fn unreachable_for_move_paths(
+        moves: &MovePathTable,
+        local_roots: Rc<HashMap<Local, MovePathId>>,
+    ) -> Self {
         let states = moves.iter_ids().map(|_| InitState::Uninit).collect();
-        let local_roots = moves.local_roots();
 
         Self {
             reachable: false,
@@ -238,8 +250,16 @@ impl Lattice for InitMap {
                 changed = true;
             }
         }
-        for (local, root) in &other.local_roots {
-            self.local_roots.entry(*local).or_insert(*root);
+        if !Rc::ptr_eq(&self.local_roots, &other.local_roots)
+            && other
+                .local_roots
+                .keys()
+                .any(|local| !self.local_roots.contains_key(local))
+        {
+            let local_roots = Rc::make_mut(&mut self.local_roots);
+            for (local, root) in other.local_roots.iter() {
+                local_roots.entry(*local).or_insert(*root);
+            }
         }
         changed
     }
@@ -253,6 +273,7 @@ pub struct InitializationAnalysis {
     copy_locals: HashSet<Local>,
     place_paths: PlacePathTable,
     move_paths: MovePathTable,
+    local_roots: Rc<HashMap<Local, MovePathId>>,
 }
 
 impl InitializationAnalysis {
@@ -305,6 +326,7 @@ impl InitializationAnalysis {
 
         let place_paths = PlacePathTable::for_function(func);
         let move_paths = MovePathTable::from_place_paths(&place_paths);
+        let local_roots = Rc::new(move_paths.local_roots());
 
         // Return place (Local(0)) is not always init - it's written to
 
@@ -314,6 +336,7 @@ impl InitializationAnalysis {
             copy_locals,
             place_paths,
             move_paths,
+            local_roots,
         }
     }
 
@@ -467,7 +490,11 @@ impl Analysis for InitializationAnalysis {
     type Domain = InitMap;
 
     fn initial_state(&self, _func: &MirFunction) -> Self::Domain {
-        let mut state = InitMap::new_for_move_paths(&self.move_paths, InitState::Uninit);
+        let mut state = InitMap::with_local_roots(
+            &self.move_paths,
+            Rc::clone(&self.local_roots),
+            InitState::Uninit,
+        );
 
         // Mark always-initialized locals
         for local in &self.always_init {
@@ -478,7 +505,7 @@ impl Analysis for InitializationAnalysis {
     }
 
     fn bottom_state(&self, _func: &MirFunction) -> Self::Domain {
-        InitMap::unreachable_for_move_paths(&self.move_paths)
+        InitMap::unreachable_for_move_paths(&self.move_paths, Rc::clone(&self.local_roots))
     }
 
     fn apply_statement(&self, state: &mut Self::Domain, stmt: &StatementData) {

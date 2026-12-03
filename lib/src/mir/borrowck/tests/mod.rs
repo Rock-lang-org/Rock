@@ -89,4 +89,33 @@ impl BorrowChecker {
             &Default::default(),
         )
     }
+
+    /// Escape validation alone, running the origin fixpoint it needs the way
+    /// `validate_ownership_core` does.
+    fn validate_reference_escapes(
+        func: &MirFunction,
+        type_context: &TypeContext,
+        backend_contract: &MirBackendContract,
+        return_summaries: &HashMap<MirFunctionId, super::OriginSet>,
+        diagnostics: &mut Diagnostics,
+    ) {
+        let view = TypeView::new(type_context);
+        if !type_id_contains_reference(view, backend_contract, func.ret_type)
+            && !func
+                .local_decls
+                .iter()
+                .any(|decl| type_id_tracks_origin(view, backend_contract, decl.ty))
+        {
+            return;
+        }
+        let origins = super::ReferenceEscapeAnalysis::new(
+            func,
+            type_context,
+            backend_contract,
+            return_summaries,
+            super::MissingSummaryMode::Conservative,
+        );
+        let results = crate::mir::dataflow::run_fixpoint(&origins, func);
+        Self::validate_reference_escapes_with_origins(func, &origins, &results, diagnostics);
+    }
 }

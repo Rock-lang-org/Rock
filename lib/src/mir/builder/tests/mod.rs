@@ -26,6 +26,24 @@ fn span() -> Span {
     Span::test()
 }
 
+impl<'a> MirBuilder<'a> {
+    fn with_instance_metadata(
+        program: &'a HirProgram,
+        type_context: &'a RefCell<crate::type_context::TypeContext>,
+        method_instance_receiver_modes: HashMap<InstanceId, Option<crate::types::ReceiverMode>>,
+        direct_drop_types: HashSet<Type>,
+    ) -> Self {
+        let mut builder = Self::new(program, type_context);
+        builder.method_instance_receiver_modes = Rc::new(method_instance_receiver_modes);
+        builder.direct_drop_types = Rc::new(direct_drop_types);
+        builder
+    }
+
+    fn add_direct_drop_type(&mut self, ty: Type) {
+        Rc::make_mut(&mut self.direct_drop_types).insert(ty);
+    }
+}
+
 fn expr(kind: HirExprKind, ty: Type) -> HirExpr {
     HirExpr {
         kind,

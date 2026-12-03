@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::diagnostic::Diagnostics;
-use crate::mir::borrowck::borrows::collect_function_borrows_with_contract;
+use crate::mir::borrowck::borrows::collect_function_borrows_with_origins;
 use crate::mir::borrowck::liveness::{
     apply_active_loan_statement_transfer, compute_active_loan_entries_with_contract,
     compute_reference_liveness_with_contract, LoanLocationIndex,
@@ -21,6 +21,8 @@ impl BorrowChecker {
         backend_contract: &MirBackendContract,
         return_summaries: &HashMap<MirFunctionId, OriginSet>,
         type_names: &crate::type_services::display::TypeDisplayContext,
+        origins: &ReferenceEscapeAnalysis<'_>,
+        origin_results: Option<&crate::mir::dataflow::Results<ReferenceOriginState>>,
     ) -> Diagnostics {
         let mut diagnostics = Diagnostics::default();
         let mut move_validation =
@@ -30,12 +32,7 @@ impl BorrowChecker {
             InitializationAnalysis::new_with_contract(func, type_context, backend_contract);
         let init_results = run_fixpoint(&init_analysis, func);
 
-        let borrows = collect_function_borrows_with_contract(
-            func,
-            type_context,
-            backend_contract,
-            return_summaries,
-        );
+        let borrows = collect_function_borrows_with_origins(func, origins, origin_results);
         let place_paths = crate::mir::borrowck::paths::PlacePathTable::for_function(func);
         let loan_table = LoanTable::from_borrows_with_paths(&borrows, place_paths);
         let loans_by_location = LoanLocationIndex::for_function(&loan_table, func);

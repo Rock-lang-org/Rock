@@ -60,10 +60,12 @@ pub struct MirBuilder<'a> {
     closures: ClosureState,
     current_function_id: Option<MirFunctionId>,
     current_function_name: Option<String>,
-    callable_instances_by_def_id: HashMap<DefId, InstanceId>,
-    method_def_ids: HashSet<DefId>,
-    method_instance_receiver_modes: HashMap<InstanceId, Option<crate::types::ReceiverMode>>,
-    direct_drop_types: HashSet<Type>,
+    // Per-program lookup tables, shared (not cloned) by every function and
+    // closure builder of one program.
+    callable_instances_by_def_id: Rc<HashMap<DefId, InstanceId>>,
+    method_def_ids: Rc<HashSet<DefId>>,
+    method_instance_receiver_modes: Rc<HashMap<InstanceId, Option<crate::types::ReceiverMode>>>,
+    direct_drop_types: Rc<HashSet<Type>>,
     ownership: MirOwnershipMetadata,
     source_map: Option<&'a SemanticSourceMap>,
     current_source_owner: Option<DefId>,

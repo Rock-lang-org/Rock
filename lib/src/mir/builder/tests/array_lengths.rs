@@ -34,7 +34,7 @@ fn build_invalid(
     let types = test_type_context(&program);
     let mut builder = MirBuilder::new(&program, &types);
     if cleanup {
-        builder.direct_drop_types.insert(struct_ty(0));
+        builder.add_direct_drop_type(struct_ty(0));
     }
     builder.build_function(
         MirFunctionId::Function(function.id),

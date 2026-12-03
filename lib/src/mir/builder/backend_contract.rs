@@ -264,15 +264,16 @@ impl<'a> MirBuilder<'a> {
     /// Records nominal types that are Copy through explicit impls. Runs after
     /// every body is built so the interned type set is final and borrow
     /// checking sees the same answers the builder used.
+    /// `oracle` is the program's shared oracle, so answers cached while
+    /// building bodies are reused here.
     pub(super) fn populate_backend_contract_copy_types<P: crate::hir::HirPhase>(
         contract: &mut crate::mir::MirBackendContract,
-        program: &crate::hir::HirProgramFor<P>,
+        oracle: &crate::infer::solve::CopyOracle<'_, P>,
         type_context: &TypeContext,
     ) {
-        if program.language_items.copy.is_none() {
+        if !oracle.has_copy_trait() {
             return;
         }
-        let oracle = crate::infer::solve::CopyOracle::new(program);
         contract
             .copy_types
             .extend(type_context.type_ids().filter(|&id| {

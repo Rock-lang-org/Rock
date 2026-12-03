@@ -101,7 +101,7 @@ fn reference_return_summary_joins_branch_return_origins() {
         backend_contract: Default::default(),
     };
 
-    let summaries = BorrowChecker::reference_return_summaries(&program);
+    let summaries = BorrowChecker::reference_return_summaries(&program, program.functions.keys());
     let summary = summaries
         .get(&function_id)
         .expect("choose_ref should have a reference return summary");
@@ -112,6 +112,36 @@ fn reference_return_summary_joins_branch_return_origins() {
 
 #[test]
 fn instance_reference_return_summary_maps_receiver_origin() {
+    let (program, _, caller_id) = instance_call_program();
+
+    let summaries = BorrowChecker::reference_return_summaries(&program, program.functions.keys());
+    assert_eq!(
+        summaries.get(&caller_id),
+        Some(&HashSet::from([ReferenceOrigin::Param(Local(1))]))
+    );
+}
+
+#[test]
+fn rooted_reference_return_summaries_cover_callees_only() {
+    let (program, callee_id, caller_id) = instance_call_program();
+
+    let from_caller = BorrowChecker::reference_return_summaries(&program, [&caller_id]);
+    assert_eq!(
+        from_caller.get(&caller_id),
+        Some(&HashSet::from([ReferenceOrigin::Param(Local(1))]))
+    );
+    assert_eq!(
+        from_caller.get(&callee_id),
+        Some(&HashSet::from([ReferenceOrigin::Param(Local(1))]))
+    );
+
+    let from_callee = BorrowChecker::reference_return_summaries(&program, [&callee_id]);
+    assert!(from_callee.contains_key(&callee_id));
+    assert!(!from_callee.contains_key(&caller_id));
+}
+
+/// A caller returning what an instance callee returns from its receiver.
+fn instance_call_program() -> (MirProgram, MirFunctionId, MirFunctionId) {
     let mut type_context = TypeContext::new();
     let ref_i64 = test_type_id(
         &mut type_context,
@@ -210,16 +240,11 @@ fn instance_reference_return_summary_maps_receiver_origin() {
         ownership: MirOwnershipMetadata::default(),
     };
     let program = MirProgram {
-        functions: BTreeMap::from([(callee_id, callee), (caller_id.clone(), caller)]),
+        functions: BTreeMap::from([(callee_id.clone(), callee), (caller_id.clone(), caller)]),
         type_context,
         backend_contract: Default::default(),
     };
-
-    let summaries = BorrowChecker::reference_return_summaries(&program);
-    assert_eq!(
-        summaries.get(&caller_id),
-        Some(&HashSet::from([ReferenceOrigin::Param(Local(1))]))
-    );
+    (program, callee_id, caller_id)
 }
 
 #[test]
@@ -330,7 +355,7 @@ fn temporary_reference_return_call_destination_is_rejected() {
         type_context,
         backend_contract: Default::default(),
     };
-    let summaries = BorrowChecker::reference_return_summaries(&program);
+    let summaries = BorrowChecker::reference_return_summaries(&program, program.functions.keys());
     let mut diagnostics = Diagnostics::default();
 
     BorrowChecker::validate_reference_escapes(

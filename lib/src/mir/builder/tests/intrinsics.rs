@@ -5,7 +5,7 @@ fn value_intrinsic_lowers_to_intrinsic_call_terminator() {
     let program = empty_program();
     let type_context = test_type_context(&program);
     let mut builder = MirBuilder::new(&program, &type_context);
-    builder.direct_drop_types.insert(struct_ty(0));
+    builder.add_direct_drop_type(struct_ty(0));
     builder.blocks.push(BasicBlock {
         statements: vec![],
         terminator: None,
