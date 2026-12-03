@@ -22,6 +22,18 @@ pub(crate) struct MirFunctionContext<'ctx> {
     blocks: Vec<LlvmBasicBlock<'ctx>>,
 }
 
+/// Forces per-function LLVM verification in release builds of the compiler.
+const VERIFY_ENV: &str = "ROCK_VERIFY_LLVM";
+
+/// LLVM verification of each lowered function: always on in debug builds of
+/// the compiler, opt-in with `ROCK_VERIFY_LLVM=1` in release builds.
+fn verify_functions() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        cfg!(debug_assertions) || std::env::var_os(VERIFY_ENV).is_some_and(|value| value != "0")
+    })
+}
+
 #[cfg(test)]
 pub(crate) fn compile_mir_program(
     codegen: &mut CodeGen<'_>,
@@ -238,7 +250,7 @@ impl<'ctx> CodeGen<'ctx> {
         self.current_function = None;
         result?;
 
-        if !function.verify(true) {
+        if verify_functions() && !function.verify(true) {
             let ir = self.module.print_to_string().to_string();
             return Err(CodegenError::from(format!(
                 "MIR function '{}' failed verification.\nIR:\n{}",

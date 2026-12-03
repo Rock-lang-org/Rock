@@ -122,6 +122,7 @@ impl<'ctx> CodeGen<'ctx> {
             nominal_layouts: super::NominalLayouts::default(),
             current_function: None,
             function_value_wrappers: std::collections::HashMap::new(),
+            target_machine: None,
         }
     }
 }

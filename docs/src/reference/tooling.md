@@ -93,6 +93,10 @@ $ rockc --entry-file main.rk --extern-artifact std=build/std.rkca --release
 
 When building a reusable `.rkca` directly with `rockc`, use `--emit-artifact PATH` with both `--crate-type lib` and `--no-link`. Binary targets cannot emit reusable crate artifacts. Package builds select the crate type and output flags for you.
 
+On Linux, Rock links through `cc` and passes `-fuse-ld=mold` or `-fuse-ld=lld` when `ld.mold` or `ld.lld` is on `PATH`, falling back to the driver's default linker if that link fails. `ROCK_FUSE_LD=<name>` forces a linker for `cc`-style drivers on Linux and macOS, and `ROCK_FUSE_LD=default` disables the flag. `ROCK_LINKER` replaces the linker driver itself (required for cross-target links) and turns off auto-detection.
+
+Release builds of the compiler skip per-function LLVM IR verification; set `ROCK_VERIFY_LLVM=1` to enable it when debugging code generation.
+
 For compiler performance investigations, set `ROCK_TIME_PHASES=1` when running `rockc` to print per-phase wall-clock timings. `scripts/bench_phases.sh` collects timings and LLVM IR sizes for std and selected examples.
 
 ## Cleaning build output

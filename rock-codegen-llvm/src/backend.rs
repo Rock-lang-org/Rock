@@ -61,7 +61,13 @@ pub(crate) fn emit_llvm_output(
         symbol_namespace,
         mir_program.type_context.clone(),
     );
-    if let Err(e) = codegen.configure_target(&target) {
+    let opt = match config.opt_level {
+        0 => OptimizationLevel::None,
+        1 => OptimizationLevel::Less,
+        2 => OptimizationLevel::Default,
+        _ => OptimizationLevel::Aggressive,
+    };
+    if let Err(e) = codegen.configure_target(&target, opt) {
         let mut diagnostics = Diagnostics::default();
         diagnostics.push(e.into_diagnostic());
         return Err(diagnostics);
@@ -118,13 +124,6 @@ pub(crate) fn emit_llvm_output(
     }
 
     // Write executable or object file
-    let opt = match config.opt_level {
-        0 => OptimizationLevel::None,
-        1 => OptimizationLevel::Less,
-        2 => OptimizationLevel::Default,
-        _ => OptimizationLevel::Aggressive,
-    };
-
     let exe_name = format!("{}{}", module_name, target.exe_suffix());
     let exe_path = config.output_dir.join(&exe_name);
 
@@ -147,15 +146,13 @@ pub(crate) fn emit_llvm_output(
                 return Err(diagnostics);
             }
         }
-        if let Err(e) = codegen.write_object(&obj_path, &target, opt) {
+        if let Err(e) = codegen.write_object(&obj_path) {
             let mut diagnostics = Diagnostics::default();
             diagnostics.push(e.into_diagnostic());
             return Err(diagnostics);
         }
         attach_product_object_path(&mut products, &obj_path);
-    } else if let Err(e) =
-        codegen.write_executable(&exe_path, &target, opt, &link_inputs.object_paths)
-    {
+    } else if let Err(e) = codegen.write_executable(&exe_path, &target, &link_inputs.object_paths) {
         let mut diagnostics = Diagnostics::default();
         diagnostics.push(e.into_diagnostic());
         return Err(diagnostics);
