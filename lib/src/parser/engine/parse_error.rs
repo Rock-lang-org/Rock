@@ -16,6 +16,10 @@ pub enum ParseError {
         invoc_name: Span,
         invoc_arg: Option<Span>,
     },
+    /// Allocation-free stand-in for `UnexpectedToken` while parsing with
+    /// `ParseCtx::fast_errors`. A failed fast parse is re-run with full
+    /// diagnostics, so this never reaches the user.
+    Backtrack,
     // Used to short-circuit the parser. These are internal control flow and
     // must never be rendered as source diagnostics.
     Fail,
@@ -40,6 +44,7 @@ impl ParseError {
             ParseError::UnexpectedIndent(_, _) => "UnexpectedIndent",
             ParseError::ExpectedOneOrMore(_) => "ExpectedOneOrMore",
             ParseError::MacroNoCorrespondance { .. } => "MacroNoCorrespondance",
+            ParseError::Backtrack => "Backtrack",
             ParseError::Fail => "Fail",
             ParseError::ShortCircuit => "ShortCircuit",
             ParseError::AssertFailed => "AssertFailed",
@@ -60,6 +65,7 @@ impl ParseError {
             ParseError::ExpectedOneOrMore(span) => span.start,
             ParseError::UnknownFile(_) => 0,
             ParseError::Lexer(crate::lexer::LexerError::UnknownToken(_, span)) => span.start,
+            ParseError::Backtrack => 0,
             ParseError::Fail => 0,
             ParseError::ShortCircuit => 0,
             ParseError::AssertFailed => 0,
@@ -70,6 +76,10 @@ impl ParseError {
 
     /// Add context to this error about what was being parsed
     pub fn with_context(self, context: impl Into<String>) -> ParseError {
+        // Fast-path errors carry no diagnostics, so context would be discarded.
+        if matches!(self, ParseError::Backtrack) {
+            return self;
+        }
         ParseError::WithContext {
             context: context.into(),
             error: Box::new(self),

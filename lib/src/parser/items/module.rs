@@ -83,7 +83,7 @@ pub(crate) fn file_items(stream: Input) -> IResult<Vec<SourceItem>> {
 
 pub fn module(stream: Input) -> IResult<Module> {
     let (stream, (_, name, _, items)) = (
-        TokenType::Keyword("mod".to_string()),
+        keyword("mod"),
         ident,
         TokenType::Eol,
         indented(many(source_item)),

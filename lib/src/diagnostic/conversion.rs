@@ -70,6 +70,9 @@ impl From<ParseError> for Diagnostic {
                 DiagnosticCode::Parser,
             ),
             ParseError::Fail => Diagnostic::internal("Parser control-flow error escaped: Fail"),
+            ParseError::Backtrack => {
+                Diagnostic::internal("Parser control-flow error escaped: Backtrack")
+            }
             ParseError::ShortCircuit => {
                 Diagnostic::internal("Parser control-flow error escaped: ShortCircuit")
             }

@@ -32,30 +32,31 @@ pub fn consume_tokens_until(token_type: TokenType) -> impl Fn(Input) -> IResult<
     }
 }
 
-/// Consumes tokens up to the `)` that closes the current parenthesis,
-/// skipping over nested `( ... )` pairs.
-pub fn consume_tokens_until_matching_close_paren(stream: Input) -> IResult<Vec<Token>> {
-    let mut tokens = Vec::new();
-    let mut remaining_tokens = stream.tokens;
+/// Number of leading `tokens` before the `)` that closes the current
+/// parenthesis, skipping over nested `( ... )` pairs; all of them if unclosed.
+pub fn matching_close_paren_len(tokens: &[Token]) -> usize {
     let mut depth = 0usize;
-
-    while let Some(token) = remaining_tokens.first() {
+    for (index, token) in tokens.iter().enumerate() {
         match token.token_type {
             TokenType::OpenParen => depth += 1,
-            TokenType::CloseParen if depth == 0 => break,
+            TokenType::CloseParen if depth == 0 => return index,
             TokenType::CloseParen => depth -= 1,
             _ => {}
         }
-
-        tokens.push(token.clone());
-        remaining_tokens = &remaining_tokens[1..];
     }
+    tokens.len()
+}
+
+/// Consumes tokens up to the `)` that closes the current parenthesis,
+/// skipping over nested `( ... )` pairs.
+pub fn consume_tokens_until_matching_close_paren(stream: Input) -> IResult<Vec<Token>> {
+    let len = matching_close_paren_len(stream.tokens);
 
     Ok((
         Input {
-            tokens: remaining_tokens,
+            tokens: &stream.tokens[len..],
             ..stream
         },
-        tokens,
+        stream.tokens[..len].to_vec(),
     ))
 }

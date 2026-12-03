@@ -71,6 +71,112 @@ fn parse_string_rejects_odd_multiline_call_indent() {
     assert!(result.is_err());
 }
 
+/// Parses `source` through `parse_tokens` (fast errors, leading-token
+/// dispatch) and through the full diagnostic combinator chain, which must
+/// agree on both the AST and the reported error. Returns whether it parsed.
+fn assert_fast_parse_matches_diagnostic_parse(path: &str, source: &str) -> bool {
+    use crate::lexer::Lexer;
+    use crate::parser::{module_inline, parse_tokens, ParseCtx, ParseErrorTracker, Parser};
+
+    let config = Config::default();
+    let tokens = Lexer::new(PathBuf::from(path), source)
+        .and_then(|mut lexer| lexer.collect())
+        .unwrap_or_else(|error| panic!("{path} should lex: {error:?}"));
+
+    let fast = parse_tokens(&tokens, &config, module_inline);
+    let tracker = ParseErrorTracker::new();
+    let diagnostic = module_inline
+        .process(ParseCtx::from(&tokens, &config).with_error_tracker(&tracker))
+        .map(|(rest, module)| (tokens.len() - rest.len(), module))
+        .map_err(|error| tracker.best_error(error));
+
+    match (fast, diagnostic) {
+        (Ok(fast), Ok(diagnostic)) => {
+            assert!(fast == diagnostic, "{path}: ASTs differ");
+            true
+        }
+        (Err(fast), Err(diagnostic)) => {
+            assert!(!matches!(fast, ParseError::Backtrack), "{path}: {fast:?}");
+            assert_eq!(format!("{fast:?}"), format!("{diagnostic:?}"), "{path}");
+            false
+        }
+        (fast, diagnostic) => panic!(
+            "{path}: fast parse ok={} but diagnostic parse ok={}",
+            fast.is_ok(),
+            diagnostic.is_ok()
+        ),
+    }
+}
+
+#[test]
+fn fast_parse_matches_diagnostic_parse_on_std() {
+    fn visit(dir: &std::path::Path, files: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("std source directory") {
+            let path = entry.expect("std directory entry").path();
+            if path.is_dir() {
+                visit(&path, files);
+            } else if path.extension().is_some_and(|ext| ext == "rk") {
+                files.push(path);
+            }
+        }
+    }
+
+    let mut files = Vec::new();
+    visit(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../std/src"),
+        &mut files,
+    );
+    assert!(!files.is_empty(), "std sources should be found");
+    for file in files {
+        let source = std::fs::read_to_string(&file).expect("std source should be readable");
+        let path = file.display().to_string();
+        assert!(
+            assert_fast_parse_matches_diagnostic_parse(&path, &source),
+            "{path} should parse"
+        );
+    }
+}
+
+#[test]
+fn fast_parse_matches_diagnostic_parse_on_grouping_and_statements() {
+    let parses = [
+        // Parenthesized groups, nested, as tuples, as call arguments and
+        // projected from a tight call.
+        "main = ->\n    a = ((1 + 2) * (3))\n    b = (a, (a, a))\n    f(g(h(a))).x\n    f (a).x\n    0\n",
+        // Multiline tuple.
+        "main = ->\n    t = (\n        1,\n        2\n    )\n    t\n",
+        // Operator sections and lambdas with tuple parameters.
+        "main = ->\n    xs.map (+ 1)\n    xs.map (.len)\n    xs.map ((a, b) -> a + b)\n    xs.map (&v) -> v\n    0\n",
+        // Pattern and expression assignees, then expression statements that
+        // start like an assignee.
+        "main = ->\n    (a, b) = pair\n    x: I64 = 1\n    v.field = 2\n    v.field\n    a.b c, d\n    return a\n",
+        // Keyword-led operands and literals.
+        "main = ->\n    if a then b else c\n    for x in xs\n        x\n    unsafe\n        x\n    @field\n    [1, 2]\n    'c'\n    \"s\"\n    true\n",
+    ];
+    // One-element multiline group, unclosed group, stray close, missing
+    // assignment value.
+    let fails = [
+        "main = ->\n    u = (\n        1\n    )\n    u\n",
+        "main = ->\n    a = (1 +\n",
+        "main = ->\n    f a)\n",
+        "main = ->\n    a =\n",
+    ];
+    for (index, source) in parses.iter().enumerate() {
+        let path = format!("parses{index}.rk");
+        assert!(
+            assert_fast_parse_matches_diagnostic_parse(&path, source),
+            "{path} should parse"
+        );
+    }
+    for (index, source) in fails.iter().enumerate() {
+        let path = format!("fails{index}.rk");
+        assert!(
+            !assert_fast_parse_matches_diagnostic_parse(&path, source),
+            "{path} should fail"
+        );
+    }
+}
+
 #[test]
 fn reentrant_parses_do_not_interfere_with_error_tracking() {
     use crate::lexer::{Lexer, Span, TokenType};

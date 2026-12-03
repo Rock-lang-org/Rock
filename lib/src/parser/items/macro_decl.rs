@@ -7,7 +7,7 @@ use super::{consume_tokens_until, empty_lines, get_span, ident, indent, macro_in
 
 pub fn macro_decl(stream: Input) -> IResult<MacroDecl> {
     (
-        TokenType::Keyword("macro".to_string()),
+        keyword("macro"),
         ident,
         TokenType::Eol,
         indented(many(macro_entry)),

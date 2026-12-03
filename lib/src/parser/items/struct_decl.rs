@@ -6,7 +6,7 @@ use super::{
 
 pub fn struct_decl(stream: Input) -> IResult<StructDecl> {
     (
-        TokenType::Keyword("struct".to_string()),
+        keyword("struct"),
         parse_type_name,
         parse_generic_param_list,
         TokenType::Eol.followed_by(empty_lines),
@@ -24,7 +24,7 @@ pub fn struct_decl(stream: Input) -> IResult<StructDecl> {
 pub fn struct_decl_field(stream: Input) -> IResult<StructDeclField> {
     (
         indent,
-        TokenType::Operator("<".to_string()).opt(),
+        op("<").opt(),
         ident,
         TokenType::Colon,
         parse_type,

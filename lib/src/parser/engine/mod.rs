@@ -38,6 +38,7 @@ pub use parse_error::*;
 pub use parser_trait::*;
 pub use preceded::*;
 pub use separated::*;
+pub use token_type::{keyword, op, stuck_op, StaticToken};
 
 pub type Input<'a> = ParseCtx<'a>;
 
@@ -139,14 +140,79 @@ pub struct ParseCtx<'a> {
     // ParseError takes an owned clone when the error escapes the parser.
     pub invalid_indent: Option<(u8, &'a Span)>,
     pub error_tracker: Option<&'a ParseErrorTracker>,
+    /// Report token mismatches as `ParseError::Backtrack` instead of building
+    /// diagnostics. Set only by `parse_tokens`, which re-parses on failure.
+    pub fast_errors: bool,
     pub expr_ctx: ExprContext,
     pub type_arg_mode: LiteralTypeArgMode,
+}
+
+/// Runs `parser` over `tokens` and returns how many tokens it consumed.
+///
+/// Backtracking discards nearly every error, so the first pass uses
+/// allocation-free errors. Only a failed parse runs again with full
+/// diagnostics and the best-error tracker.
+///
+/// Both passes must accept the same input with the same result. Parsers may
+/// therefore branch only on error kinds both modes produce alike (`HardError`,
+/// `Fail`, `ShortCircuit`), never on token-mismatch details. Fast-mode
+/// shortcuts (`ParseCtx::fast_errors`) such as leading-token dispatch must
+/// only skip work whose outcome is already known; the diagnostic pass keeps
+/// the full combinator chains so its tracked errors are unchanged.
+pub fn parse_tokens<T>(
+    tokens: &[Token],
+    config: &Config,
+    mut parser: impl for<'a> FnMut(ParseCtx<'a>) -> IResult<'a, T>,
+) -> Result<(usize, T), ParseError> {
+    let ctx = ParseCtx::from(tokens, config);
+    let fast = ParseCtx {
+        fast_errors: true,
+        ..ctx
+    };
+    if let Ok((rest, output)) = parser(fast) {
+        return Ok((tokens.len() - rest.len(), output));
+    }
+
+    let error_tracker = ParseErrorTracker::new();
+    match parser(ctx.with_error_tracker(&error_tracker)) {
+        Ok((rest, output)) => {
+            debug_assert!(
+                false,
+                "fast parse failed where the diagnostic parse succeeded"
+            );
+            Ok((tokens.len() - rest.len(), output))
+        }
+        Err(error) => Err(error_tracker.best_error(error)),
+    }
 }
 
 impl<'a> ParseCtx<'a> {
     pub fn with_error_tracker(mut self, tracker: &'a ParseErrorTracker) -> Self {
         self.error_tracker = Some(tracker);
         self
+    }
+
+    /// A fresh context for parsing synthesized `tokens`, keeping this parse's
+    /// error mode.
+    pub fn nested<'b>(&self, tokens: &'b [Token]) -> ParseCtx<'b>
+    where
+        'a: 'b,
+    {
+        ParseCtx {
+            fast_errors: self.fast_errors,
+            ..ParseCtx::from(tokens, self.config)
+        }
+    }
+
+    /// The error for an unexpected `got` token; `expected` describes what the
+    /// parser wanted and is only built when diagnostics are being collected.
+    #[inline]
+    pub fn unexpected(&self, expected: impl FnOnce() -> String, got: &Token) -> ParseError {
+        if self.fast_errors {
+            ParseError::Backtrack
+        } else {
+            ParseError::UnexpectedToken(expected(), got.clone())
+        }
     }
 
     pub fn track_error(&self, error: &ParseError) {
@@ -267,6 +333,7 @@ impl<'a> ParseCtx<'a> {
             invalid_indent,
             config,
             error_tracker: None,
+            fast_errors: false,
             expr_ctx: ExprContext::default(),
             type_arg_mode: LiteralTypeArgMode::Allow,
         }

@@ -23,33 +23,16 @@ pub fn parse_source(
         println!("{:#?}", tokens);
     }
 
-    let error_tracker = ParseErrorTracker::new();
-    let ctx = ParseCtx::from(&tokens, config).with_error_tracker(&error_tracker);
-    let result = module_inline.process(ctx);
-
-    match result {
-        Ok((_, mut program)) => {
-            // Set the filepath on the module
-            program.filepath = Some(file_path_for_result);
-            Ok(program)
-        }
-        Err(e) => {
-            // Return the best error we've seen during parsing
-            Err(error_tracker.best_error(e))
-        }
-    }
+    let (_, mut program) = parse_tokens(&tokens, config, module_inline)?;
+    program.filepath = Some(file_path_for_result);
+    Ok(program)
 }
 
 pub fn parse_module_tokens(
     tokens: &[crate::lexer::Token],
     config: &Config,
 ) -> Result<Module, ParseError> {
-    let error_tracker = ParseErrorTracker::new();
-    let ctx = ParseCtx::from(tokens, config).with_error_tracker(&error_tracker);
-    match module_inline.process(ctx) {
-        Ok((_, module)) => Ok(module),
-        Err(e) => Err(error_tracker.best_error(e)),
-    }
+    parse_tokens(tokens, config, module_inline).map(|(_, module)| module)
 }
 
 /// Parses tokens that must form exactly one expression, such as the output of
@@ -58,18 +41,14 @@ pub fn parse_expression_tokens(
     tokens: &[crate::lexer::Token],
     config: &Config,
 ) -> Result<Expression, ParseError> {
-    let error_tracker = ParseErrorTracker::new();
-    let ctx = ParseCtx::from(tokens, config).with_error_tracker(&error_tracker);
-    match expression.process(ctx) {
-        Ok((rest, expr)) => match rest.tokens.first() {
-            None => Ok(expr),
-            Some(token) if token.token_type == TokenType::Eof => Ok(expr),
-            Some(token) => Err(ParseError::HardError(
-                "Expected the macro expansion to be a single expression".to_string(),
-                token.span.clone(),
-            )),
-        },
-        Err(e) => Err(error_tracker.best_error(e)),
+    let (consumed, expr) = parse_tokens(tokens, config, expression)?;
+    match tokens.get(consumed) {
+        None => Ok(expr),
+        Some(token) if token.token_type == TokenType::Eof => Ok(expr),
+        Some(token) => Err(ParseError::HardError(
+            "Expected the macro expansion to be a single expression".to_string(),
+            token.span.clone(),
+        )),
     }
 }
 

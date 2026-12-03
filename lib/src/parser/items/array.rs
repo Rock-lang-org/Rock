@@ -44,9 +44,7 @@ pub fn repeat_array(stream: Input) -> IResult<(Expression, ParseArrayLen)> {
         tokens: &stream.tokens[separator..],
         ..value_rest
     };
-    let (stream, _) = TokenType::Operator(";".to_string())
-        .or(TokenType::StuckOperator(";".to_string()))
-        .process(separator_stream)?;
+    let (stream, _) = op(";").or(stuck_op(";")).process(separator_stream)?;
     let (stream, len) = super::parse_type::parse_array_len(stream)?;
     let (stream, _) = TokenType::CloseBracket.process(stream)?;
     Ok((stream, (value, len)))

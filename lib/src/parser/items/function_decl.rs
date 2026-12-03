@@ -8,13 +8,13 @@ use crate::{
 };
 
 use super::{
-    block, consume_tokens_until_matching_close_paren, get_span, ident, operator_token, parenthesis,
-    parse_type, pattern, reset_inside_argument_list, seek,
+    block, consume_tokens_until_matching_close_paren, get_span, ident, matching_close_paren_len,
+    operator_token, parenthesis, parse_type, pattern, reset_inside_argument_list, seek,
 };
 
 pub fn function_decl(stream: Input<'_>) -> IResult<'_, FunctionDecl> {
     (
-        TokenType::Keyword("unsafe".to_string()).opt(),
+        keyword("unsafe").opt(),
         self_receiver_mode.opt(),
         ident,
         TokenType::Equal,
@@ -115,9 +115,7 @@ pub fn function_shorthand(stream: Input) -> IResult<LambdaDecl> {
 pub fn prefix_function_shorthand(stream: Input) -> IResult<LambdaDecl> {
     let (stream, (span, unit, _, inner_tokens)) = (
         get_span,
-        TokenType::StuckOperator("!".to_string())
-            .followed_by(seek(TokenType::Dot))
-            .opt(),
+        stuck_op("!").followed_by(seek(TokenType::Dot)).opt(),
         seek(operator_token.map(|_| ()).or(TokenType::Dot.map(|_| ()))),
         consume_tokens_until_matching_close_paren,
     )
@@ -154,8 +152,7 @@ pub fn prefix_function_shorthand(stream: Input) -> IResult<LambdaDecl> {
     }))
     .collect::<Vec<_>>();
 
-    let (other_remaining_tokens, lambda) =
-        lambda_decl.process(ParseCtx::from(&new_inner_tokens, stream.config))?;
+    let (other_remaining_tokens, lambda) = lambda_decl.process(stream.nested(&new_inner_tokens))?;
 
     if !other_remaining_tokens.is_empty() {
         return Err(ParseError::UnexpectedToken(
@@ -168,14 +165,13 @@ pub fn prefix_function_shorthand(stream: Input) -> IResult<LambdaDecl> {
 }
 
 pub fn suffix_function_shorthand(stream: Input) -> IResult<LambdaDecl> {
-    let (stream, (span, inner_tokens)) =
-        (get_span, consume_tokens_until_matching_close_paren).process(stream)?;
-
-    if inner_tokens.is_empty() {
+    let (stream, span) = get_span(stream)?;
+    // Inspect the group in place: most groups are not shorthands, so only
+    // copy their tokens once the trailing operator is confirmed.
+    let inner_len = matching_close_paren_len(stream.tokens);
+    let Some((operator, inner_tokens)) = stream.tokens[..inner_len].split_last() else {
         return Err(ParseError::Fail);
-    }
-
-    let operator = inner_tokens.last().unwrap().clone();
+    };
 
     // Check if the last token is an operator suitable for function shorthand
     // Exclude "!" because it's used for zero-arg method calls (like show!), not as a binary operator
@@ -183,16 +179,23 @@ pub fn suffix_function_shorthand(stream: Input) -> IResult<LambdaDecl> {
         TokenType::Operator(op) if op != "!" => {}
         TokenType::StuckOperator(op) if op != "!" => {}
         _ => {
-            return Err(ParseError::UnexpectedToken(
-                TokenType::Operator("".to_string())
-                    .discriminant()
-                    .to_string(),
-                operator.clone(),
+            return Err(stream.unexpected(
+                || {
+                    TokenType::Operator(String::new())
+                        .discriminant()
+                        .to_string()
+                },
+                operator,
             ));
         }
     }
 
-    let inner_tokens = inner_tokens[..inner_tokens.len() - 1].to_vec();
+    let operator = operator.clone();
+    let inner_tokens = inner_tokens.to_vec();
+    let stream = Input {
+        tokens: &stream.tokens[inner_len..],
+        ..stream
+    };
 
     let new_inner_tokens = vec![
         Token {
@@ -224,8 +227,7 @@ pub fn suffix_function_shorthand(stream: Input) -> IResult<LambdaDecl> {
     ])
     .collect::<Vec<_>>();
 
-    let (other_remaining_tokens, lambda) =
-        lambda_decl.process(ParseCtx::from(&new_inner_tokens, stream.config))?;
+    let (other_remaining_tokens, lambda) = lambda_decl.process(stream.nested(&new_inner_tokens))?;
 
     if !other_remaining_tokens.is_empty() {
         return Err(ParseError::UnexpectedToken(
@@ -239,13 +241,13 @@ pub fn suffix_function_shorthand(stream: Input) -> IResult<LambdaDecl> {
 
 pub fn function_sig(stream: Input) -> IResult<FunctionSig> {
     (
-        TokenType::Keyword("unsafe".to_string()).opt(),
+        keyword("unsafe").opt(),
         self_receiver_mode.opt(),
         ident,
         TokenType::Colon,
         parse_type,
         preceded(
-            TokenType::Keyword("where".to_string()),
+            keyword("where"),
             separated1(parse_where_clause, TokenType::Coma),
         )
         .opt(),

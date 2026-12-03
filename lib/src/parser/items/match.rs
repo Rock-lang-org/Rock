@@ -7,7 +7,7 @@ use super::{block, disallow_multiline_fn_call, empty_lines, expression, indent, 
 
 pub fn r#match(stream: Input) -> IResult<Match> {
     (
-        TokenType::Keyword("match".to_string()),
+        keyword("match"),
         disallow_multiline_fn_call(expression),
         TokenType::Eol.followed_by(empty_lines),
         indented(separated1(
@@ -28,7 +28,7 @@ pub fn match_arm(stream: Input) -> IResult<MatchArm> {
     (
         indent,
         pattern,
-        preceded(TokenType::Keyword("if".to_string()), expression).opt(),
+        preceded(keyword("if"), expression).opt(),
         TokenType::FatArrow,
         block,
     )
