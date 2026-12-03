@@ -5,6 +5,8 @@ use crate::mir::{MirBackendContract, MirNominalLayout, MirProjectionKey};
 use crate::type_context::{Ty, TypeView};
 use crate::types::{GenericParamId, Type};
 
+use super::type_fact_cache::{cached_type_fact, TypeFact};
+
 pub(super) fn contract_struct_fields(
     backend_contract: &MirBackendContract,
     id: DefId,
@@ -42,12 +44,11 @@ pub(super) fn type_id_contains_mutable_reference(
     backend_contract: &MirBackendContract,
     ty: TypeId,
 ) -> bool {
-    type_id_tracks_origin_inner(
+    type_id_tracks(
         view,
         backend_contract,
         ty,
         OriginTracking::MutableReferences,
-        &mut HashSet::new(),
     )
 }
 
@@ -56,13 +57,7 @@ pub(super) fn type_id_contains_pointer(
     backend_contract: &MirBackendContract,
     ty: TypeId,
 ) -> bool {
-    type_id_tracks_origin_inner(
-        view,
-        backend_contract,
-        ty,
-        OriginTracking::Pointers,
-        &mut HashSet::new(),
-    )
+    type_id_tracks(view, backend_contract, ty, OriginTracking::Pointers)
 }
 
 pub(super) fn type_id_contains_reference(
@@ -70,14 +65,7 @@ pub(super) fn type_id_contains_reference(
     backend_contract: &MirBackendContract,
     ty: crate::ids::TypeId,
 ) -> bool {
-    let mut seen = HashSet::new();
-    type_id_tracks_origin_inner(
-        view,
-        backend_contract,
-        ty,
-        OriginTracking::References,
-        &mut seen,
-    )
+    type_id_tracks(view, backend_contract, ty, OriginTracking::References)
 }
 
 pub(super) fn type_id_tracks_origin(
@@ -85,8 +73,24 @@ pub(super) fn type_id_tracks_origin(
     backend_contract: &MirBackendContract,
     ty: crate::ids::TypeId,
 ) -> bool {
-    let mut seen = HashSet::new();
-    type_id_tracks_origin_inner(view, backend_contract, ty, OriginTracking::All, &mut seen)
+    type_id_tracks(view, backend_contract, ty, OriginTracking::All)
+}
+
+fn type_id_tracks(
+    view: TypeView<'_>,
+    backend_contract: &MirBackendContract,
+    ty: TypeId,
+    tracking: OriginTracking,
+) -> bool {
+    let fact = match tracking {
+        OriginTracking::All => TypeFact::TracksOrigin,
+        OriginTracking::Pointers => TypeFact::ContainsPointer,
+        OriginTracking::References => TypeFact::ContainsReference,
+        OriginTracking::MutableReferences => TypeFact::ContainsMutableReference,
+    };
+    cached_type_fact(ty, fact, || {
+        type_id_tracks_origin_inner(view, backend_contract, ty, tracking, &mut HashSet::new())
+    })
 }
 
 fn type_id_tracks_origin_inner(

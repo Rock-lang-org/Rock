@@ -14,6 +14,26 @@ use super::*;
 
 impl<'a> MirBuilder<'a> {
     pub fn new(program: &'a HirProgram, type_context: &'a RefCell<TypeContext>) -> Self {
+        Self::from_shared(
+            program,
+            type_context,
+            Rc::new(Self::program_method_def_ids(program)),
+            Rc::new(CopyOracle::new(program)),
+        )
+    }
+
+    pub(super) fn program_method_def_ids(program: &HirProgram) -> HashSet<DefId> {
+        program.indexes.methods_by_id.keys().copied().collect()
+    }
+
+    /// Builds with per-program tables computed once by the caller; the other
+    /// shared tables start empty.
+    pub(super) fn from_shared(
+        program: &'a HirProgram,
+        type_context: &'a RefCell<TypeContext>,
+        method_def_ids: Rc<HashSet<DefId>>,
+        copy_oracle: Rc<CopyOracle<'a, AcceptedHir>>,
+    ) -> Self {
         Self {
             diagnostics: Default::default(),
             program,
@@ -28,37 +48,35 @@ impl<'a> MirBuilder<'a> {
             closures: ClosureState::default(),
             current_function_id: None,
             current_function_name: None,
-            callable_instances_by_def_id: HashMap::new(),
-            method_def_ids: program.indexes.methods_by_id.keys().copied().collect(),
-            method_instance_receiver_modes: HashMap::new(),
-            direct_drop_types: HashSet::new(),
+            callable_instances_by_def_id: Rc::default(),
+            method_def_ids,
+            method_instance_receiver_modes: Rc::default(),
+            direct_drop_types: Rc::default(),
             ownership: MirOwnershipMetadata::default(),
             source_map: None,
             current_source_owner: None,
-            copy_oracle: Rc::new(CopyOracle::new(program)),
+            copy_oracle,
             polymorphic_mode: false,
             copy_generic_params: Default::default(),
         }
     }
 
-    /// Shares one program's Copy answers across builders instead of
-    /// recomputing them per function.
-    pub(super) fn with_copy_oracle(mut self, oracle: &Rc<CopyOracle<'a, AcceptedHir>>) -> Self {
-        self.copy_oracle = Rc::clone(oracle);
-        self
-    }
-
-    pub(super) fn with_instance_metadata(
-        program: &'a HirProgram,
-        type_context: &'a RefCell<TypeContext>,
-        method_instance_receiver_modes: HashMap<InstanceId, Option<crate::types::ReceiverMode>>,
-        direct_drop_types: HashSet<Type>,
-    ) -> Self {
-        Self {
-            method_instance_receiver_modes,
-            direct_drop_types,
-            ..Self::new(program, type_context)
-        }
+    /// A fresh builder for a nested body of the same program, sharing this
+    /// builder's per-program tables and mode.
+    pub(super) fn child_builder(&self) -> Self {
+        let mut builder = Self::from_shared(
+            self.program,
+            self.type_context,
+            Rc::clone(&self.method_def_ids),
+            Rc::clone(&self.copy_oracle),
+        );
+        builder.callable_instances_by_def_id = Rc::clone(&self.callable_instances_by_def_id);
+        builder.method_instance_receiver_modes = Rc::clone(&self.method_instance_receiver_modes);
+        builder.direct_drop_types = Rc::clone(&self.direct_drop_types);
+        builder.source_map = self.source_map;
+        builder.polymorphic_mode = self.polymorphic_mode;
+        builder.copy_generic_params = self.copy_generic_params.clone();
+        builder
     }
 
     pub(super) fn with_source_map(mut self, source_map: &'a SemanticSourceMap) -> Self {
@@ -92,7 +110,11 @@ impl<'a> MirBuilder<'a> {
             &functions,
             &type_context,
         );
-        Self::populate_backend_contract_copy_types(&mut backend_contract, program, &type_context);
+        Self::populate_backend_contract_copy_types(
+            &mut backend_contract,
+            &CopyOracle::new(program),
+            &type_context,
+        );
         Self::populate_backend_contract_runtime_requirements(&mut backend_contract, &functions);
 
         Ok(MirProgram {
@@ -123,8 +145,7 @@ impl<'a> MirBuilder<'a> {
         };
         let type_context = RefCell::new(initial_type_context);
         let copy_oracle = Rc::new(CopyOracle::new(program));
-        let method_def_ids: HashSet<DefId> =
-            program.indexes.methods_by_id.keys().copied().collect();
+        let method_def_ids = Rc::new(Self::program_method_def_ids(program));
         let drop_trait_id = program
             .language_items
             .drop
@@ -146,31 +167,15 @@ impl<'a> MirBuilder<'a> {
                 impl_bounds,
                 &func.generic_bounds,
             );
-            let mut builder = MirBuilder {
-                diagnostics: Default::default(),
+            let mut builder = MirBuilder::from_shared(
                 program,
-                type_context: &type_context,
-                blocks: Vec::new(),
-                locals: Vec::new(),
-                current_block: None,
-                var_map: HashMap::new(),
-                loop_stack: Vec::new(),
-                scope_locals: Vec::new(),
-                drops: DropState::default(),
-                closures: ClosureState::default(),
-                current_function_id: None,
-                current_function_name: None,
-                callable_instances_by_def_id: HashMap::new(),
-                method_def_ids: method_def_ids.clone(),
-                method_instance_receiver_modes: HashMap::new(),
-                direct_drop_types: HashSet::new(),
-                ownership: MirOwnershipMetadata::default(),
-                source_map,
-                current_source_owner: None,
-                copy_oracle: Rc::clone(&copy_oracle),
-                polymorphic_mode: true,
-                copy_generic_params: copy_generics.clone(),
-            };
+                &type_context,
+                Rc::clone(&method_def_ids),
+                Rc::clone(&copy_oracle),
+            );
+            builder.source_map = source_map;
+            builder.polymorphic_mode = true;
+            builder.copy_generic_params = copy_generics.clone();
             let mir_func = builder.build_function(
                 mir_id.clone(),
                 name,
@@ -236,19 +241,17 @@ impl<'a> MirBuilder<'a> {
             }
         }
 
+        // Only the contract parts borrow checking reads: layouts, Copy facts and
+        // projection outputs. Callables and function bodies matter only to
+        // codegen, which never sees this throwaway MIR.
         Self::populate_backend_contract_nominal_layouts(
             &mut backend_contract,
             program,
             &mut type_context.borrow_mut(),
         );
-        Self::populate_backend_contract_function_bodies(
-            &mut backend_contract,
-            &functions,
-            &type_context.borrow(),
-        );
         Self::populate_backend_contract_copy_types(
             &mut backend_contract,
-            program,
+            &copy_oracle,
             &type_context.borrow(),
         );
         Self::populate_backend_contract_projection_outputs(
@@ -303,20 +306,22 @@ impl<'a> MirBuilder<'a> {
     ) -> Result<MirInstanceBodies, crate::diagnostic::Diagnostics> {
         let type_context = RefCell::new(program.type_context.clone());
         let callable_instances_by_def_id = Self::callable_instances_by_def_id_for_program(program);
-        let method_def_ids = program
-            .instances
-            .values()
-            .filter_map(|record| match record.origin {
+        let callable_instances_by_def_id = Rc::new(callable_instances_by_def_id);
+        let mut method_def_ids = Self::program_method_def_ids(&program.program);
+        method_def_ids.extend(program.instances.values().filter_map(
+            |record| match record.origin {
                 crate::mono::InstanceOrigin::ImplMethod { method, .. }
                 | crate::mono::InstanceOrigin::TraitDefault { method, .. } => Some(method),
                 crate::mono::InstanceOrigin::Function(_) => None,
-            })
-            .collect::<HashSet<_>>();
-        let method_instance_receiver_modes = Self::method_instance_receiver_modes_for_program(
-            &program.instances,
-            &program.pre_mir_instance_bodies,
-        );
-        let direct_drop_types = Self::direct_drop_types_for_program(program);
+            },
+        ));
+        let method_def_ids = Rc::new(method_def_ids);
+        let method_instance_receiver_modes =
+            Rc::new(Self::method_instance_receiver_modes_for_program(
+                &program.instances,
+                &program.pre_mir_instance_bodies,
+            ));
+        let direct_drop_types = Rc::new(Self::direct_drop_types_for_program(program));
         let copy_oracle = Rc::new(CopyOracle::new(&program.program));
         let mut bodies = MirInstanceBodies::new();
         for record in program.instances.values() {
@@ -327,18 +332,16 @@ impl<'a> MirBuilder<'a> {
                 continue;
             };
 
-            let mut builder = MirBuilder::with_instance_metadata(
+            let mut builder = MirBuilder::from_shared(
                 &program.program,
                 &type_context,
-                method_instance_receiver_modes.clone(),
-                direct_drop_types.clone(),
+                Rc::clone(&method_def_ids),
+                Rc::clone(&copy_oracle),
             )
-            .with_source_map(&program.source_map)
-            .with_copy_oracle(&copy_oracle);
-            builder.callable_instances_by_def_id = callable_instances_by_def_id.clone();
-            builder
-                .method_def_ids
-                .extend(method_def_ids.iter().copied());
+            .with_source_map(&program.source_map);
+            builder.callable_instances_by_def_id = Rc::clone(&callable_instances_by_def_id);
+            builder.method_instance_receiver_modes = Rc::clone(&method_instance_receiver_modes);
+            builder.direct_drop_types = Rc::clone(&direct_drop_types);
             let mir_id = MirFunctionId::Instance(record.id);
             let skip_self_cleanup = Self::instance_is_drop_method(program, record);
             let mir_func = builder.build_function(
@@ -429,7 +432,7 @@ impl<'a> MirBuilder<'a> {
         );
         Self::populate_backend_contract_copy_types(
             &mut backend_contract,
-            &program.program,
+            &CopyOracle::new(&program.program),
             &type_context.borrow(),
         );
         Self::populate_backend_contract_runtime_requirements(&mut backend_contract, &functions);

@@ -202,6 +202,11 @@ fn prepare_mir_from_frontend(
     }
     let mut type_names = crate::type_services::display::TypeDisplayContext::default();
     type_names.extend_nominal_names(&monomorphized.program);
+    // Not redundant with poly-borrowck, even for non-generic items: polymorphic
+    // MIR has no drop glue, so partial moves out of `Drop` types are only caught
+    // here, and so are some escaping closures (integration tests
+    // `drops::test_*partial_move_from_direct_drop_type_is_rejected`,
+    // `closures::test_borrowing_closure_cannot_outlive_inner_scope`).
     if let Err(diagnostics) = mir::borrowck::BorrowChecker::run(&mir_program, &type_names) {
         return Err(diagnostics.with_sources(&diagnostic_sources));
     }

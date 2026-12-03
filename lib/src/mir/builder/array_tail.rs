@@ -134,15 +134,20 @@ impl<'a> MirBuilder<'a> {
                     })
             })
             .collect::<BTreeSet<_>>();
+        if elements.is_empty() {
+            return Ok(());
+        }
         let copy_oracle = std::rc::Rc::new(crate::infer::solve::CopyOracle::new(program));
+        let method_def_ids = std::rc::Rc::new(Self::program_method_def_ids(program));
+        let direct_drop_types = std::rc::Rc::new(direct_drop_types.clone());
         for elem in elements {
-            let mut builder = MirBuilder::with_instance_metadata(
+            let mut builder = MirBuilder::from_shared(
                 program,
                 types,
-                Default::default(),
-                direct_drop_types.clone(),
-            )
-            .with_copy_oracle(&copy_oracle);
+                std::rc::Rc::clone(&method_def_ids),
+                std::rc::Rc::clone(&copy_oracle),
+            );
+            builder.direct_drop_types = std::rc::Rc::clone(&direct_drop_types);
             let helper = builder.build_array_tail_helper(elem);
             builder.diagnostics.return_if_err()?;
             functions.insert(helper.id.clone(), helper);

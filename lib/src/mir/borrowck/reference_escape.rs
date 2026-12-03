@@ -21,10 +21,17 @@ impl Lattice for ReferenceOriginState {
     fn join(&mut self, other: &Self) -> bool {
         let mut changed = false;
         for (place, origins) in &other.origins {
-            let entry = self.origins.entry(place.clone()).or_default();
-            for origin in origins {
-                if entry.insert(*origin) {
-                    changed = true;
+            match self.origins.get_mut(place) {
+                Some(entry) => {
+                    for origin in origins {
+                        changed |= entry.insert(*origin);
+                    }
+                }
+                None => {
+                    // An empty incoming set still records the place, as the
+                    // entry-based join always did.
+                    self.origins.insert(place.clone(), origins.clone());
+                    changed |= !origins.is_empty();
                 }
             }
         }

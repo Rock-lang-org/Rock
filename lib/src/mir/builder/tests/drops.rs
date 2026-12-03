@@ -17,7 +17,7 @@ fn drop_in_place_lowers_to_mir_drop_terminator() {
     let pointee_ty = struct_ty(0);
     let ptr_ty = Type::Pointer(Box::new(pointee_ty.clone()));
     let mut builder = builder_with_var(&program, &type_context, "ptr", ptr_ty.clone());
-    builder.direct_drop_types.insert(pointee_ty.clone());
+    builder.add_direct_drop_type(pointee_ty.clone());
     builder.blocks.push(BasicBlock {
         statements: vec![],
         terminator: None,
@@ -62,7 +62,7 @@ fn cleanup_drops_before_storage_dead_for_drop_needed_local() {
     let program = empty_program();
     let type_context = test_type_context(&program);
     let mut builder = MirBuilder::new(&program, &type_context);
-    builder.direct_drop_types.insert(struct_ty(0));
+    builder.add_direct_drop_type(struct_ty(0));
     builder.blocks.push(BasicBlock {
         statements: vec![],
         terminator: None,

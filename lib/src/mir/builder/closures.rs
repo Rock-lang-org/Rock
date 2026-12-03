@@ -156,18 +156,7 @@ impl<'a> MirBuilder<'a> {
             is_unsafe: false,
         };
 
-        let mut builder = MirBuilder::with_instance_metadata(
-            self.program,
-            self.type_context,
-            self.method_instance_receiver_modes.clone(),
-            self.direct_drop_types.clone(),
-        )
-        .with_copy_oracle(&self.copy_oracle);
-        builder.source_map = self.source_map;
-        builder.callable_instances_by_def_id = self.callable_instances_by_def_id.clone();
-        builder.method_def_ids = self.method_def_ids.clone();
-        builder.polymorphic_mode = self.polymorphic_mode;
-        builder.copy_generic_params = self.copy_generic_params.clone();
+        let mut builder = self.child_builder();
         builder.closures.set_pending_body_captures(captures);
         builder.closures.borrows_owned_environment = borrows_owned_environment;
         let function_id = MirFunctionId::Closure(Box::new(closure_id));

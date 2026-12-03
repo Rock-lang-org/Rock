@@ -47,6 +47,11 @@ impl<'p, P: HirPhase> CopyOracle<'p, P> {
         }
     }
 
+    /// Whether the program declares a `Copy` language item at all.
+    pub(crate) fn has_copy_trait(&self) -> bool {
+        self.copy.is_some()
+    }
+
     pub(crate) fn is_copy(&self, ty: &Type) -> bool {
         let Some(copy) = self.copy.filter(|_| self.may_gain_copy(ty)) else {
             return TypeFacts::is_copy(ty);

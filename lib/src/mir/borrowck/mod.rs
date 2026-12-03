@@ -5,6 +5,7 @@ mod move_validation;
 mod origin_tracking;
 mod reference_escape;
 mod statement_checks;
+mod type_fact_cache;
 
 pub mod accesses;
 pub mod borrows;
@@ -21,6 +22,7 @@ use std::collections::HashMap;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, Diagnostics};
 use crate::lexer::Span;
 use crate::mir::{MirBackendContract, MirFunction, MirFunctionId, MirProgram};
+use crate::type_context::TypeView;
 use crate::type_services::display::TypeDisplayContext;
 
 use move_validation::*;
@@ -40,8 +42,10 @@ impl BorrowChecker {
     /// Checks every function of `program`; `type_names` names nominal types
     /// in diagnostics.
     pub fn run(program: &MirProgram, type_names: &TypeDisplayContext) -> Result<(), Diagnostics> {
+        // `program` stays borrowed, hence unchanged, for the whole scope.
+        let _type_facts = type_fact_cache::TypeFactCacheScope::enter();
         let mut diagnostics = Diagnostics::default();
-        let return_summaries = Self::reference_return_summaries(program);
+        let return_summaries = Self::reference_return_summaries(program, program.functions.keys());
 
         for (_, func) in program.functions() {
             if let Err(func_diagnostics) = Self::check_function_with_contract(
@@ -89,20 +93,43 @@ impl BorrowChecker {
         return_summaries: &HashMap<MirFunctionId, OriginSet>,
         type_names: &TypeDisplayContext,
     ) -> Result<(), Diagnostics> {
+        // Borrow collection and escape validation read the same reference
+        // origin fixpoint; run it once, and only when either needs it.
+        let origins = ReferenceEscapeAnalysis::new(
+            func,
+            type_context,
+            backend_contract,
+            return_summaries,
+            MissingSummaryMode::Conservative,
+        );
+        let tracks_origins = func.local_decls.iter().any(|decl| {
+            type_id_tracks_origin(TypeView::new(type_context), backend_contract, decl.ty)
+        });
+        let origin_results = (tracks_origins
+            || type_id_contains_reference(
+                TypeView::new(type_context),
+                backend_contract,
+                func.ret_type,
+            ))
+        .then(|| crate::mir::dataflow::run_fixpoint(&origins, func));
+
         let mut diagnostics = Self::validate_moves_and_initialization(
             func,
             type_context,
             backend_contract,
             return_summaries,
             type_names,
+            &origins,
+            origin_results.as_ref().filter(|_| tracks_origins),
         );
-        Self::validate_reference_escapes(
-            func,
-            type_context,
-            backend_contract,
-            return_summaries,
-            &mut diagnostics,
-        );
+        if let Some(origin_results) = &origin_results {
+            Self::validate_reference_escapes_with_origins(
+                func,
+                &origins,
+                origin_results,
+                &mut diagnostics,
+            );
+        }
         Self::validate_drop_obligations(func, backend_contract, &mut diagnostics);
 
         if diagnostics.0.is_empty() {
