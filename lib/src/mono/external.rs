@@ -1,5 +1,9 @@
-use super::hir_types::{hir_function_is_codegen_concrete, impl_requires_downstream_specialization};
-use crate::crate_system::{CrateContext, ExternCrateRef};
+use super::hir_types::hir_function_is_codegen_concrete;
+#[cfg(test)]
+use super::hir_types::impl_requires_downstream_specialization;
+use crate::crate_system::CrateContext;
+#[cfg(test)]
+use crate::crate_system::ExternCrateRef;
 
 use super::Monomorphizer;
 
@@ -79,15 +83,234 @@ impl Monomorphizer {
         program
     }
 
+    fn resolve_trait_with_defaults(
+        &self,
+        trait_id: crate::ids::DefId,
+    ) -> Option<&crate::hir::AcceptedHirTrait> {
+        self.env
+            .local_traits_with_defaults
+            .get(&trait_id)
+            .or_else(|| {
+                self.env
+                    .dependency_crates
+                    .iter()
+                    .find_map(|dep| dep.bodies().providers().trait_with_defaults(trait_id))
+            })
+    }
+
+    pub(super) fn resolve_impl_method_body(
+        &mut self,
+        imp: &super::hir_types::HirImpl,
+        method_name: &str,
+        method: &super::hir_types::HirFunction,
+    ) -> super::hir_types::HirFunction {
+        for dep in &self.env.dependency_crates {
+            if let Some(generic_imp) = dep.bodies().providers().generic_impl(imp.id) {
+                if let Some(body_method) = generic_imp
+                    .methods
+                    .values()
+                    .find(|candidate| candidate.id == method.id)
+                    .or_else(|| generic_imp.methods.get(method_name))
+                {
+                    if !body_method.body.stmts.is_empty() {
+                        return body_method.clone();
+                    }
+                }
+            }
+        }
+        if let Some(trait_id) = imp.trait_id {
+            if let Some(trait_def) = self.resolve_trait_with_defaults(trait_id).cloned() {
+                if let Some(default) = trait_def.methods.get(method_name) {
+                    if method.id != default.id {
+                        return self.instantiate_dependency_trait_default(
+                            trait_id,
+                            trait_def.generic_params.len(),
+                            &imp.trait_arg_types,
+                            method,
+                            default,
+                        );
+                    }
+                }
+            }
+        }
+        method.clone()
+    }
+
+    pub(super) fn resolve_impl_method_body_by_ids(
+        &mut self,
+        impl_id: crate::ids::DefId,
+        trait_id: Option<crate::ids::DefId>,
+        method: &super::hir_types::HirFunction,
+    ) -> Option<super::hir_types::HirFunction> {
+        for dep in &self.env.dependency_crates {
+            if let Some(generic_imp) = dep.bodies().providers().generic_impl(impl_id) {
+                if let Some(body_method) = generic_imp
+                    .methods
+                    .values()
+                    .find(|candidate| candidate.id == method.id)
+                    .or_else(|| generic_imp.methods.get(&method.name))
+                {
+                    if !body_method.body.stmts.is_empty() {
+                        return Some(body_method.clone());
+                    }
+                }
+            }
+        }
+        let trait_id = trait_id?;
+        let trait_def = self.resolve_trait_with_defaults(trait_id)?.clone();
+        let imp = self.env.generic_impls.get(&impl_id).or_else(|| {
+            self.env
+                .trait_impls
+                .get(&trait_id)
+                .and_then(|impls| impls.iter().find(|imp| imp.id == impl_id))
+        })?;
+        let method_key = imp
+            .methods
+            .iter()
+            .find(|(_, candidate)| candidate.id == method.id)
+            .map(|(name, _)| name.as_str())
+            .unwrap_or(method.name.as_str());
+        let default = trait_def.methods.get(method_key)?;
+        if method.id == default.id {
+            return None;
+        }
+        let trait_args = imp.trait_arg_types.clone();
+        Some(self.instantiate_dependency_trait_default(
+            trait_id,
+            trait_def.generic_params.len(),
+            &trait_args,
+            method,
+            default,
+        ))
+    }
+
+    pub(super) fn demand_dependency_object(
+        &self,
+        key: &crate::mono::InstanceKey,
+    ) -> Option<super::demand::ObjectInstance> {
+        if !key.substitution.is_empty() {
+            return None;
+        }
+        match key.origin {
+            crate::mono::InstanceOrigin::Function(id) => {
+                for dep in &self.env.dependency_crates {
+                    let Some(raw_func) = dep.metadata().interface().functions.get(&id) else {
+                        continue;
+                    };
+                    if raw_func.reads_overflow_policy
+                        || dep.bodies().providers().generic_function(id).is_some()
+                    {
+                        return None;
+                    }
+                    let Some((name, func)) = dep.metadata().interface().function_item(id) else {
+                        continue;
+                    };
+                    let mut declared = accepted_function_declaration(&func);
+                    let backend_symbol =
+                        dep.crate_ref().imported_function_symbol(&name, &declared)?;
+                    declared.name = name.clone();
+                    return Some(super::demand::ObjectInstance {
+                        symbols: crate::mono::InstanceSymbols::new(name, backend_symbol),
+                        declaration: declared,
+                    });
+                }
+                None
+            }
+            crate::mono::InstanceOrigin::ImplMethod {
+                ref owner,
+                method: method_id,
+            } => {
+                for dep in &self.env.dependency_crates {
+                    if dep.link().backend_symbol(method_id).is_none() {
+                        continue;
+                    }
+                    let raw_imp = match owner {
+                        crate::mono::InstanceImplOwner::Named(impl_id) => {
+                            dep.metadata().interface().impls.get(impl_id)
+                        }
+                        crate::mono::InstanceImplOwner::BuiltinSlice => {
+                            dep.metadata().interface().impls.values().find(|imp| {
+                                matches!(imp.owner, crate::hir::HirImplOwner::BuiltinSlice)
+                                    && imp.methods.values().any(|m| m.id == method_id)
+                            })
+                        }
+                    };
+                    let Some(raw_imp) = raw_imp else {
+                        continue;
+                    };
+                    let Some((method_name, raw_method)) = raw_imp
+                        .methods
+                        .iter()
+                        .find(|(_, method)| method.id == method_id)
+                    else {
+                        continue;
+                    };
+                    if raw_method.reads_overflow_policy {
+                        return None;
+                    }
+                    let Some(hir_imp) = dep.metadata().interface().impl_item(raw_imp.id) else {
+                        continue;
+                    };
+                    let imp = accepted_impl_declaration(&hir_imp, &raw_imp.receiver_pattern);
+                    let Some(declared_method) = imp.methods.get(method_name) else {
+                        continue;
+                    };
+                    let Some(backend_symbol) = dep.crate_ref().imported_impl_method_symbol(
+                        &imp,
+                        method_name,
+                        declared_method,
+                    ) else {
+                        continue;
+                    };
+                    let mut declared = declared_method.clone();
+                    declared.name = format!("{}::{}", dep.name(), method_name);
+                    return Some(super::demand::ObjectInstance {
+                        symbols: crate::mono::InstanceSymbols::new(
+                            declared.name.clone(),
+                            backend_symbol,
+                        ),
+                        declaration: declared,
+                    });
+                }
+                None
+            }
+            crate::mono::InstanceOrigin::TraitDefault { .. } => None,
+        }
+    }
+
+    fn dependency_provides_function_object(
+        crate_ctx: &CrateContext,
+        func: &super::hir_types::HirFunction,
+    ) -> bool {
+        let name = &func.name;
+        crate_ctx.extern_crates().any(|dep| {
+            dep.metadata()
+                .interface()
+                .functions
+                .get(&func.id)
+                .is_some_and(|raw| {
+                    !raw.reads_overflow_policy && dep.imported_function_symbol(name, func).is_some()
+                })
+        })
+    }
+
     fn process_with_crates_impl(
         &mut self,
         program: &mut super::hir_types::HirProgram,
         crate_ctx: &CrateContext,
     ) {
         self.env.language_items = program.language_items.clone();
-        self.env.dependency_resolvers = crate_ctx
-            .extern_crates()
-            .map(|dep| dep.metadata().resolver().clone())
+        self.env.dependency_crates = crate_ctx.extern_crate_arcs().collect();
+        self.env.local_traits_with_defaults = program
+            .traits
+            .iter()
+            .filter(|(_, trait_def)| {
+                trait_def
+                    .methods
+                    .values()
+                    .any(|method| !method.body.stmts.is_empty())
+            })
+            .map(|(id, trait_def)| (*id, trait_def.clone()))
             .collect();
         self.env.drop_trait_id = program
             .language_items
@@ -99,76 +322,11 @@ impl Monomorphizer {
             .drop
             .as_ref()
             .map(|items| items.method_id);
-        self.load_external_generic_functions(crate_ctx);
-        for dependency in crate_ctx.extern_crates() {
-            for (trait_id, trait_def) in dependency.body_providers().traits_with_defaults() {
-                if program.traits.contains_key(trait_id) {
-                    program.traits.insert(*trait_id, trait_def.clone());
-                }
-            }
-            for (impl_id, imp) in dependency.body_providers().generic_impls() {
-                if program.impls.contains_key(impl_id) {
-                    program.impls.insert(*impl_id, imp.clone());
-                }
-            }
-        }
-        let mut impl_ids = program.impls.keys().copied().collect::<Vec<_>>();
-        impl_ids.sort();
-        for impl_id in impl_ids {
-            let Some(imp) = program.impls.get_mut(&impl_id) else {
-                continue;
-            };
-            let Some(trait_id) = imp.trait_id else {
-                continue;
-            };
-            let Some(trait_def) = program.traits.get(&trait_id) else {
-                continue;
-            };
-            let trait_generic_count = trait_def.generic_params.len();
-            let trait_args = imp.trait_arg_types.clone();
-            let provided_by_object = imp
-                .methods
-                .values()
-                .filter(|method| {
-                    crate_ctx
-                        .extern_crates()
-                        .any(|dep| dep.provides_impl_method_body(imp, method))
-                })
-                .map(|method| method.id)
-                .collect::<std::collections::HashSet<_>>();
-            let method_names = Self::method_names_in_id_order(&imp.methods);
-            for name in method_names {
-                let Some(method) = imp.methods.get_mut(&name) else {
-                    continue;
-                };
-                if !method.body.stmts.is_empty() {
-                    continue;
-                }
-                let Some(default) = trait_def.methods.get(&name) else {
-                    continue;
-                };
-                if method.id == default.id {
-                    imp.methods.remove(&name);
-                } else if !provided_by_object.contains(&method.id) {
-                    // Demand prefers the object instance, so a body for an
-                    // object-provided method would never be used.
-                    *method = self.instantiate_dependency_trait_default(
-                        trait_id,
-                        trait_generic_count,
-                        &trait_args,
-                        method,
-                        default,
-                    );
-                }
-            }
-        }
-        self.register_imported_function_instances(crate_ctx);
         self.register_effective_trait_methods(program);
         self.register_nominal_field_types(program);
         let mut impls = program.impls.values().collect::<Vec<_>>();
         impls.sort_by_key(|imp| imp.id);
         self.collect_impls(impls.iter().copied());
-        self.register_imported_impl_instances(&impls, crate_ctx);
 
         for (name, func) in Self::take_functions_in_id_order(program) {
             if crate_ctx.extern_crates().any(|dependency| {
@@ -179,10 +337,7 @@ impl Monomorphizer {
             }) {
                 continue;
             }
-            let origin = self.function_instance_origin(&func);
-            let key = crate::mono::InstanceKey::new(origin, Vec::new());
-            let provided_by_object = self.state.object_instances.contains_key(&key);
-            if provided_by_object {
+            if Self::dependency_provides_function_object(crate_ctx, &func) {
                 continue;
             }
 
@@ -203,63 +358,7 @@ impl Monomorphizer {
         self.validate_materialized_body_edges();
     }
 
-    fn register_imported_function_instances(&mut self, crate_ctx: &CrateContext) {
-        for dep in crate_ctx.extern_crates() {
-            let metadata = dep.metadata();
-
-            for (name, func) in metadata.interface().function_items() {
-                let declared = accepted_function_declaration(&func);
-                let Some(backend_symbol) = dep.imported_function_symbol(&name, &declared) else {
-                    continue;
-                };
-
-                let origin = self.function_instance_origin(&declared);
-                let instance_key = crate::mono::InstanceKey::new(origin.clone(), Vec::new());
-                let mut declared = declared;
-                declared.name = name.clone();
-
-                self.state.object_instances.insert(
-                    instance_key,
-                    super::demand::ObjectInstance {
-                        symbols: crate::mono::InstanceSymbols::new(
-                            name.clone(),
-                            backend_symbol.clone(),
-                        ),
-                        declaration: declared,
-                    },
-                );
-            }
-        }
-    }
-
-    fn register_imported_impl_instances(
-        &mut self,
-        program_impls: &[&super::hir_types::HirImpl],
-        crate_ctx: &CrateContext,
-    ) {
-        for dep in crate_ctx.extern_crates() {
-            let crate_name = dep.name();
-            let metadata = dep.metadata();
-
-            for imp in metadata.interface().impl_items() {
-                let receiver_pattern = metadata
-                    .interface()
-                    .impls
-                    .get(&imp.id)
-                    .map(|imp| &imp.receiver_pattern)
-                    .expect("validated artifact impl must have canonical receiver authority");
-                let imp = accepted_impl_declaration(&imp, receiver_pattern);
-                self.record_imported_impl(crate_name, &imp, Some(dep));
-            }
-        }
-
-        for imp in program_impls {
-            if let Some(dep) = crate_ctx.impl_body_provider(imp) {
-                self.record_imported_impl(dep.name(), imp, Some(dep));
-            }
-        }
-    }
-
+    #[cfg(test)]
     fn record_imported_impl(
         &mut self,
         crate_name: &str,
@@ -301,6 +400,7 @@ impl Monomorphizer {
     }
 
     /// Load external generic function payloads into the canonical ID-keyed store.
+    #[cfg(test)]
     fn load_external_generic_functions(&mut self, crate_ctx: &CrateContext) {
         for dep in crate_ctx.extern_crates() {
             let metadata = dep.metadata();
@@ -400,7 +500,27 @@ fn accepted_impl_declaration(
         methods: imp
             .methods
             .iter()
-            .map(|(name, method)| (name.clone(), accepted_function_declaration(method)))
+            .map(|(name, method)| {
+                (
+                    name.clone(),
+                    crate::hir::HirFunctionFor {
+                        id: method.id,
+                        name: method.name.clone(),
+                        generic_params: method.generic_params.clone(),
+                        generic_bounds: method.generic_bounds.clone(),
+                        params: method.params.clone(),
+                        ret_type: method.ret_type.clone(),
+                        body: crate::hir::HirBlockFor {
+                            stmts: Vec::new(),
+                            ty: method.ret_type.clone(),
+                        },
+                        is_curried: method.is_curried,
+                        is_method: method.is_method,
+                        self_receiver: method.self_receiver,
+                        is_unsafe: method.is_unsafe,
+                    },
+                )
+            })
             .collect(),
     }
 }

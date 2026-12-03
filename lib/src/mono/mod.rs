@@ -12,10 +12,12 @@ mod hir_types {
     pub type HirExpr = crate::hir::HirExprFor<crate::hir::AcceptedHir>;
     pub type HirExprKind = crate::hir::HirExprKindFor<crate::hir::AcceptedHir>;
 
+    #[cfg(test)]
+    pub(crate) use crate::hir::impl_requires_downstream_specialization;
     pub(crate) use crate::hir::{
-        hir_function_is_codegen_concrete, impl_requires_downstream_specialization, HirCallTarget,
-        HirImplOwner, HirImplReceiverPattern, HirMethodCallTarget, HirParam,
-        HirSelectedMethodTarget, HirVarRef, HirVarTarget, HirVariantFields,
+        hir_function_is_codegen_concrete, HirCallTarget, HirImplOwner, HirImplReceiverPattern,
+        HirMethodCallTarget, HirParam, HirSelectedMethodTarget, HirVarRef, HirVarTarget,
+        HirVariantFields,
     };
 }
 
@@ -51,6 +53,7 @@ use crate::type_services::normalize::TypeNormalizationEnv;
 use crate::types::Type;
 use hir_types::*;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 pub use crate::ids::InstanceId;
 pub use error::{MonoError, MonoErrorKind};
@@ -153,8 +156,10 @@ struct MonoEnv {
     identity_context: CompilationIdentityContext,
     /// Resolver tables used for canonical instance identity.
     resolver: ResolverTables,
-    /// Resolver tables loaded from dependency crates.
-    dependency_resolvers: Vec<ResolverTables>,
+    /// Dependency crate records borrowed via `Arc` for lazy on-demand lookup.
+    dependency_crates: Vec<Arc<crate::crate_system::ExternCrateRecord>>,
+    /// Local traits with default method bodies for lazy default instantiation.
+    local_traits_with_defaults: HashMap<DefId, crate::hir::AcceptedHirTrait>,
     /// Trait implementations keyed by canonical trait identity.
     trait_impls: HashMap<DefId, Vec<HirImpl>>,
     /// Concrete implementation methods keyed by `(impl, trait member)`.
@@ -235,7 +240,8 @@ impl Monomorphizer {
                 normalization_env: Default::default(),
                 identity_context: CompilationIdentityContext::local_default(),
                 resolver: ResolverTables::default(),
-                dependency_resolvers: Vec::new(),
+                dependency_crates: Vec::new(),
+                local_traits_with_defaults: HashMap::new(),
                 trait_impls: HashMap::new(),
                 effective_trait_methods: HashMap::new(),
                 generic_impls: HashMap::new(),

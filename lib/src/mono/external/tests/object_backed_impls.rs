@@ -1,13 +1,36 @@
 use super::*;
 
 /// Explicitly demand the fixture's object methods in canonical member-id order.
-fn demand_objects(mono: &mut Monomorphizer) -> Vec<crate::mono::InstanceRecord> {
+fn demand_objects(
+    mono: &mut Monomorphizer,
+    ctx: &CrateContext,
+) -> Vec<crate::mono::InstanceRecord> {
     let mut keys = mono
         .state
         .object_instances
         .keys()
         .cloned()
         .collect::<Vec<_>>();
+    for dep in ctx.extern_crates() {
+        for imp in dep.metadata().interface().impl_items() {
+            let owner = match imp.owner {
+                HirImplOwner::BuiltinSlice => crate::mono::InstanceImplOwner::BuiltinSlice,
+                HirImplOwner::Named(_) => crate::mono::InstanceImplOwner::Named(imp.id),
+            };
+            for method in imp.methods.values() {
+                let key = crate::mono::InstanceKey::new(
+                    crate::mono::InstanceOrigin::ImplMethod {
+                        owner: owner.clone(),
+                        method: method.id,
+                    },
+                    Vec::new(),
+                );
+                if !keys.contains(&key) && dep.link().backend_symbol(method.id).is_some() {
+                    keys.push(key);
+                }
+            }
+        }
+    }
     keys.sort_by_key(|key| match key.origin {
         crate::mono::InstanceOrigin::Function(id) => id,
         crate::mono::InstanceOrigin::ImplMethod { method, .. }
@@ -74,7 +97,7 @@ fn process_with_crates_records_object_backed_instances_without_re_emitting() {
         output.instances.is_empty(),
         "unused object methods must remain declarations"
     );
-    let records = demand_objects(&mut mono);
+    let records = demand_objects(&mut mono, &ctx);
     let record = records
         .iter()
         .find(|record| record.provided_by_object)
@@ -177,7 +200,7 @@ fn process_with_crates_records_concrete_method_from_mixed_object_backed_impl() {
     );
 
     assert!(output.instances.is_empty());
-    let object_records = demand_objects(&mut mono);
+    let object_records = demand_objects(&mut mono, &ctx);
     assert_eq!(object_records.len(), 1);
     let concrete_record = &object_records[0];
     assert_eq!(
@@ -248,7 +271,7 @@ fn record_imported_impl_allocates_object_method_instances_by_method_def_id() {
 
         mono.record_imported_impl("std", &imp, Some(dep));
         assert_eq!(mono.state.instances.len(), 0);
-        demand_objects(&mut mono);
+        demand_objects(&mut mono, &ctx);
 
         mono.state
             .instances
@@ -334,7 +357,7 @@ fn process_with_crates_uses_artifact_backend_symbols_for_object_backed_methods()
     );
 
     assert!(output.instances.is_empty());
-    let records = demand_objects(&mut mono);
+    let records = demand_objects(&mut mono, &ctx);
     let record = records
         .iter()
         .find(|record| record.provided_by_object)
@@ -412,7 +435,7 @@ fn object_backed_impls_with_same_display_names_use_distinct_ids() {
     );
 
     assert!(output.instances.is_empty());
-    let object_records = demand_objects(&mut mono);
+    let object_records = demand_objects(&mut mono, &ctx);
     assert_eq!(object_records.len(), 2);
     assert!(object_records.iter().any(|record| {
         record.origin

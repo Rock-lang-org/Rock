@@ -18,7 +18,11 @@ impl Monomorphizer {
         if let Some(id) = self.state.instances.get(key) {
             return Some(id);
         }
-        let object = self.state.object_instances.remove(key)?;
+        let object = self
+            .state
+            .object_instances
+            .remove(key)
+            .or_else(|| self.demand_dependency_object(key))?;
         Some(
             self.state
                 .instances
@@ -39,9 +43,28 @@ impl Monomorphizer {
         if let Some(instance) = self.demand_object(&key) {
             return Some(instance);
         }
-        let function = self.env.concrete_functions.get(&id)?.clone();
-        let name = self.env.function_names_by_id.get(&id)?.clone();
-        Some(self.register_function_instance(&name, &function))
+        if let Some(function) = self.env.concrete_functions.get(&id).cloned() {
+            let name = self.env.function_names_by_id.get(&id)?.clone();
+            return Some(self.register_function_instance(&name, &function));
+        }
+        for dep in &self.env.dependency_crates {
+            if let Some(func) = dep.bodies().providers().generic_function(id) {
+                if func.generic_params.is_empty()
+                    && super::hir_types::hir_function_is_codegen_concrete(func)
+                {
+                    let name = dep
+                        .metadata()
+                        .interface()
+                        .canonical_name(id)
+                        .unwrap_or(&func.name)
+                        .to_string();
+                    let func = func.clone();
+                    self.register_concrete_function(name.clone(), func.clone());
+                    return Some(self.register_function_instance(&name, &func));
+                }
+            }
+        }
+        None
     }
 
     pub(super) fn seed_function_roots(&mut self) {
@@ -82,14 +105,26 @@ impl Monomorphizer {
                         .all(crate::type_services::facts::TypeFacts::is_codegen_concrete)
             })
             .flat_map(|imp| {
-                imp.methods.iter().filter_map(move |(name, method)| {
-                    Self::should_register_method_instance(method).then_some((imp, name, method))
-                })
+                imp.methods
+                    .iter()
+                    .map(move |(name, method)| (imp, name, method))
             })
             .collect::<Vec<_>>();
         methods.sort_by_key(|(imp, _, method)| (imp.id, method.id));
         for (imp, name, method) in methods {
-            self.register_impl_method_instance(imp, name, method);
+            if !method.generic_params.is_empty()
+                || !super::hir_types::hir_function_is_codegen_concrete(method)
+            {
+                continue;
+            }
+            let resolved = if method.body.stmts.is_empty() {
+                self.resolve_impl_method_body(imp, name, method)
+            } else {
+                method.clone()
+            };
+            if Self::should_register_method_instance(&resolved) {
+                self.register_impl_method_instance(imp, name, &resolved);
+            }
         }
         let mut defaults = program
             .traits

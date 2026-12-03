@@ -5,17 +5,13 @@ impl ExternCrateStore {
         self.names
             .get(name)
             .and_then(|crate_id| self.records.get(crate_id))
-            .map(ExternCrateRef::new)
+            .map(|record| ExternCrateRef::new(record.as_ref()))
     }
 
     pub(crate) fn by_crate_id(&self, crate_id: CrateId) -> Option<ExternCrateRef<'_>> {
-        self.records.get(&crate_id).map(ExternCrateRef::new)
-    }
-}
-
-impl ExternBodyProviders {
-    pub(crate) fn trait_with_defaults(&self, id: DefId) -> Option<&HirTrait> {
-        self.traits_with_defaults_by_id.get(&id)
+        self.records
+            .get(&crate_id)
+            .map(|record| ExternCrateRef::new(record.as_ref()))
     }
 }
 

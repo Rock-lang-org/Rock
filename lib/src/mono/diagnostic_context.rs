@@ -8,8 +8,8 @@ impl Monomorphizer {
     pub(super) fn diagnostic_context(&self) -> crate::type_services::display::TypeDisplayContext {
         let mut context =
             crate::type_services::display::TypeDisplayContext::from_resolver(&self.env.resolver);
-        for resolver in &self.env.dependency_resolvers {
-            context.extend_resolver(resolver);
+        for dep in &self.env.dependency_crates {
+            context.extend_resolver(dep.metadata().resolver());
         }
         for function in self
             .env

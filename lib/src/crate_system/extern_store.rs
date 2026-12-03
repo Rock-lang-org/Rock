@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::artifact::import::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
 use crate::artifact::ProductMacroExport;
@@ -107,7 +108,7 @@ pub struct ExternBodyProviders {
 impl ExternCrateBodies {
     pub(crate) fn from_cross_crate_hir(bundle: ArtifactCrossCrateHir) -> Self {
         Self {
-            providers: ExternBodyProviders::from_cross_crate_hir(&bundle),
+            providers: ExternBodyProviders::from_cross_crate_hir(bundle),
         }
     }
 
@@ -117,31 +118,27 @@ impl ExternCrateBodies {
 }
 
 impl ExternBodyProviders {
-    fn from_cross_crate_hir(bundle: &ArtifactCrossCrateHir) -> Self {
+    fn from_cross_crate_hir(bundle: ArtifactCrossCrateHir) -> Self {
         let mut providers = Self::default();
 
-        for (id, function) in &bundle.generic_functions {
+        for (id, function) in bundle.generic_functions {
             assert_eq!(
-                *id, function.id,
+                id, function.id,
                 "generic body provider key must match payload ID"
             );
-            providers
-                .generic_functions_by_id
-                .insert(*id, function.clone());
+            providers.generic_functions_by_id.insert(id, function);
         }
 
-        for (id, trait_def) in &bundle.traits_with_defaults {
+        for (id, trait_def) in bundle.traits_with_defaults {
             assert_eq!(
-                *id, trait_def.id,
+                id, trait_def.id,
                 "trait body provider key must match payload ID"
             );
-            providers
-                .traits_with_defaults_by_id
-                .insert(*id, trait_def.clone());
+            providers.traits_with_defaults_by_id.insert(id, trait_def);
         }
 
-        for imp in &bundle.generic_impls {
-            providers.generic_impls_by_id.insert(imp.id, imp.clone());
+        for imp in bundle.generic_impls {
+            providers.generic_impls_by_id.insert(imp.id, imp);
         }
 
         providers
@@ -159,8 +156,16 @@ impl ExternBodyProviders {
         &self.traits_with_defaults_by_id
     }
 
+    pub(crate) fn trait_with_defaults(&self, id: DefId) -> Option<&HirTrait> {
+        self.traits_with_defaults_by_id.get(&id)
+    }
+
     pub(crate) fn generic_impls(&self) -> &BTreeMap<DefId, HirImpl> {
         &self.generic_impls_by_id
+    }
+
+    pub(crate) fn generic_impl(&self, id: DefId) -> Option<&HirImpl> {
+        self.generic_impls_by_id.get(&id)
     }
 }
 
@@ -210,6 +215,7 @@ impl ExternCrateLink {
         self.backend_symbols.contains_key(&id)
     }
 
+    #[cfg(test)]
     pub(crate) fn concrete_impl_body_is_object_provided(&self, imp: &HirImpl) -> bool {
         self.is_object_backed()
             && impl_link_shape_is_codegen_concrete(imp)
@@ -295,6 +301,10 @@ impl ExternCrateRecord {
     pub(crate) fn link(&self) -> &ExternCrateLink {
         &self.link
     }
+
+    pub(crate) fn crate_ref(&self) -> ExternCrateRef<'_> {
+        ExternCrateRef::new(self)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -356,6 +366,7 @@ impl<'a> ExternCrateRef<'a> {
         self.record.link.backend_symbol(func.id).map(str::to_string)
     }
 
+    #[cfg(test)]
     pub(crate) fn provides_impl_body(&self, imp: &HirImpl) -> bool {
         self.record.metadata.interface().impls.contains_key(&imp.id)
             && self.record.link.concrete_impl_body_is_object_provided(imp)
@@ -369,6 +380,7 @@ impl<'a> ExternCrateRef<'a> {
                 .impl_method_body_is_object_provided(imp, method)
     }
 
+    #[cfg(test)]
     pub(crate) fn provides_any_impl_method_body(&self, imp: &HirImpl) -> bool {
         imp.methods
             .values()
@@ -400,7 +412,7 @@ pub struct DependencyLinkInputs {
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ExternCrateStore {
-    records: BTreeMap<CrateId, ExternCrateRecord>,
+    records: BTreeMap<CrateId, Arc<ExternCrateRecord>>,
     names: BTreeMap<String, CrateId>,
 }
 
@@ -419,7 +431,7 @@ impl ExternCrateStore {
 
         let crate_id = record.crate_id();
         let name = record.name().to_string();
-        self.records.insert(crate_id, record);
+        self.records.insert(crate_id, Arc::new(record));
         self.names.insert(name, crate_id);
         Ok(())
     }
@@ -432,7 +444,14 @@ impl ExternCrateStore {
         self.names
             .values()
             .filter_map(|crate_id| self.records.get(crate_id))
-            .map(ExternCrateRef::new)
+            .map(|record| ExternCrateRef::new(record.as_ref()))
+    }
+
+    pub(crate) fn iter_arcs(&self) -> impl Iterator<Item = Arc<ExternCrateRecord>> + '_ {
+        self.names
+            .values()
+            .filter_map(|crate_id| self.records.get(crate_id))
+            .cloned()
     }
 
     pub(crate) fn link_inputs(&self) -> DependencyLinkInputs {

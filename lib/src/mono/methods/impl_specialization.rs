@@ -15,8 +15,15 @@ impl Monomorphizer {
         type_generics: &[GenericParamDecl],
         specialized_name: &str,
         impl_id: DefId,
-        _trait_id: Option<DefId>,
+        trait_id: Option<DefId>,
     ) -> HirFunction {
+        let resolved_method = if method.body.stmts.is_empty() {
+            self.resolve_impl_method_body_by_ids(impl_id, trait_id, method)
+        } else {
+            None
+        };
+        let method = resolved_method.as_ref().unwrap_or(method);
+
         let mut substitution = HashMap::new();
         let impl_type_arg_count = type_generics.len().min(type_args.len());
         for (i, decl) in type_generics.iter().enumerate() {

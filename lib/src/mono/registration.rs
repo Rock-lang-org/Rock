@@ -1,3 +1,4 @@
+#[cfg(test)]
 use std::collections::HashMap;
 
 use crate::hir;
@@ -31,10 +32,12 @@ impl Monomorphizer {
         self.env.generic_functions.insert(func.id, func);
     }
 
+    #[cfg(test)]
     pub(super) fn register_external_generic_function(&mut self, name: String, func: HirFunction) {
         self.register_generic_function(name, func);
     }
 
+    #[cfg(test)]
     pub(super) fn method_names_in_id_order(methods: &HashMap<String, HirFunction>) -> Vec<String> {
         let mut methods = methods
             .iter()
@@ -45,9 +48,22 @@ impl Monomorphizer {
     }
 
     pub(super) fn generic_function_by_id(&self, id: DefId) -> Option<(String, HirFunction)> {
-        let name = self.env.function_names_by_id.get(&id)?.clone();
-        let func = self.env.generic_functions.get(&id)?.clone();
-        Some((name, func))
+        if let Some(func) = self.env.generic_functions.get(&id) {
+            let name = self.env.function_names_by_id.get(&id)?.clone();
+            return Some((name, func.clone()));
+        }
+        for dep in &self.env.dependency_crates {
+            if let Some(func) = dep.bodies().providers().generic_function(id) {
+                let name = dep
+                    .metadata()
+                    .interface()
+                    .canonical_name(id)
+                    .unwrap_or(&func.name)
+                    .to_string();
+                return Some((name, func.clone()));
+            }
+        }
+        None
     }
 
     fn impl_owner_identity(&self, imp: &HirImpl) -> InstanceImplOwner {
@@ -129,10 +145,14 @@ impl Monomorphizer {
         if let Some(instance_id) = self.state.instances.get(&key) {
             return instance_id;
         }
+        let body = if method.body.stmts.is_empty() {
+            self.resolve_impl_method_body(imp, method_name, method)
+        } else {
+            method.clone()
+        };
         let backend_symbol = String::new();
-        let body = method.clone();
         // Every compilation keeps its own copy, resolved with its own policy.
-        let is_specialization = hir::function_reads_overflow_policy(method);
+        let is_specialization = hir::function_reads_overflow_policy(&body);
 
         let instance_id = self.state.instances.intern(key, |id| InstanceRecord {
             id,
