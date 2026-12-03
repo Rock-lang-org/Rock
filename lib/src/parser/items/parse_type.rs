@@ -289,7 +289,7 @@ fn parse_reference_type(stream: Input) -> IResult<ParseType> {
 }
 
 fn parse_pointer_type(stream: Input) -> IResult<ParseType> {
-    let (stream, _) = TokenType::StuckOperator("*".to_string()).process(stream)?;
+    let (stream, _) = stuck_op("*").process(stream)?;
     let (stream, pointee) = parse_type_application(stream)?;
     Ok((stream, ParseType::Pointer(Box::new(pointee))))
 }

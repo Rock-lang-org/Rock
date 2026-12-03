@@ -222,26 +222,23 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
             .or(r#impl.map(TopLevel::Impl))
             .or(infix_operator_decl
                 .map(|(precedence, name)| TopLevel::InfixOperator(precedence, name)))
-            .or(
-                preceded(TokenType::Keyword("extern".to_string()), extern_sig)
-                    .map(TopLevel::Extern),
-            )
+            .or(preceded(keyword("extern"), extern_sig).map(TopLevel::Extern))
             .or(preceded(
-                TokenType::Keyword("mod".to_string()),
+                keyword("mod"),
                 followed(primitives::ident_token, TokenType::Eol),
             )
             .map(|ident| TopLevel::Mod(ident, false)))
             .or(preceded(
-                TokenType::Operator("<".to_string()),
+                op("<"),
                 preceded(
-                    TokenType::Keyword("mod".to_string()),
+                    keyword("mod"),
                     followed(primitives::ident_token, TokenType::Eol),
                 ),
             )
             .map(|ident| TopLevel::Mod(ident, true)))
             .or(module.map(ModuleDecl).map(TopLevel::Module))
             .or((
-                TokenType::Keyword("type".to_string()),
+                keyword("type"),
                 super::parse_type_name,
                 super::parse_generic_param_list,
                 TokenType::Equal,
@@ -259,15 +256,11 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
                         ty,
                     )
                 }))
-            .or(preceded(
-                TokenType::Operator(">".to_string()),
-                followed(path, TokenType::Eol),
-            )
-            .map(import_top_level))
+            .or(preceded(op(">"), followed(path, TokenType::Eol)).map(import_top_level))
             // Inline exported declarations: < name = ..., < struct ..., < trait ..., etc.
             // These must be tried before the fallback < path EOL (re-exports).
             .or(preceded(
-                TokenType::Operator("<".to_string()),
+                op("<"),
                 function_decl.map(|mut fd| {
                     fd.exported = true;
                     fd
@@ -275,7 +268,7 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
             )
             .map(TopLevel::FunctionDecl))
             .or(preceded(
-                TokenType::Operator("<".to_string()),
+                op("<"),
                 struct_decl.map(|mut sd| {
                     sd.exported = true;
                     sd
@@ -283,7 +276,7 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
             )
             .map(TopLevel::StructDecl))
             .or(preceded(
-                TokenType::Operator("<".to_string()),
+                op("<"),
                 enum_decl.map(|mut ed| {
                     ed.exported = true;
                     ed
@@ -291,7 +284,7 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
             )
             .map(TopLevel::EnumDecl))
             .or(preceded(
-                TokenType::Operator("<".to_string()),
+                op("<"),
                 r#trait.map(|mut td| {
                     td.exported = true;
                     td
@@ -299,7 +292,7 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
             )
             .map(TopLevel::TraitDecl))
             .or(preceded(
-                TokenType::Operator("<".to_string()),
+                op("<"),
                 macro_decl.map(|mut md| {
                     md.exported = true;
                     md
@@ -307,9 +300,9 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
             )
             .map(TopLevel::MacroDecl))
             .or(preceded(
-                TokenType::Operator("<".to_string()),
+                op("<"),
                 preceded(
-                    TokenType::Keyword("extern".to_string()),
+                    keyword("extern"),
                     extern_sig.map(|mut sig| {
                         sig.exported = true;
                         sig
@@ -318,11 +311,7 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
             )
             .map(TopLevel::Extern))
             // Re-exports and legacy standalone exports: < some::path or < single_name
-            .or(preceded(
-                TokenType::Operator("<".to_string()),
-                followed(path, TokenType::Eol),
-            )
-            .map(export_top_level))
+            .or(preceded(op("<"), followed(path, TokenType::Eol)).map(export_top_level))
             .or(macro_invoc.map(TopLevel::MacroInvoc))
             .or(function_sig.map(TopLevel::FunctionSig))),
         empty_lines,
@@ -334,7 +323,7 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
 
 pub fn infix_operator_decl(stream: Input) -> IResult<(u8, crate::ast::Operator)> {
     (
-        TokenType::Keyword("infix".to_string()),
+        keyword("infix"),
         primitives::int.assert(|precedence| *precedence <= 255),
         operator,
         TokenType::Eol,

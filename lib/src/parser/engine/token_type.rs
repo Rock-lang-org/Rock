@@ -1,6 +1,6 @@
 use crate::lexer::TokenType;
 
-use super::{parse_error::ParseError, parser_trait::Parser, IResult, Input};
+use super::{parser_trait::Parser, IResult, Input};
 
 fn token_type_description(tt: &TokenType) -> String {
     match tt {
@@ -50,6 +50,63 @@ fn token_type_description(tt: &TokenType) -> String {
     }
 }
 
+/// Matches a keyword or operator token by its `&'static str` spelling, so
+/// building the parser does not allocate the way `TokenType::Keyword(String)`
+/// does. Produces no output.
+#[derive(Clone, Copy, Debug)]
+pub enum StaticToken {
+    Keyword(&'static str),
+    Operator(&'static str),
+    StuckOperator(&'static str),
+}
+
+/// Parser for the keyword `name`.
+pub fn keyword(name: &'static str) -> StaticToken {
+    StaticToken::Keyword(name)
+}
+
+/// Parser for the spaced operator `name`.
+pub fn op(name: &'static str) -> StaticToken {
+    StaticToken::Operator(name)
+}
+
+/// Parser for the operator `name` stuck to the following token.
+pub fn stuck_op(name: &'static str) -> StaticToken {
+    StaticToken::StuckOperator(name)
+}
+
+impl StaticToken {
+    fn matches(self, token_type: &TokenType) -> bool {
+        match (self, token_type) {
+            (Self::Keyword(want), TokenType::Keyword(got))
+            | (Self::Operator(want), TokenType::Operator(got))
+            | (Self::StuckOperator(want), TokenType::StuckOperator(got)) => want == got,
+            _ => false,
+        }
+    }
+
+    fn description(self) -> String {
+        match self {
+            Self::Keyword(name) => format!("keyword '{}'", name),
+            Self::Operator(name) | Self::StuckOperator(name) => format!("operator '{}'", name),
+        }
+    }
+}
+
+impl Parser for StaticToken {
+    type Output = ();
+
+    fn process<'a>(&mut self, stream: Input<'a>) -> IResult<'a, ()> {
+        let (stream, token) = stream.consume()?;
+
+        if self.matches(&token.token_type) {
+            Ok((stream, ()))
+        } else {
+            Err(stream.unexpected(|| self.description(), token))
+        }
+    }
+}
+
 impl Parser for TokenType {
     type Output = Self;
 
@@ -59,10 +116,7 @@ impl Parser for TokenType {
         if token.token_type == *self {
             Ok((stream, self.clone()))
         } else {
-            Err(ParseError::UnexpectedToken(
-                token_type_description(self),
-                token.clone(),
-            ))
+            Err(stream.unexpected(|| token_type_description(self), token))
         }
     }
 }

@@ -12,7 +12,7 @@ use super::{
 
 pub fn enum_decl(stream: Input) -> IResult<EnumDecl> {
     (
-        TokenType::Keyword("enum".to_string()),
+        keyword("enum"),
         parse_type_name,
         parse_generic_param_list,
         TokenType::Eol.followed_by(empty_lines_permissive),

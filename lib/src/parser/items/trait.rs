@@ -32,7 +32,7 @@ impl FnDeclOrSig {
 
 fn associated_type_decl(stream: Input) -> IResult<AssociatedTypeDecl> {
     (
-        TokenType::Keyword("type".to_string()),
+        keyword("type"),
         parse_parenthesized_constructor_param
             .or(parse_constructor_param)
             .or(parse_plain_generic_param),
@@ -107,16 +107,16 @@ fn trait_member(stream: Input) -> IResult<(FnDeclOrSig, Option<LanguageItemMarke
 
 pub fn r#trait(stream: Input) -> IResult<TraitDecl> {
     let (stream, (_, name, generic_params, for_, where_clauses, _, items)) = (
-        TokenType::Keyword("trait".to_string()),
+        keyword("trait"),
         parse_type_name,
         trait_generic_params,
         preceded(
-            TokenType::Keyword("for".to_string()),
+            keyword("for"),
             parse_parenthesized_constructor_param.or(parse_constructor_param),
         )
         .opt(),
         preceded(
-            TokenType::Keyword("where".to_string()),
+            keyword("where"),
             separated1(parse_where_clause, TokenType::Coma),
         )
         .opt(),

@@ -6,15 +6,25 @@ use crate::parser::{
 
 use super::{
     ampersand_token, block, empty_lines, empty_lines_permissive, function_shorthand, get_span,
-    ident, ident_path, indent, instance, int, lambda_decl, mut_prefix, native_operator, operator,
-    operator_token, parenthesis, r#loop, r#match,
+    ident, ident_path, indent, instance, int, lambda_decl, matching_close_paren_len, mut_prefix,
+    native_operator, operator, operator_token, parenthesis, r#loop, r#match,
 };
 use super::{indent_token, parse_if, parse_type};
 use super::{literal, stuck_operator_token};
 
 pub fn expression(stream: Input) -> IResult<Expression> {
+    expression_from(stream, None)
+}
+
+/// Parses an expression at `stream`. `leading` is the result of
+/// `unary_expr(stream)` when the caller already parsed it, so it is not
+/// parsed again; the result is the same as `expression(stream)`.
+pub(super) fn expression_from<'a>(
+    stream: Input<'a>,
+    leading: Option<(Input<'a>, UnaryExpr)>,
+) -> IResult<'a, Expression> {
     let original_indent = stream.indent_level;
-    let (mut stream, mut expression) = range_expression(stream)?;
+    let (mut stream, mut expression) = range_expression(stream, leading)?;
     let mut after_dot = stream.indent_level != original_indent;
 
     while !stream.expr_ctx.arg_list.is_inside() {
@@ -71,7 +81,10 @@ pub fn expression(stream: Input) -> IResult<Expression> {
     Ok((stream, expression))
 }
 
-fn range_expression(stream: Input) -> IResult<Expression> {
+fn range_expression<'a>(
+    stream: Input<'a>,
+    leading: Option<(Input<'a>, UnaryExpr)>,
+) -> IResult<'a, Expression> {
     if let Ok((stream, (span, inclusive))) = range_operator(stream) {
         let (stream, end) = expression_without_spaced_dot.opt().process(stream)?;
         if inclusive && end.is_none() {
@@ -91,7 +104,10 @@ fn range_expression(stream: Input) -> IResult<Expression> {
         ));
     }
 
-    let (stream, start) = expression_without_spaced_dot(stream)?;
+    let (stream, start) = match leading {
+        Some((stream, unary)) => expression_after_unary(stream, unary)?,
+        None => expression_without_spaced_dot(stream)?,
+    };
     let Ok((stream, (span, inclusive))) = range_operator(stream) else {
         return Ok((stream, start));
     };
@@ -123,6 +139,12 @@ fn range_operator(stream: Input) -> IResult<(crate::lexer::Span, bool)> {
 
 fn expression_without_spaced_dot(stream: Input) -> IResult<Expression> {
     let (stream, unary) = unary_expr(stream)?;
+    expression_after_unary(stream, unary)
+}
+
+/// The rest of `expression_without_spaced_dot` once its leading unary
+/// expression is parsed; `stream` is positioned after it.
+fn expression_after_unary(stream: Input, unary: UnaryExpr) -> IResult<Expression> {
     let (stream, base) = parse_cast_suffix(stream, Expression::UnaryExpr(unary))?;
     let (stream, binop) = (
         operator,
@@ -182,7 +204,7 @@ fn append_secondaries(expression: Expression, mut trailing: Vec<SecondaryExpr>) 
 }
 
 fn parse_cast_suffix(stream: Input, base: Expression) -> IResult<Expression> {
-    if let Ok((stream_after_as, _)) = TokenType::Keyword("as".to_string()).process(stream) {
+    if let Ok((stream_after_as, _)) = keyword("as").process(stream) {
         let previous_mode = stream_after_as.type_arg_mode;
         let mut cast_stream = stream_after_as;
         cast_stream.type_arg_mode = LiteralTypeArgMode::Disallow;
@@ -311,6 +333,14 @@ pub fn primary_expr(stream: Input) -> IResult<PrimaryExpr> {
 }
 
 pub fn operand(stream: Input) -> IResult<Operand> {
+    if stream.fast_errors {
+        operand_dispatch(stream)
+    } else {
+        operand_chain(stream)
+    }
+}
+
+fn operand_chain(stream: Input) -> IResult<Operand> {
     super::macro_invoc_expr
         .map(Operand::MacroInvoc)
         .or(super::do_expression)
@@ -325,7 +355,7 @@ pub fn operand(stream: Input) -> IResult<Operand> {
             .map(Operand::Match))
         .or((
             get_span,
-            TokenType::Keyword("unsafe".to_string()),
+            keyword("unsafe"),
             reset_inside_argument_list(block),
         )
             .map(|(span, _, block)| Operand::Unsafe(block, span)))
@@ -383,13 +413,7 @@ pub fn monoline_tuple(stream: Input) -> IResult<Vec<Expression>> {
 }
 
 pub fn tuple(stream: Input) -> IResult<Tuple> {
-    let (stream, (open_span, elements)) = (
-        get_span,
-        parenthesis(reset_inside_argument_list(
-            multiline_tuple.or(monoline_tuple),
-        )),
-    )
-        .process(stream)?;
+    let (stream, (open_span, elements)) = tuple_elements(stream)?;
     if elements.len() < 2 {
         Err(ParseError::UnexpectedToken(
             TokenType::OpenParen.discriminant().to_string(),
@@ -401,6 +425,168 @@ pub fn tuple(stream: Input) -> IResult<Tuple> {
     } else {
         Ok((stream, Tuple { elements }))
     }
+}
+
+fn tuple_elements(stream: Input) -> IResult<(crate::lexer::Span, Vec<Expression>)> {
+    (
+        get_span,
+        parenthesis(reset_inside_argument_list(
+            multiline_tuple.or(monoline_tuple),
+        )),
+    )
+        .process(stream)
+}
+
+/// Whether the content of the parenthesis opening `stream` starts on the
+/// same line, so a tuple parse of it went through `monoline_tuple`.
+fn starts_monoline_group(stream: Input) -> bool {
+    (TokenType::OpenParen, empty_lines.opt())
+        .process(stream)
+        .is_ok_and(|(content, _)| {
+            !matches!(
+                content.tokens.first().map(|token| &token.token_type),
+                Some(TokenType::Eol)
+            )
+        })
+}
+
+/// `operand` for fast-error parsing: the same alternatives in the same
+/// order, but alternatives that cannot start with the leading token are
+/// skipped, and a one-element parenthesized group parsed by the tuple attempt
+/// is reused for the parenthesized-expression alternative instead of being
+/// parsed again (which compounded with nesting depth).
+///
+/// Only the success value and `HardError` short-circuiting matter here: the
+/// chain's other errors get wrapped with context, so callers cannot tell them
+/// apart, and a failed fast parse is re-run through the full chain.
+fn operand_dispatch(stream: Input) -> IResult<Operand> {
+    let Some(first) = stream.tokens.first() else {
+        return operand_chain(stream);
+    };
+    let first = &first.token_type;
+    let is_keyword =
+        |names: &[&str]| matches!(first, TokenType::Keyword(k) if names.contains(&k.as_str()));
+
+    macro_rules! attempt {
+        ($result:expr) => {
+            match $result {
+                Ok(parsed) => return Ok(parsed),
+                Err(error @ ParseError::HardError(..)) => return Err(error.with_context("operand")),
+                Err(_) => {}
+            }
+        };
+    }
+
+    if matches!(first, TokenType::MacroInvoc(_)) {
+        attempt!(super::macro_invoc_expr
+            .map(Operand::MacroInvoc)
+            .process(stream));
+    }
+    if is_keyword(&["do"]) {
+        attempt!(super::do_expression(stream));
+    }
+    if is_keyword(&["if"]) {
+        attempt!(reset_inside_argument_list(parse_if)
+            .map(Box::new)
+            .map(Operand::If)
+            .process(stream));
+    }
+    if is_keyword(&["loop", "for", "while"]) {
+        attempt!(reset_inside_argument_list(r#loop)
+            .map(Box::new)
+            .map(Operand::Loop)
+            .process(stream));
+    }
+    if is_keyword(&["match"]) {
+        attempt!(reset_inside_argument_list(r#match)
+            .map(Box::new)
+            .map(Operand::Match)
+            .process(stream));
+    }
+    if is_keyword(&["unsafe"]) {
+        attempt!(unsafe_block(stream));
+    }
+    if matches!(first, TokenType::Arobase) {
+        attempt!(self_ident(stream));
+    }
+    attempt!(reset_inside_argument_list(instance)
+        .map(Operand::Instance)
+        .process(stream));
+
+    let open_paren = matches!(first, TokenType::OpenParen);
+    let mut single_group = None;
+    if open_paren {
+        match tuple_elements(stream) {
+            Ok((after, (_, elements))) if elements.len() >= 2 => {
+                attempt!(tuple_operand_after(after, Tuple { elements }));
+            }
+            Ok((after, (_, mut elements))) if starts_monoline_group(stream) => {
+                single_group = elements.pop().map(|expression| (after, expression));
+            }
+            Err(error @ ParseError::HardError(..)) => return Err(error.with_context("operand")),
+            _ => {}
+        }
+        attempt!(function_shorthand.map(Operand::LambdaDecl).process(stream));
+    }
+    attempt!(lambda_decl.map(Operand::LambdaDecl).process(stream));
+    if open_paren {
+        match single_group {
+            Some((after, expression)) => attempt!(not(TokenType::DoubleColon)
+                .process(after)
+                .map(|(after, _)| (after, Operand::Expression(Box::new(expression))))),
+            None => attempt!(parenthesized_operand(stream)),
+        }
+    }
+    if is_keyword(&["true", "false"])
+        || matches!(
+            first,
+            TokenType::Number(_)
+                | TokenType::Float(_)
+                | TokenType::OpenBracket
+                | TokenType::String(_)
+                | TokenType::Char(_)
+        )
+    {
+        attempt!(reset_inside_argument_list(literal)
+            .map(Operand::Literal)
+            .process(stream));
+    }
+    if matches!(first, TokenType::NativeOperator(_)) {
+        attempt!(native_operator.map(Operand::NativeOperator).process(stream));
+    }
+    attempt!(preceded(not(operator), ident_path.map(Operand::Ident)).process(stream));
+    Err(ParseError::Backtrack)
+}
+
+fn unsafe_block(stream: Input) -> IResult<Operand> {
+    (
+        get_span,
+        keyword("unsafe"),
+        reset_inside_argument_list(block),
+    )
+        .map(|(span, _, block)| Operand::Unsafe(block, span))
+        .process(stream)
+}
+
+/// A parsed tuple is an operand unless it is a path head or a lambda's
+/// parameter pattern: `(a, b) -> a + b`.
+fn tuple_operand_after(after: Input, tuple: Tuple) -> IResult<Operand> {
+    let (after, _) = (
+        not(TokenType::DoubleColon),
+        not(TokenType::Arrow),
+        not(TokenType::UnitArrow),
+        not(TokenType::CurriedArrow),
+    )
+        .process(after)?;
+    Ok((after, Operand::Tuple(tuple)))
+}
+
+fn parenthesized_operand(stream: Input) -> IResult<Operand> {
+    parenthesis(reset_inside_argument_list(expression))
+        .followed_by(not(TokenType::DoubleColon))
+        .map(Box::new)
+        .map(Operand::Expression)
+        .process(stream)
 }
 
 pub fn self_ident(stream: Input) -> IResult<Operand> {
@@ -474,9 +660,9 @@ pub fn secondary(stream: Input) -> IResult<SecondaryExpr> {
 }
 
 pub fn arguments(stream: Input) -> IResult<Vec<Argument>> {
-    TokenType::StuckOperator("!".to_string())
+    stuck_op("!")
         .map(|_| vec![])
-        .or(TokenType::Operator("!".to_string()).map(|_| vec![]))
+        .or(op("!").map(|_| vec![]))
         .or(tight_argument_before_dot)
         .or(preceded(
             not_inline_call_operator,
@@ -507,6 +693,19 @@ fn tight_argument_before_dot(stream: Input) -> IResult<Vec<Argument>> {
             && stream.previous_token_end == Some(token.span.start)
     }) {
         return Err(ParseError::Fail);
+    }
+    // A grouped operand ends at the matching `)`, so without a `.` after it
+    // this fails; skip parsing the group twice (here and as the call's
+    // argument), which compounded with nesting. The diagnostic parse keeps
+    // the full attempt so its errors are still tracked.
+    if stream.fast_errors {
+        let close = 1 + matching_close_paren_len(&stream.tokens[1..]);
+        if !matches!(
+            stream.tokens.get(close + 1).map(|token| &token.token_type),
+            Some(TokenType::Dot)
+        ) {
+            return Err(ParseError::Fail);
+        }
     }
     let (stream, operand) = operand(stream)?;
     if !matches!(operand, Operand::Expression(_) | Operand::Tuple(_))

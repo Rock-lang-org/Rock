@@ -16,24 +16,25 @@ pub enum LexerError {
     UnknownToken(char, Span),
 }
 
-pub struct Lexer {
+pub struct Lexer<'src> {
     file_path: crate::lexer::SourcePath,
-    input: String,
+    input: &'src str,
     position: usize,
-    last_token: Option<Token>,
+    /// Whether the last emitted token was an indent; `None` before the first.
+    last_token_was_indent: Option<bool>,
     /// true by default, is turned off for the parser unit tests
     add_empty_newline_at_end: bool,
     /// tracks whether a comment was just skipped (for EOL skipping)
     after_comment: bool,
 }
 
-impl Lexer {
-    pub fn new(file_path: PathBuf, input: &str) -> Result<Self, LexerError> {
+impl<'src> Lexer<'src> {
+    pub fn new(file_path: PathBuf, input: &'src str) -> Result<Self, LexerError> {
         Ok(Lexer {
             file_path: file_path.into(),
-            input: input.to_string(),
+            input,
             position: 0,
-            last_token: None,
+            last_token_was_indent: None,
             add_empty_newline_at_end: true,
             after_comment: false,
         })
@@ -53,7 +54,7 @@ impl Lexer {
         } else if let TokenType::Indent(_) = token.token_type {
             // Look ahead to see if this indent is followed by a comment
             // If so, skip the indent (but not if this is the very first token)
-            if self.last_token.is_none() && !self.after_comment {
+            if self.last_token_was_indent.is_none() && !self.after_comment {
                 false // Don't skip the first token
             } else {
                 let next_pos = token.span.end;
@@ -83,7 +84,7 @@ impl Lexer {
 
         self.after_comment = false;
 
-        self.last_token = Some(token.clone());
+        self.last_token_was_indent = Some(matches!(token.token_type, TokenType::Indent(_)));
         Ok(token)
     }
 
@@ -190,14 +191,7 @@ impl Lexer {
         // Skip whitespace except when in the start of the file for indentation
         if self.prev_char() != '\n' && self.position != 0 || self.position == self.input.len() {
             self.skip_whitespace();
-        } else if let Some(token) = &self.last_token {
-            match token.token_type {
-                TokenType::Indent(_) => (),
-                _ => {
-                    return Ok(self.indent());
-                }
-            }
-        } else {
+        } else if self.last_token_was_indent != Some(true) {
             return Ok(self.indent());
         }
 

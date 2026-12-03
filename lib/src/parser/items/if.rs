@@ -11,7 +11,7 @@ pub fn parse_condition(stream: Input) -> IResult<Condition> {
 
 pub fn parse_if(stream: Input) -> IResult<If> {
     (
-        TokenType::Keyword("if".to_string()),
+        keyword("if"),
         parse_condition,
         // 'then' keyword is optional but if present, must have inline body on same line
         // Two valid forms:
@@ -22,15 +22,10 @@ pub fn parse_if(stream: Input) -> IResult<If> {
         // The 'then' keyword can be on a new line with indentation, but the body must be inline
         (
             // Try: newline + optional empty lines + indent + then + inline statement
-            (
-                TokenType::Eol,
-                empty_lines,
-                indent_token,
-                TokenType::Keyword("then".to_string()),
-            )
+            (TokenType::Eol, empty_lines, indent_token, keyword("then"))
                 .map(|_| ())
                 // Or: just 'then' on the same line
-                .or(TokenType::Keyword("then".to_string()).map(|_| ()))
+                .or(keyword("then").map(|_| ()))
         )
         .opt(),
         block,
@@ -41,7 +36,7 @@ pub fn parse_if(stream: Input) -> IResult<If> {
             TokenType::Eol,
             empty_lines,
             indent_token,
-            seek(TokenType::Keyword("else".to_string())),
+            seek(keyword("else")),
         )
             .map(|_| ())
             .opt(),
@@ -58,7 +53,7 @@ pub fn parse_if(stream: Input) -> IResult<If> {
 
 pub fn parse_else(stream: Input) -> IResult<Else> {
     preceded(
-        TokenType::Keyword("else".to_string()),
+        keyword("else"),
         parse_if
             .map(Box::new)
             .map(Else::If)

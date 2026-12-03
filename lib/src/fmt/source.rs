@@ -14,9 +14,8 @@ pub fn format_source(path: &Path, source: &str, config: &Config) -> Result<Strin
     let tokens = Lexer::new(path.to_owned(), source)
         .and_then(|mut lexer| lexer.collect())
         .map_err(ParseError::Lexer)?;
-    let error_tracker = parser::ParseErrorTracker::new();
-    let ctx = ParseCtx::from(&tokens, config).with_error_tracker(&error_tracker);
-    let (_, items) = parser::file_items(ctx).map_err(|err| error_tracker.best_error(err))?;
+    let (_, items) = parser::parse_tokens(&tokens, config, parser::file_items)?;
+    let ctx = ParseCtx::from(&tokens, config);
     let mut ordered = Vec::new();
     source_order(&items, 0, &mut ordered);
     let code: Vec<_> = tokens

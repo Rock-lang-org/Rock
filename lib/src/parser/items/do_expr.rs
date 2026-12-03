@@ -15,7 +15,7 @@ use super::{
 /// Expand sequencing while still in the syntax layer. The match supplies a
 /// lexical block without introducing an extra closure or capturing its locals.
 pub fn do_expression(stream: Input) -> IResult<Operand> {
-    let (stream, (span, _)) = (get_span, TokenType::Keyword("do".into())).process(stream)?;
+    let (stream, (span, _)) = (get_span, keyword("do")).process(stream)?;
     let (stream, statements) = preceded(
         TokenType::Eol.followed_by(empty_lines),
         indented(separated1(
@@ -94,7 +94,7 @@ pub fn do_expression(stream: Input) -> IResult<Operand> {
 
 fn do_statement(stream: Input) -> IResult<DoStatement> {
     let span = stream.seek()?.span.clone();
-    let arrow = TokenType::Operator("<-".into()).or(TokenType::StuckOperator("<-".into()));
+    let arrow = op("<-").or(stuck_op("<-"));
     let (rest, entry) = if let Ok((rest, (parameter, _))) = (pattern, arrow).process(stream) {
         if parameter.binding.is_some()
             || !matches!(

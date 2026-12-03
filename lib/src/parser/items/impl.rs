@@ -17,7 +17,7 @@ enum FnDeclOrSig {
 
 fn associated_type_def(stream: Input) -> IResult<AssociatedTypeDef> {
     (
-        TokenType::Keyword("type".to_string()),
+        keyword("type"),
         parse_parenthesized_constructor_param
             .or(parse_constructor_param)
             .or(parse_plain_generic_param),
@@ -36,12 +36,12 @@ fn associated_type_def(stream: Input) -> IResult<AssociatedTypeDef> {
 pub fn r#impl(stream: Input) -> IResult<Impl> {
     let start = stream;
     let (rest, implementation) = (
-        TokenType::Keyword("impl".to_string()),
+        keyword("impl"),
         parse_type_inner.map(ParseType::Type).or(parse_type),
-        preceded(TokenType::Keyword("for".to_string()), parse_type).opt(),
+        preceded(keyword("for"), parse_type).opt(),
         // Parse optional where clauses: `where T: Show, U: Display`
         preceded(
-            TokenType::Keyword("where".to_string()),
+            keyword("where"),
             separated1(parse_where_clause, TokenType::Coma),
         )
         .opt(),

@@ -56,10 +56,7 @@ macro_rules! token {
         if let $pat = &token.token_type {
             Ok(($stream, $result))
         } else {
-            Err(ParseError::UnexpectedToken(
-                token_type_description(&token.token_type),
-                token.clone(),
-            ))
+            Err($stream.unexpected(|| token_type_description(&token.token_type), token))
         }
     }};
 }
@@ -68,15 +65,11 @@ macro_rules! token_with_span {
     ($stream:ident, $span:ident, $pat:pat => $result:expr) => {{
         let ($stream, token) = $stream.consume()?;
 
-        let $span = token.span.clone();
-
         if let $pat = &token.token_type {
+            let $span = token.span.clone();
             Ok(($stream, $result))
         } else {
-            Err(ParseError::UnexpectedToken(
-                token_type_description(&token.token_type),
-                token.clone(),
-            ))
+            Err($stream.unexpected(|| token_type_description(&token.token_type), token))
         }
     }};
 }
@@ -95,10 +88,7 @@ pub fn indent(stream: Input) -> IResult<()> {
         }
         Ok((stream, ()))
     } else {
-        Err(ParseError::UnexpectedToken(
-            "indentation".to_string(),
-            token.clone(),
-        ))
+        Err(stream.unexpected(|| "indentation".to_string(), token))
     }
 }
 
@@ -110,9 +100,9 @@ pub fn indent_token(stream: Input) -> IResult<u8> {
 }
 
 pub fn boolean(stream: Input) -> IResult<bool> {
-    TokenType::Keyword("true".to_string())
+    keyword("true")
         .map(|_| true)
-        .or(TokenType::Keyword("false".to_string()).map(|_| false))
+        .or(keyword("false").map(|_| false))
         .process(stream)
 }
 
@@ -124,10 +114,7 @@ pub fn int(stream: Input) -> IResult<u64> {
             ParseError::UnexpectedToken("valid integer literal".to_string(), token.clone())
         })
     } else {
-        Err(ParseError::UnexpectedToken(
-            token_type_description(&token.token_type),
-            token.clone(),
-        ))
+        Err(stream.unexpected(|| token_type_description(&token.token_type), token))
     }
 }
 
@@ -139,10 +126,7 @@ pub fn float(stream: Input) -> IResult<f64> {
             ParseError::UnexpectedToken("valid float literal".to_string(), token.clone())
         })
     } else {
-        Err(ParseError::UnexpectedToken(
-            token_type_description(&token.token_type),
-            token.clone(),
-        ))
+        Err(stream.unexpected(|| token_type_description(&token.token_type), token))
     }
 }
 
@@ -165,9 +149,8 @@ pub fn macro_invoc_token(stream: Input) -> IResult<String> {
 }
 
 pub fn mut_prefix(stream: Input) -> IResult<()> {
-    TokenType::Keyword("mut".to_string())
-        .or(TokenType::Caret)
-        .map(|_| ())
+    keyword("mut")
+        .or(TokenType::Caret.map(|_| ()))
         .process(stream)
 }
 
@@ -196,10 +179,7 @@ pub fn operator_token(stream: Input) -> IResult<Operator> {
                 span: token.span.clone(),
             },
         )),
-        _ => Err(ParseError::UnexpectedToken(
-            token_type_description(&token.token_type),
-            token.clone(),
-        )),
+        _ => Err(stream.unexpected(|| token_type_description(&token.token_type), token)),
     }
 }
 
@@ -221,10 +201,7 @@ pub fn stuck_operator_token(stream: Input) -> IResult<Operator> {
                 span: token.span.clone(),
             },
         )),
-        _ => Err(ParseError::UnexpectedToken(
-            token_type_description(&token.token_type),
-            token.clone(),
-        )),
+        _ => Err(stream.unexpected(|| token_type_description(&token.token_type), token)),
     }
 }
 
