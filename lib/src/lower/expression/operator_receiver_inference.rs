@@ -100,7 +100,7 @@ impl Lowerer {
     ) -> Result<bool, SelectionDiagnostic> {
         let right_ty = self.resolve_projection_type(&self.engine.resolve(&right.ty));
         let mut candidates = Vec::new();
-        for (_, imp) in self.items.impl_defs_in_order() {
+        for (_, imp) in self.items.impl_defs_for_method(method_name) {
             let Some(crate::hir::HirImplReceiverPattern::Exact(receiver_ty)) =
                 Some(&imp.receiver_pattern)
             else {
@@ -130,12 +130,13 @@ impl Lowerer {
             }
         }
 
-        let mut candidate_shapes = candidates
-            .iter()
-            .map(|(_, receiver_ty, arg_ty)| (receiver_ty.clone(), arg_ty.clone()))
-            .collect::<Vec<_>>();
-        candidate_shapes.sort_by_key(|candidate| format!("{candidate:?}"));
-        candidate_shapes.dedup();
+        let mut candidate_shapes = Vec::new();
+        for (_, receiver_ty, arg_ty) in &candidates {
+            let shape = (receiver_ty.clone(), arg_ty.clone());
+            if !candidate_shapes.contains(&shape) {
+                candidate_shapes.push(shape);
+            }
+        }
         let candidate = if let [candidate] = candidate_shapes.as_slice() {
             candidate
         } else {

@@ -242,6 +242,7 @@ pub(super) fn collect_authority_sites(
 
 pub(super) fn materialize_authority_site(
     hir: &mut PartialHir,
+    selection_index: &crate::selection::SelectionIndex,
     owner: ConstraintOwner,
     site: AuthoritySiteId,
     strict: bool,
@@ -250,8 +251,14 @@ pub(super) fn materialize_authority_site(
     let owners = HashSet::from([owner]);
     let before_generation = hir.engine.rigid_substitution_generation();
     let before_counts = authority_counts(hir, Some(&owners));
-    let ambiguous =
-        materialize_pending(hir, strict, try_strict, Some(&owners), Some(site.clone()))?;
+    let ambiguous = materialize_pending(
+        hir,
+        selection_index,
+        strict,
+        try_strict,
+        Some(&owners),
+        Some(site.clone()),
+    )?;
     let mut result = authority_pass_result(hir, before_generation, before_counts, Some(&owners));
     result.pending = function_for_owner(hir, owner).is_some_and(|function| {
         let mut sites = Vec::new();

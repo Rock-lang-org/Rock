@@ -154,10 +154,7 @@ impl<'a> SelectionService<'a> {
             .trait_bounds_with_supertraits(&self_param_ty, bounds)
             .iter()
         {
-            let Some(trait_def) = self
-                .trait_def_for_member(bound.trait_id, method_name)
-                .cloned()
-            else {
+            let Some(trait_def) = self.trait_def_for_member(bound.trait_id, method_name) else {
                 continue;
             };
             let trait_subst = crate::selection::generic_substitution_for_owner(
@@ -167,7 +164,7 @@ impl<'a> SelectionService<'a> {
 
             if let Some(method_template) = trait_def.methods.get(method_name) {
                 for receiver_candidate in receiver_candidates {
-                    let mut method_func = method_template.clone();
+                    let mut method_func = Self::clone_function_signature(method_template);
                     let method_id = method_func.id;
                     for param in &mut method_func.params {
                         param.ty = param.ty.substitute_generics(&trait_subst);
@@ -209,7 +206,6 @@ impl<'a> SelectionService<'a> {
                             .to_vec(),
                         return_type: method_func.ret_type.clone(),
                         function: Some(method_func),
-                        impl_def: None,
                         target,
                         origin: SelectedOrigin::TraitBound {
                             trait_id: trait_def.id,
@@ -324,7 +320,6 @@ impl<'a> SelectionService<'a> {
                             .to_vec(),
                         return_type: sig_ret,
                         function: Some(method_func),
-                        impl_def: None,
                         target,
                         origin: SelectedOrigin::TraitBound {
                             trait_id: trait_def.id,

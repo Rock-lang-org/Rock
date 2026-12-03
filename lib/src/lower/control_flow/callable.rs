@@ -7,7 +7,7 @@ impl Lowerer {
         &mut self,
         selected: &mut crate::selection::SelectedMethod,
     ) {
-        if selected.impl_def.is_none() {
+        if selected.target.impl_id().is_none() {
             return;
         }
         let Some(function) = &mut selected.function else {

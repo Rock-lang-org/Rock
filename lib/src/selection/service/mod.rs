@@ -29,10 +29,133 @@ mod trait_selection;
 mod unresolved_methods;
 mod unsatisfied_methods;
 
+#[derive(Debug, Default, Clone)]
+pub struct SelectionIndex {
+    impl_ids: Vec<DefId>,
+    impls_by_trait: HashMap<DefId, Vec<DefId>>,
+    impls_by_method: HashMap<String, Vec<DefId>>,
+}
+
+impl SelectionIndex {
+    pub fn build(traits: &HashMap<DefId, HirTrait>, impls: &HashMap<DefId, HirImpl>) -> Self {
+        let mut impl_ids: Vec<_> = impls.keys().copied().collect();
+        impl_ids.sort();
+        let mut impls_by_trait: HashMap<DefId, Vec<DefId>> = HashMap::new();
+        let mut impls_by_method: HashMap<String, Vec<DefId>> = HashMap::new();
+        for &id in &impl_ids {
+            if let Some(imp) = impls.get(&id) {
+                Self::index_impl_entry(
+                    traits,
+                    imp,
+                    &mut impls_by_trait,
+                    &mut impls_by_method,
+                    false,
+                );
+            }
+        }
+        Self {
+            impl_ids,
+            impls_by_trait,
+            impls_by_method,
+        }
+    }
+
+    pub fn insert_impl(&mut self, traits: &HashMap<DefId, HirTrait>, imp: &HirImpl) {
+        let id = imp.id;
+        let pos = match self.impl_ids.binary_search(&id) {
+            Ok(_) => return,
+            Err(pos) => pos,
+        };
+        self.impl_ids.insert(pos, id);
+        Self::index_impl_entry(
+            traits,
+            imp,
+            &mut self.impls_by_trait,
+            &mut self.impls_by_method,
+            true,
+        );
+    }
+
+    fn push_sorted_unique(bucket: &mut Vec<DefId>, id: DefId, maintain_sorted: bool) {
+        if maintain_sorted {
+            if let Err(pos) = bucket.binary_search(&id) {
+                bucket.insert(pos, id);
+            }
+        } else if bucket.last() != Some(&id) {
+            bucket.push(id);
+        }
+    }
+
+    fn index_impl_entry(
+        traits: &HashMap<DefId, HirTrait>,
+        imp: &HirImpl,
+        impls_by_trait: &mut HashMap<DefId, Vec<DefId>>,
+        impls_by_method: &mut HashMap<String, Vec<DefId>>,
+        maintain_sorted: bool,
+    ) {
+        let id = imp.id;
+        for name in imp.methods.keys() {
+            Self::push_sorted_unique(
+                impls_by_method.entry(name.clone()).or_default(),
+                id,
+                maintain_sorted,
+            );
+        }
+        if let Some(trait_id) = imp.trait_id {
+            Self::push_sorted_unique(
+                impls_by_trait.entry(trait_id).or_default(),
+                id,
+                maintain_sorted,
+            );
+            if let Some(trait_def) = traits.get(&trait_id) {
+                for name in trait_def.methods.keys().chain(trait_def.signatures.keys()) {
+                    Self::push_sorted_unique(
+                        impls_by_method.entry(name.clone()).or_default(),
+                        id,
+                        maintain_sorted,
+                    );
+                }
+            }
+        }
+    }
+
+    pub fn impl_ids(&self) -> &[DefId] {
+        &self.impl_ids
+    }
+
+    pub fn impls_for_trait(&self, trait_id: DefId) -> &[DefId] {
+        self.impls_by_trait
+            .get(&trait_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    pub fn impls_for_method(&self, method_name: &str) -> &[DefId] {
+        self.impls_by_method
+            .get(method_name)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+}
+
+enum SelectionIndexRef<'a> {
+    Borrowed(&'a SelectionIndex),
+    Owned(SelectionIndex),
+}
+
+impl SelectionIndexRef<'_> {
+    fn as_ref(&self) -> &SelectionIndex {
+        match self {
+            Self::Borrowed(index) => index,
+            Self::Owned(index) => index,
+        }
+    }
+}
+
 pub struct SelectionService<'a> {
     traits: &'a HashMap<DefId, HirTrait>,
     impls: &'a HashMap<DefId, HirImpl>,
-    impl_ids: Vec<DefId>,
+    index: SelectionIndexRef<'a>,
     sized_trait_id: Option<DefId>,
     current_trait: Option<DefId>,
     current_impl_bounds: &'a HirGenericBounds,
@@ -40,8 +163,8 @@ pub struct SelectionService<'a> {
     active_obligations: RefCell<HashSet<(Type, TraitBound)>>,
 }
 
-struct EffectiveTraitMethod {
-    function: HirFunction,
+struct EffectiveTraitMethod<'a> {
+    function: &'a HirFunction,
     inherited_default: bool,
 }
 
@@ -58,12 +181,30 @@ impl<'a> SelectionService<'a> {
         current_trait: Option<DefId>,
         current_impl_bounds: &'a HirGenericBounds,
     ) -> Self {
-        let mut impl_ids: Vec<_> = impls.keys().copied().collect();
-        impl_ids.sort();
         Self {
             traits,
             impls,
-            impl_ids,
+            index: SelectionIndexRef::Owned(SelectionIndex::build(traits, impls)),
+            sized_trait_id,
+            current_trait,
+            current_impl_bounds,
+            effective_trait_methods: empty_effective_trait_methods(),
+            active_obligations: RefCell::new(HashSet::new()),
+        }
+    }
+
+    pub fn with_index(
+        traits: &'a HashMap<DefId, HirTrait>,
+        impls: &'a HashMap<DefId, HirImpl>,
+        index: &'a SelectionIndex,
+        sized_trait_id: Option<DefId>,
+        current_trait: Option<DefId>,
+        current_impl_bounds: &'a HirGenericBounds,
+    ) -> Self {
+        Self {
+            traits,
+            impls,
+            index: SelectionIndexRef::Borrowed(index),
             sized_trait_id,
             current_trait,
             current_impl_bounds,
@@ -80,12 +221,52 @@ impl<'a> SelectionService<'a> {
         self
     }
 
+    pub(super) fn clone_function_signature(func: &HirFunction) -> HirFunction {
+        HirFunction {
+            id: func.id,
+            name: func.name.clone(),
+            generic_params: func.generic_params.clone(),
+            generic_bounds: func.generic_bounds.clone(),
+            params: func.params.clone(),
+            ret_type: func.ret_type.clone(),
+            body: crate::hir::HirBlock {
+                stmts: Vec::new(),
+                ty: Type::Unit,
+            },
+            is_curried: func.is_curried,
+            is_method: func.is_method,
+            self_receiver: func.self_receiver,
+            is_unsafe: func.is_unsafe,
+        }
+    }
+
+    #[allow(dead_code)]
     fn impl_ids_in_order(&self) -> impl Iterator<Item = DefId> + '_ {
-        self.impl_ids.iter().copied()
+        self.index.as_ref().impl_ids().iter().copied()
+    }
+
+    fn impl_ids_for_trait(&self, trait_id: DefId) -> impl Iterator<Item = DefId> + '_ {
+        self.index
+            .as_ref()
+            .impls_for_trait(trait_id)
+            .iter()
+            .copied()
+    }
+
+    fn impl_ids_for_method(&self, method_name: &str) -> impl Iterator<Item = DefId> + '_ {
+        self.index
+            .as_ref()
+            .impls_for_method(method_name)
+            .iter()
+            .copied()
     }
 
     pub fn trait_by_id(&self, id: DefId) -> Option<&HirTrait> {
         self.traits.get(&id)
+    }
+
+    pub(super) fn impl_by_id(&self, id: DefId) -> Option<&'a HirImpl> {
+        self.impls.get(&id)
     }
 
     pub fn trait_def_for_member(&self, trait_id: DefId, method_name: &str) -> Option<&HirTrait> {

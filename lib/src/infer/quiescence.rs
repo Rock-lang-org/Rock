@@ -6,7 +6,10 @@ use crate::types::Type;
 
 use super::{authority, generalize, solve, ConstraintOwner, ObligationState, PartialHir};
 
-pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), Vec<ResolveError>> {
+pub(super) fn drive_inference_to_quiescence(
+    hir: &mut PartialHir,
+    selection_index: &crate::selection::SelectionIndex,
+) -> Result<(), Vec<ResolveError>> {
     fn declaration_bounds(hir: &PartialHir) -> solve::ScopedAssumptions {
         let mut base = crate::hir::HirGenericBounds::new();
         let mut owner_predicates =
@@ -98,6 +101,7 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
 
     fn solve_component_worklist(
         hir: &mut PartialHir,
+        selection_index: &crate::selection::SelectionIndex,
         owners: &HashSet<ConstraintOwner>,
         authority_obligations: &mut [authority::AuthorityObligation],
         strict: bool,
@@ -131,6 +135,7 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
                         &hir.structs,
                         &hir.enums,
                         &hir.traits,
+                        selection_index,
                         &hir.language_items,
                         owners,
                         false,
@@ -166,6 +171,7 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
                     let constraint_count = hir.constraint_store.iter().count();
                     let result = authority::run_authority_obligation(
                         hir,
+                        selection_index,
                         &mut authority_obligations[index],
                         strict,
                         strict,
@@ -260,7 +266,14 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
     while let Some(index) = component_queue.pop_front() {
         let generation = hir.engine.substitution_generation();
         let (_, owners, authority_obligations) = &mut component_work[index];
-        solve_component_worklist(hir, owners, authority_obligations, false, &assumptions)?;
+        solve_component_worklist(
+            hir,
+            selection_index,
+            owners,
+            authority_obligations,
+            false,
+            &assumptions,
+        )?;
         if generation != hir.engine.substitution_generation() {
             component_queue.extend(0..index);
         }
@@ -284,7 +297,14 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
     while let Some(index) = component_queue.pop_front() {
         let generation = hir.engine.substitution_generation();
         let (_, owners, authority_obligations) = &mut component_work[index];
-        solve_component_worklist(hir, owners, authority_obligations, false, &assumptions)?;
+        solve_component_worklist(
+            hir,
+            selection_index,
+            owners,
+            authority_obligations,
+            false,
+            &assumptions,
+        )?;
         if generation != hir.engine.substitution_generation() {
             component_queue.extend(0..index);
         }
@@ -324,7 +344,14 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
     // report their definite errors first.
     let mut undetermined_receivers = Vec::new();
     for (_, owners, authority_obligations) in &mut component_work {
-        match solve_component_worklist(hir, owners, authority_obligations, true, &assumptions) {
+        match solve_component_worklist(
+            hir,
+            selection_index,
+            owners,
+            authority_obligations,
+            true,
+            &assumptions,
+        ) {
             Err(errors) if errors.iter().all(ResolveError::is_undetermined_receiver) => {
                 undetermined_receivers.extend(errors);
                 continue;
@@ -373,6 +400,7 @@ pub(super) fn drive_inference_to_quiescence(hir: &mut PartialHir) -> Result<(), 
             &hir.structs,
             &hir.enums,
             &hir.traits,
+            selection_index,
             &hir.language_items,
             &owners,
             true,

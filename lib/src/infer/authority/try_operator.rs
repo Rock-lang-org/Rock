@@ -2,7 +2,6 @@ use std::collections::{HashMap, HashSet};
 
 use crate::hir::{HirCallTarget, HirExpr, HirExprKind, HirFunction, HirStaticMethodTarget};
 use crate::lower::ResolveError;
-use crate::selection::SelectionService;
 use crate::types::Type;
 
 use super::type_predicates::{try_carrier_has_unknown_head, try_type_head_is_unresolved};
@@ -71,15 +70,7 @@ impl MethodAuthorityContext<'_> {
             }
 
             let receiver = operand.as_ref().clone();
-            let selected = match SelectionService::new(
-                self.traits,
-                self.impls,
-                self.sized_trait_id,
-                None,
-                &self.bounds,
-            )
-            .with_effective_trait_methods(self.effective_trait_methods)
-            .select_required_trait_member(
+            let selected = match self.service().select_required_trait_member(
                 &receiver,
                 &carrier_ty,
                 protocol.try_trait_id,
@@ -234,15 +225,7 @@ impl MethodAuthorityContext<'_> {
                 kind: HirExprKind::Unit,
                 span: expr.span.clone(),
             };
-            let selected = match SelectionService::new(
-                self.traits,
-                self.impls,
-                self.sized_trait_id,
-                None,
-                &self.bounds,
-            )
-            .with_effective_trait_methods(self.effective_trait_methods)
-            .select_static_trait_member(
+            let selected = match self.service().select_static_trait_member(
                 &return_owner,
                 &resolved_return_ty,
                 from_residual_trait.id,

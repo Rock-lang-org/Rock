@@ -412,9 +412,10 @@ impl Lowerer {
     }
 
     pub(crate) fn selection_service(&self) -> crate::selection::SelectionService<'_> {
-        crate::selection::SelectionService::new(
+        crate::selection::SelectionService::with_index(
             self.items.traits_for_selection(),
             self.items.impls_for_selection(),
+            self.items.selection_index(),
             self.env
                 .language_items
                 .sized

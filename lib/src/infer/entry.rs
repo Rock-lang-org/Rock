@@ -43,12 +43,13 @@ fn finalize_with_constant_methods(
 ) -> Result<ResolvedHirProgram, Vec<ResolveError>> {
     hir.validate_item_ids()?;
     validate_method_ids(&hir)?;
-    drive_inference_to_quiescence(&mut hir)?;
+    let selection_index = crate::selection::SelectionIndex::build(&hir.traits, &hir.impls);
+    drive_inference_to_quiescence(&mut hir, &selection_index)?;
 
     // Methods are not represented in the standalone function SCC map; finish
     // their component-local generalization after all body SCCs quiesce.
     generalize::generalize_methods_only(&mut hir);
-    authority::finalize_method_instantiations(&mut hir)?;
+    authority::finalize_method_instantiations(&mut hir, &selection_index)?;
 
     // Phase 6: finalize — replace all remaining TypeVars
     let errors = super::finalize::apply_finalization(&mut hir);

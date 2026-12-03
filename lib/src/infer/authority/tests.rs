@@ -214,7 +214,8 @@ fn authority_source_site_identity_targets_only_the_selected_expression() {
         .find(|obligation| obligation.context == "field access 'second'")
         .expect("second field obligation");
 
-    run_authority_obligation(&mut hir, second, false, false).unwrap();
+    let selection_index = crate::selection::SelectionIndex::build(&hir.traits, &hir.impls);
+    run_authority_obligation(&mut hir, &selection_index, second, false, false).unwrap();
 
     let HirStmt::Expr(HirExpr {
         kind: HirExprKind::Call(_, args, _),

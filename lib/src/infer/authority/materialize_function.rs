@@ -26,9 +26,10 @@ impl MethodAuthorityContext<'_> {
     }
 
     pub(super) fn service(&self) -> SelectionService<'_> {
-        SelectionService::new(
+        SelectionService::with_index(
             self.traits,
             self.impls,
+            self.selection_index,
             self.sized_trait_id,
             None,
             &self.bounds,

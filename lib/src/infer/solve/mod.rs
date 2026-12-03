@@ -280,6 +280,7 @@ pub fn solve_constraints_in_place(
     traits: &HashMap<DefId, crate::hir::HirTrait>,
     language_items: &LanguageItems<DefId>,
 ) -> SolveResult {
+    let selection_index = crate::selection::SelectionIndex::build(traits, impls);
     solve_constraints_in_place_mode(
         engine,
         store,
@@ -287,6 +288,7 @@ pub fn solve_constraints_in_place(
         structs,
         enums,
         traits,
+        &selection_index,
         language_items,
         true,
         None,
@@ -302,6 +304,7 @@ pub(crate) fn solve_constraints_in_place_for_owners(
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     traits: &HashMap<DefId, crate::hir::HirTrait>,
+    selection_index: &crate::selection::SelectionIndex,
     language_items: &LanguageItems<DefId>,
     owners: &HashSet<ConstraintOwner>,
     finalize_pending: bool,
@@ -315,6 +318,7 @@ pub(crate) fn solve_constraints_in_place_for_owners(
         structs,
         enums,
         traits,
+        selection_index,
         language_items,
         finalize_pending,
         Some(owners),

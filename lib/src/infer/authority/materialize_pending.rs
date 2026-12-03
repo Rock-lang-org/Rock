@@ -148,6 +148,7 @@ pub(super) fn collect_unresolved_authority_vars(
 
 pub(super) fn materialize_pending(
     hir: &mut PartialHir,
+    selection_index: &crate::selection::SelectionIndex,
     strict: bool,
     try_strict: bool,
     owners: Option<&HashSet<ConstraintOwner>>,
@@ -204,6 +205,7 @@ pub(super) fn materialize_pending(
         materialized_functions: HashMap::new(),
         traits: &hir.traits,
         impls: &hir.impls,
+        selection_index,
         sized_trait_id: hir
             .language_items
             .sized
@@ -260,6 +262,7 @@ pub(super) fn materialize_pending(
 
 pub(in crate::infer) fn finalize_method_instantiations(
     hir: &mut PartialHir,
+    selection_index: &crate::selection::SelectionIndex,
 ) -> Result<(), Vec<ResolveError>> {
-    materialize_pending(hir, true, true, None, None).map(|_| ())
+    materialize_pending(hir, selection_index, true, true, None, None).map(|_| ())
 }

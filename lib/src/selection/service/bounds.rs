@@ -20,8 +20,7 @@ impl<'a> SelectionService<'a> {
             }
         }
         let satisfied = self
-            .impl_ids_in_order()
-            .into_iter()
+            .impl_ids_for_trait(bound.trait_id)
             .filter_map(|id| self.impls.get(&id))
             .any(|imp| {
                 self.impl_matches_trait_ref_strict(imp, ty, bound.trait_id, Some(&bound.type_args))

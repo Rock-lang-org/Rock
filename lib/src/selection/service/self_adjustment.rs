@@ -1,31 +1,27 @@
 use super::*;
 
 impl<'a> SelectionService<'a> {
-    pub(super) fn impl_method(&self, imp: &HirImpl, method_name: &str) -> Option<HirFunction> {
+    pub(super) fn impl_method(
+        &self,
+        imp: &'a HirImpl,
+        method_name: &str,
+    ) -> Option<&'a HirFunction> {
         if imp.trait_id.is_none() {
-            return imp.methods.get(method_name).cloned();
+            return imp.methods.get(method_name);
         }
         let trait_id = imp.trait_id?;
         let member_id = self.trait_member_id(trait_id, method_name)?;
         let method_id = *self.effective_trait_methods.get(&(imp.id, member_id))?;
-        imp.methods
-            .values()
-            .find(|method| method.id == method_id)
-            .cloned()
+        imp.methods.values().find(|method| method.id == method_id)
     }
 
     pub(super) fn impl_method_for_trait_member(
         &self,
-        imp: &HirImpl,
+        imp: &'a HirImpl,
         member_id: DefId,
-    ) -> Option<EffectiveTraitMethod> {
+    ) -> Option<EffectiveTraitMethod<'a>> {
         let method_id = *self.effective_trait_methods.get(&(imp.id, member_id))?;
-        if let Some(function) = imp
-            .methods
-            .values()
-            .find(|method| method.id == method_id)
-            .cloned()
-        {
+        if let Some(function) = imp.methods.values().find(|method| method.id == method_id) {
             return Some(EffectiveTraitMethod {
                 function,
                 inherited_default: false,
@@ -38,8 +34,7 @@ impl<'a> SelectionService<'a> {
             .get(&trait_id)?
             .methods
             .values()
-            .find(|method| method.id == member_id && method.id == method_id)
-            .cloned()?;
+            .find(|method| method.id == member_id && method.id == method_id)?;
         Some(EffectiveTraitMethod {
             function,
             inherited_default: true,
@@ -48,13 +43,13 @@ impl<'a> SelectionService<'a> {
 
     pub(super) fn impl_method_self_type_adjustment(
         &self,
-        imp: &HirImpl,
+        imp: &'a HirImpl,
         method_name: &str,
         receiver_ty: &Type,
         can_autoref_mut: bool,
     ) -> Option<ReceiverAdjustment> {
         let method = self.impl_method(imp, method_name)?;
-        self.method_self_type_adjustment(imp, &method, receiver_ty, can_autoref_mut)
+        self.method_self_type_adjustment(imp, method, receiver_ty, can_autoref_mut)
     }
 
     pub(super) fn method_self_type_adjustment(

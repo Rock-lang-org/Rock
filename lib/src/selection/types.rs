@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::hir::{
-    HirAssociatedTypeDef, HirExpr, HirFunction, HirImpl, HirMethodCallTarget, HirParam,
+    HirAssociatedTypeDef, HirExpr, HirFunction, HirMethodCallTarget, HirParam,
     HirSelectedMethodTarget, HirTypeBinding,
 };
 use crate::ids::DefId;
@@ -41,7 +41,6 @@ pub enum SelectedOrigin {
 pub struct SelectedMethod {
     pub receiver: HirExpr,
     pub function: Option<HirFunction>,
-    pub impl_def: Option<HirImpl>,
     pub target: HirMethodCallTarget,
     pub origin: SelectedOrigin,
     pub receiver_adjustment: ReceiverAdjustment,
@@ -57,7 +56,6 @@ pub struct SelectedMethod {
 #[allow(dead_code)]
 pub struct SelectedConstructorMember {
     pub function: HirFunction,
-    pub impl_def: HirImpl,
     pub target: HirMethodCallTarget,
     pub substituted_params: Vec<HirParam>,
     pub return_type: Type,

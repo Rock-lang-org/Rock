@@ -31,12 +31,12 @@ impl<'a> SelectionService<'a> {
         for candidate in receiver_candidates {
             let receiver = normalize(&candidate.expr.ty);
             for imp in self
-                .impl_ids_in_order()
+                .impl_ids_for_method(method_name)
                 .filter_map(|id| self.impls.get(&id))
             {
                 if !self
                     .impl_method(imp, method_name)
-                    .is_some_and(|method| function_has_receiver(&method))
+                    .is_some_and(function_has_receiver)
                 {
                     continue;
                 }
@@ -74,7 +74,7 @@ impl<'a> SelectionService<'a> {
             return;
         }
         let nested = self
-            .impl_ids_in_order()
+            .impl_ids_for_trait(bound.trait_id)
             .filter_map(|id| self.impls.get(&id))
             .find_map(|imp| {
                 if imp.trait_id != Some(bound.trait_id)
