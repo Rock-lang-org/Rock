@@ -43,13 +43,6 @@ pub(in crate::infer) fn pending_authority_error(
         .into_undetermined_receiver()
 }
 
-pub(super) fn owner_selected(
-    owners: Option<&HashSet<ConstraintOwner>>,
-    owner: ConstraintOwner,
-) -> bool {
-    owners.is_none_or(|owners| owners.contains(&owner))
-}
-
 pub(super) fn authority_pass_result(
     hir: &PartialHir,
     before_generation: u64,
@@ -196,21 +189,20 @@ pub(super) fn authority_counts(
     }
 
     let mut counts = AuthorityCounts::default();
-    for (id, function) in &hir.functions {
-        if owner_selected(owners, ConstraintOwner::Body(*id)) {
+    let Some(owners) = owners else {
+        for function in hir
+            .functions
+            .values()
+            .chain(hir.traits.values().flat_map(|item| item.methods.values()))
+            .chain(hir.impls.values().flat_map(|item| item.methods.values()))
+        {
             block(&function.body, &mut counts);
         }
-    }
-    for trait_def in hir.traits.values() {
-        for function in trait_def.methods.values() {
-            if owner_selected(owners, ConstraintOwner::Body(function.id)) {
-                block(&function.body, &mut counts);
-            }
-        }
-    }
-    for impl_def in hir.impls.values() {
-        for function in impl_def.methods.values() {
-            if owner_selected(owners, ConstraintOwner::Body(function.id)) {
+        return counts;
+    };
+    for owner in owners {
+        if let ConstraintOwner::Body(id) = *owner {
+            if let Some(function) = hir.body_owner(id) {
                 block(&function.body, &mut counts);
             }
         }

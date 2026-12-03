@@ -53,6 +53,7 @@ fn partial_hir(engine: InferenceEngine) -> PartialHir {
         inference_sccs: HashMap::new(),
         inference_scc_order: Vec::new(),
         source_map: Default::default(),
+        body_slots: Default::default(),
     }
 }
 

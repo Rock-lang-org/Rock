@@ -104,6 +104,7 @@ impl<'a> LoweringPipeline<'a> {
             inference_sccs: lowerer.env.inference_sccs.clone(),
             inference_scc_order: lowerer.env.inference_scc_order,
             source_map: lowerer.source_map,
+            body_slots: Default::default(),
         })
     }
 }

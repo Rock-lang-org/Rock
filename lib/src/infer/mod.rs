@@ -2,6 +2,7 @@
 //! into a fully-typed HirProgram.
 mod accepted_validation;
 mod authority;
+mod body_slots;
 pub(crate) mod constants;
 pub mod constraints;
 mod engine;
@@ -19,6 +20,7 @@ mod partial_to_program;
 mod quiescence;
 mod validation;
 
+pub(crate) use body_slots::BodySlotIndex;
 #[cfg(test)]
 pub use entry::finalize;
 pub(crate) use entry::finalize_with_crates;
@@ -147,6 +149,8 @@ pub struct PartialHir {
     /// Dependency-first SCC order, including isolated components.
     pub inference_scc_order: Vec<DefId>,
     pub source_map: crate::source_map::SemanticSourceMap,
+    /// Cached `DefId` lookup of the declaration owning each body.
+    pub(crate) body_slots: BodySlotIndex,
 }
 
 #[cfg(test)]

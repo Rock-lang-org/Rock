@@ -6,7 +6,7 @@ use crate::infer::PartialHir;
 use crate::lower::ResolveError;
 use crate::types::{FunctionSafety, Type};
 
-use super::instance_relation::{find_method, propagate_method_result};
+use super::instance_relation::{callee_signature, propagate_method_result};
 use super::propagate_call::{
     propagate_argument_type, propagate_call_instance, unify_propagated_callable,
 };
@@ -204,12 +204,7 @@ fn propagate_function_value_instance(
     errors: &mut Vec<ResolveError>,
     span: &crate::lexer::Span,
 ) {
-    let Some(function) = hir
-        .functions
-        .get(&function_id)
-        .cloned()
-        .or_else(|| find_method(hir, Some(function_id)))
-    else {
+    let Some(function) = callee_signature(hir, Some(function_id)) else {
         return;
     };
     if !function.generic_params.is_empty() {
@@ -240,7 +235,7 @@ fn propagate_method_arguments(
     args: &[HirExpr],
     target: &crate::hir::HirMethodCallTarget,
 ) {
-    let Some(method) = find_method(hir, target.method_id()) else {
+    let Some(method) = callee_signature(hir, target.method_id()) else {
         return;
     };
     let mut substitutions = target
