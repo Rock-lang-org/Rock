@@ -14,7 +14,6 @@ mod type_rows;
 
 use crate::artifact::CompilerProducts;
 use product_schema::SerializedCompilerProducts;
-use string_limits::validate_portable_artifact_limits;
 use type_codec::{ProductTypeDecoder, ProductTypeEncoder};
 
 pub(super) use product_schema::SerializedProductArtifact;
@@ -35,10 +34,11 @@ pub(super) fn products_to_artifact(
     })
 }
 
+/// Decodes a `SerializedProductArtifact` whose string/table/declaration limits
+/// were already validated upon deserialization.
 pub(super) fn artifact_to_products(
     artifact: SerializedProductArtifact,
 ) -> Result<CompilerProducts, String> {
-    validate_portable_artifact_limits(&artifact)?;
     let mut decoder = ProductTypeDecoder::new(&artifact.type_table);
     artifact.products.decode(&mut decoder)
 }

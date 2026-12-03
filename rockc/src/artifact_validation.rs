@@ -6,10 +6,11 @@ use rock_lib::{
 };
 
 pub(super) fn validate_artifact(path: &std::path::Path) -> Result<(), Diagnostics> {
-    let header = ProductArtifactHeader::read_from_path_bounded(path).map_err(|error| {
-        diagnostics_from_artifact_message(path, format!("Failed to read artifact: {error}"))
-    })?;
-    let products = PortableProductArtifact::read_payload_from_path_bounded(path, &header)
+    let (header, mut file) =
+        ProductArtifactHeader::read_open_from_path_bounded(path).map_err(|error| {
+            diagnostics_from_artifact_message(path, format!("Failed to read artifact: {error}"))
+        })?;
+    let products = PortableProductArtifact::read_payload_from_open_file(&mut file, &header)
         .and_then(PortableProductArtifact::into_products)
         .map_err(|error| {
             diagnostics_from_artifact_message(

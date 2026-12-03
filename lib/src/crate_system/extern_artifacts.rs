@@ -127,6 +127,7 @@ struct PendingExternArtifact {
     name: String,
     path: PathBuf,
     header: crate::artifact::ProductArtifactHeader,
+    file: std::fs::File,
     identity: ProductCrateIdentity,
     dependencies: Vec<ProductCrateIdentity>,
 }
@@ -139,18 +140,20 @@ pub(crate) fn load_extern_artifacts(
 ) -> Result<(), diagnostic::Diagnostic> {
     let mut pending = Vec::new();
     for (name, path) in extern_artifacts {
-        let header =
-            crate::artifact::ProductArtifactHeader::read_from_path_bounded(path).map_err(|e| {
-                diagnostic::Diagnostic::for_artifact(
-                    format!(
-                        "Failed to read external artifact header '{}' from {}: {}",
-                        name,
-                        path.display(),
-                        e
-                    ),
-                    path.clone(),
-                )
-            })?;
+        let (header, file) = crate::artifact::ProductArtifactHeader::read_open_from_path_bounded(
+            path,
+        )
+        .map_err(|e| {
+            diagnostic::Diagnostic::for_artifact(
+                format!(
+                    "Failed to read external artifact header '{}' from {}: {}",
+                    name,
+                    path.display(),
+                    e
+                ),
+                path.clone(),
+            )
+        })?;
         // Objects built for another target cannot link; reject before codegen.
         let artifact_target = header.crate_identity.target_triple.as_deref();
         if artifact_target != Some(target_triple) {
@@ -172,6 +175,7 @@ pub(crate) fn load_extern_artifacts(
             identity: header.crate_identity.clone(),
             dependencies: header.identity_dependencies.values().cloned().collect(),
             header,
+            file,
         });
     }
 
@@ -216,12 +220,13 @@ pub(crate) fn load_extern_artifacts(
             ));
         };
 
-        let artifact = pending.remove(index);
+        let mut artifact = pending.remove(index);
         // Consumers re-intern the types they use; nothing keeps a context here.
-        ctx.load_product_artifact_from_header_as_with_type_context(
+        ctx.load_product_artifact_from_open_file_as_with_type_context(
             &artifact.name,
             artifact.path.clone(),
             &artifact.header,
+            &mut artifact.file,
             None,
         )
         .map_err(|e| {

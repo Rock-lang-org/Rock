@@ -80,8 +80,8 @@ impl CompilerProducts {
     }
 
     pub fn read_artifact_from_path(path: &std::path::Path) -> Result<Self, String> {
-        let header = ProductArtifactHeader::read_from_path_bounded(path)?;
-        PortableProductArtifact::read_payload_from_path_bounded(path, &header)
+        let (header, mut file) = ProductArtifactHeader::read_open_from_path_bounded(path)?;
+        PortableProductArtifact::read_payload_from_open_file(&mut file, &header)
             .and_then(PortableProductArtifact::into_products)
             .map_err(|err| {
                 format!(
