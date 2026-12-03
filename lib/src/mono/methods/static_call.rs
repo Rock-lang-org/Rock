@@ -17,18 +17,8 @@ impl Monomorphizer {
         };
         let candidate_impls = if let Some(impl_id) = selected_target.impl_id() {
             vec![self
-                .env
-                .generic_impls
-                .get(&impl_id)
+                .impl_by_id(impl_id)
                 .cloned()
-                .or_else(|| {
-                    self.env
-                        .trait_impls
-                        .values()
-                        .flat_map(|impls| impls.iter())
-                        .find(|imp| imp.id == impl_id)
-                        .cloned()
-                })
                 .ok_or_else(|| error(crate::mono::MonoErrorKind::MissingImpl { impl_id }))?]
         } else {
             let trait_id = selected_target.trait_id().ok_or_else(|| {

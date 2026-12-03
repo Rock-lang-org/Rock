@@ -31,18 +31,6 @@ impl Monomorphizer {
     }
 
     pub(super) fn validate_materialized_body_edges(&mut self) {
-        let bodies = self
-            .state
-            .instances
-            .records()
-            .filter_map(|record| {
-                self.state
-                    .instances
-                    .pre_mir_body(record.id)
-                    .cloned()
-                    .map(|body| (record.symbols.source_name.clone(), body))
-            })
-            .collect::<Vec<_>>();
         let method_ids = self
             .env
             .generic_impls
@@ -51,16 +39,28 @@ impl Monomorphizer {
             .flat_map(|imp| imp.methods.values().map(|method| method.id))
             .collect::<HashSet<_>>();
 
-        for (owner, body) in bodies {
-            self.validate_materialized_block(&owner, &body.body, &method_ids);
+        let mut diagnostics = Vec::new();
+        for record in self.state.instances.records() {
+            let Some(body) = self.state.instances.pre_mir_body(record.id) else {
+                continue;
+            };
+            Self::validate_materialized_block(
+                &record.symbols.source_name,
+                &body.body,
+                &method_ids,
+                &mut diagnostics,
+            );
+        }
+        for diagnostic in diagnostics {
+            self.state.diagnostics.push(diagnostic);
         }
     }
 
     fn validate_materialized_block(
-        &mut self,
         owner: &str,
         block: &HirBlock,
         method_ids: &HashSet<DefId>,
+        diagnostics: &mut Vec<crate::diagnostic::Diagnostic>,
     ) {
         for stmt in &block.stmts {
             match stmt {
@@ -68,7 +68,7 @@ impl Monomorphizer {
                 | HirStmt::Expr(value)
                 | HirStmt::Return(Some(value))
                 | HirStmt::Break(Some(value)) => {
-                    self.validate_materialized_expr(owner, value, method_ids)
+                    Self::validate_materialized_expr(owner, value, method_ids, diagnostics)
                 }
                 HirStmt::Return(None) | HirStmt::Break(None) | HirStmt::Continue => {}
             }
@@ -76,18 +76,18 @@ impl Monomorphizer {
     }
 
     fn validate_materialized_expr(
-        &mut self,
         owner: &str,
         expr: &HirExpr,
         method_ids: &HashSet<DefId>,
+        diagnostics: &mut Vec<crate::diagnostic::Diagnostic>,
     ) {
         match &expr.kind {
             HirExprKind::MethodCall(receiver, name, args, _, _target) => {
-                self.validate_materialized_expr(owner, receiver, method_ids);
+                Self::validate_materialized_expr(owner, receiver, method_ids, diagnostics);
                 for arg in args {
-                    self.validate_materialized_expr(owner, arg, method_ids);
+                    Self::validate_materialized_expr(owner, arg, method_ids, diagnostics);
                 }
-                self.state.diagnostics.push(
+                diagnostics.push(
                     crate::diagnostic::Diagnostic::for_internal(
                     format!(
                         "post-monomorphization body '{owner}' retains unmaterialized method call '{name}'"
@@ -97,9 +97,9 @@ impl Monomorphizer {
                 );
             }
             HirExprKind::Call(callee, args, target) => {
-                self.validate_materialized_expr(owner, callee, method_ids);
+                Self::validate_materialized_expr(owner, callee, method_ids, diagnostics);
                 for arg in args {
-                    self.validate_materialized_expr(owner, arg, method_ids);
+                    Self::validate_materialized_expr(owner, arg, method_ids, diagnostics);
                 }
                 let unresolved_static = matches!(target, Some(HirCallTarget::StaticMethod(_)));
                 let method_def_target = match target {
@@ -109,7 +109,7 @@ impl Monomorphizer {
                 let unresolved_field_call =
                     matches!(&callee.kind, HirExprKind::FieldAccess(_, _, None));
                 if unresolved_static || method_def_target || unresolved_field_call {
-                    self.state.diagnostics.push(
+                    diagnostics.push(
                         crate::diagnostic::Diagnostic::for_internal(format!(
                             "post-monomorphization body '{owner}' retains an unmaterialized method call edge"
                         ))
@@ -123,11 +123,11 @@ impl Monomorphizer {
                 from_residual_target,
                 ..
             } => {
-                self.validate_materialized_expr(owner, carrier, method_ids);
+                Self::validate_materialized_expr(owner, carrier, method_ids, diagnostics);
                 if !matches!(branch_target, Some(HirCallTarget::Instance(_)))
                     || !matches!(from_residual_target, HirCallTarget::Instance(_))
                 {
-                    self.state.diagnostics.push(
+                    diagnostics.push(
                         crate::diagnostic::Diagnostic::for_internal(format!(
                             "post-monomorphization body '{owner}' retains an unmaterialized Try call edge"
                         ))
@@ -145,7 +145,7 @@ impl Monomorphizer {
                 }
                 if !matches!(base_ty, crate::types::Type::Struct { id, .. } if *id == location.owner)
                 {
-                    self.state.diagnostics.push(
+                    diagnostics.push(
                         crate::diagnostic::Diagnostic::new(
                             format!(
                                 "type `{base_ty}` has no field `{field}` (required by '{owner}' instantiated with this type)"
@@ -155,7 +155,7 @@ impl Monomorphizer {
                         .with_code(DiagnosticCode::Type),
                     );
                 }
-                self.validate_materialized_expr(owner, base, method_ids)
+                Self::validate_materialized_expr(owner, base, method_ids, diagnostics)
             }
             HirExprKind::FieldAccess(base, _, _)
             | HirExprKind::TupleIndex(base, _)
@@ -163,76 +163,76 @@ impl Monomorphizer {
             | HirExprKind::Ref(_, base)
             | HirExprKind::Deref(base)
             | HirExprKind::Cast(base, _) => {
-                self.validate_materialized_expr(owner, base, method_ids)
+                Self::validate_materialized_expr(owner, base, method_ids, diagnostics)
             }
             HirExprKind::ArrayLiteral(values) | HirExprKind::TupleLiteral(values) => {
                 for value in values {
-                    self.validate_materialized_expr(owner, value, method_ids);
+                    Self::validate_materialized_expr(owner, value, method_ids, diagnostics);
                 }
             }
             HirExprKind::ArrayRepeat(value, len) => {
                 if !len.is_concrete() {
-                    self.state.diagnostics.push(
+                    diagnostics.push(
                         crate::diagnostic::Diagnostic::for_internal(format!(
                             "post-monomorphization body '{owner}' retains array repeat length {len:?}"
                         ))
                         .with_code(DiagnosticCode::Mono),
                     );
                 }
-                self.validate_materialized_expr(owner, value, method_ids);
+                Self::validate_materialized_expr(owner, value, method_ids, diagnostics);
             }
             HirExprKind::StructLiteral(_, _, fields) => {
                 for field in fields {
-                    self.validate_materialized_expr(owner, &field.value, method_ids);
+                    Self::validate_materialized_expr(owner, &field.value, method_ids, diagnostics);
                 }
             }
             HirExprKind::EnumVariant(_, _, args, _) | HirExprKind::Intrinsic { args, .. } => {
                 for arg in args {
-                    self.validate_materialized_expr(owner, arg, method_ids);
+                    Self::validate_materialized_expr(owner, arg, method_ids, diagnostics);
                 }
             }
             HirExprKind::BinOp(_, left, right) | HirExprKind::Assign(left, right) => {
-                self.validate_materialized_expr(owner, left, method_ids);
-                self.validate_materialized_expr(owner, right, method_ids);
+                Self::validate_materialized_expr(owner, left, method_ids, diagnostics);
+                Self::validate_materialized_expr(owner, right, method_ids, diagnostics);
             }
             HirExprKind::If {
                 condition,
                 then_branch,
                 else_branch,
             } => {
-                self.validate_materialized_expr(owner, condition, method_ids);
-                self.validate_materialized_block(owner, then_branch, method_ids);
+                Self::validate_materialized_expr(owner, condition, method_ids, diagnostics);
+                Self::validate_materialized_block(owner, then_branch, method_ids, diagnostics);
                 if let Some(else_branch) = else_branch {
-                    self.validate_materialized_block(owner, else_branch, method_ids);
+                    Self::validate_materialized_block(owner, else_branch, method_ids, diagnostics);
                 }
             }
             HirExprKind::Match { scrutinee, arms } => {
-                self.validate_materialized_expr(owner, scrutinee, method_ids);
+                Self::validate_materialized_expr(owner, scrutinee, method_ids, diagnostics);
                 for arm in arms {
                     if let Some(guard) = &arm.guard {
-                        self.validate_materialized_expr(owner, guard, method_ids);
+                        Self::validate_materialized_expr(owner, guard, method_ids, diagnostics);
                     }
-                    self.validate_materialized_block(owner, &arm.body, method_ids);
+                    Self::validate_materialized_block(owner, &arm.body, method_ids, diagnostics);
                 }
             }
             HirExprKind::While { condition, body } => {
-                self.validate_materialized_expr(owner, condition, method_ids);
-                self.validate_materialized_block(owner, body, method_ids);
+                Self::validate_materialized_expr(owner, condition, method_ids, diagnostics);
+                Self::validate_materialized_block(owner, body, method_ids, diagnostics);
             }
             HirExprKind::For { iter, body, .. } => {
-                self.validate_materialized_expr(owner, iter, method_ids);
-                self.validate_materialized_block(owner, body, method_ids);
+                Self::validate_materialized_expr(owner, iter, method_ids, diagnostics);
+                Self::validate_materialized_block(owner, body, method_ids, diagnostics);
             }
             HirExprKind::Lambda { body, .. }
             | HirExprKind::Block(body)
             | HirExprKind::Loop(body)
             | HirExprKind::UnsafeBlock(body) => {
-                self.validate_materialized_block(owner, body, method_ids)
+                Self::validate_materialized_block(owner, body, method_ids, diagnostics)
             }
             HirExprKind::ResolvedVar(reference) => {
                 if matches!(reference.target, HirVarTarget::Function(id) if method_ids.contains(&id))
                 {
-                    self.state.diagnostics.push(
+                    diagnostics.push(
                         crate::diagnostic::Diagnostic::for_internal(format!(
                             "post-monomorphization body '{owner}' retains an unmaterialized static method value"
                         ))
@@ -241,7 +241,7 @@ impl Monomorphizer {
                 }
             }
             HirExprKind::ConstParam(param) => {
-                self.state.diagnostics.push(
+                diagnostics.push(
                     crate::diagnostic::Diagnostic::for_internal(format!(
                         "post-monomorphization body '{owner}' retains const generic parameter {param:?}"
                     ))

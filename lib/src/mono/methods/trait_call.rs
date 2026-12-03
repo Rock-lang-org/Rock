@@ -41,10 +41,15 @@ impl Monomorphizer {
             })
         })?;
         let mut matching = Vec::new();
-        let trait_impls = selected_target
-            .trait_id()
-            .and_then(|trait_id| self.env.trait_impls.get(&trait_id).cloned())
-            .unwrap_or_default();
+        let trait_impls = if let Some(impl_id) = selected_target.impl_id() {
+            self.impl_by_id(impl_id).cloned().into_iter().collect()
+        } else {
+            self.env
+                .trait_impls
+                .get(&trait_id)
+                .cloned()
+                .unwrap_or_default()
+        };
         for imp in trait_impls {
             if !Self::impl_matches_method_target(&imp, Some(&selected_target)) {
                 continue;

@@ -27,6 +27,10 @@ impl Monomorphizer {
         if matches!(ty, Type::Reference { .. } | Type::Pointer(_)) {
             return;
         }
+        let ty_id = self.intern_type(ty);
+        if !self.traversal.monomorphized_drop_types.insert(ty_id) {
+            return;
+        }
         let origin_span = origin_span.or_else(|| self.source_span_for_type(ty));
         self.monomorphize_drop_fields_for_type(ty);
 
@@ -36,20 +40,20 @@ impl Monomorphizer {
         let Some(drop_method_id) = self.env.drop_method_id else {
             return;
         };
-        let mut matching_impls = self
+        let mut matching_impl_indices = self
             .env
             .trait_impls
             .get(&drop_trait_id)
             .into_iter()
-            .flat_map(|impls| impls.iter())
-            .filter(|imp| imp.trait_id == Some(drop_trait_id))
-            .filter(|imp| self.drop_receiver_matches(imp, ty))
-            .cloned()
+            .flat_map(|impls| impls.iter().enumerate())
+            .filter(|(_, imp)| imp.trait_id == Some(drop_trait_id))
+            .filter(|(_, imp)| self.drop_receiver_matches(imp, ty))
+            .map(|(idx, imp)| (imp.id, idx))
             .collect::<Vec<_>>();
-        matching_impls.sort_by_key(|imp| imp.id);
-        matching_impls.dedup_by_key(|imp| imp.id);
-        let [imp] = matching_impls.as_slice() else {
-            if matching_impls.len() > 1 {
+        matching_impl_indices.sort_by_key(|(id, _)| *id);
+        matching_impl_indices.dedup_by_key(|(id, _)| *id);
+        let [(_, imp_idx)] = matching_impl_indices.as_slice() else {
+            if matching_impl_indices.len() > 1 {
                 self.state.diagnostics.push(drop_diagnostic(
                     format!(
                         "ambiguous Drop implementation for type {}",
@@ -60,6 +64,8 @@ impl Monomorphizer {
             }
             return;
         };
+        let imp = self.env.trait_impls[&drop_trait_id][*imp_idx].clone();
+        let imp = &imp;
         let Some(method_id) = self
             .env
             .effective_trait_methods
