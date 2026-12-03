@@ -73,10 +73,12 @@ enum AutoTraitResidual {
     Fails,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn auto_trait_residual_bounds(
     subject: &Type,
     bound: &TraitBound,
     impls: &HashMap<DefId, HirImpl>,
+    selection_index: &crate::selection::SelectionIndex,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -117,6 +119,7 @@ fn auto_trait_residual_bounds(
         subject,
         bound.trait_id,
         impls,
+        Some(selection_index),
         structs,
         enums,
         builtin_traits,
@@ -168,6 +171,7 @@ pub(super) fn solve_constraints_in_place_mode(
         engine,
         store,
         impls,
+        selection_index,
         structs,
         enums,
         builtin_traits,
@@ -180,19 +184,23 @@ pub(super) fn solve_constraints_in_place_mode(
     // Validate equality failures only after structural propagation reaches
     // quiescence, so temporarily unresolved constructor equations can settle.
     let selected = store.selected_ids(owners);
-    let snapshot = |store: &ConstraintStore, includes: fn(&Constraint) -> bool| {
-        selected
-            .iter()
-            .copied()
-            .filter_map(|id| {
-                store
-                    .constraint(id)
-                    .filter(|value| includes(value))
-                    .map(|value| (id, value.clone()))
-            })
-            .collect::<Vec<_>>()
-    };
-    for (id, constraint) in snapshot(store, |value| matches!(value, Constraint::Equality { .. })) {
+    let snapshot_matching =
+        |store: &ConstraintStore, skip_solved: bool, includes: fn(&Constraint) -> bool| {
+            selected
+                .iter()
+                .copied()
+                .filter(|&id| !skip_solved || store.state(id) != Some(ObligationState::Solved))
+                .filter_map(|id| {
+                    store
+                        .constraint(id)
+                        .filter(|value| includes(value))
+                        .map(|value| (id, value.clone()))
+                })
+                .collect::<Vec<_>>()
+        };
+    for (id, constraint) in snapshot_matching(store, true, |value| {
+        matches!(value, Constraint::Equality { .. })
+    }) {
         let Constraint::Equality {
             left,
             right,
@@ -229,7 +237,9 @@ pub(super) fn solve_constraints_in_place_mode(
         }
     }
 
-    for (id, constraint) in snapshot(store, |value| matches!(value, Constraint::Coercion { .. })) {
+    for (id, constraint) in snapshot_matching(store, true, |value| {
+        matches!(value, Constraint::Coercion { .. })
+    }) {
         let Constraint::Coercion {
             actual,
             expected,
@@ -257,10 +267,21 @@ pub(super) fn solve_constraints_in_place_mode(
                 });
                 store.set_state(id, ObligationState::Failed);
             }
+        } else {
+            store.set_state(
+                id,
+                if contains_unresolved_type(&probe.resolve(&actual))
+                    || contains_unresolved_type(&probe.resolve(&expected))
+                {
+                    ObligationState::Pending
+                } else {
+                    ObligationState::Solved
+                },
+            );
         }
     }
 
-    for (id, constraint) in snapshot(store, |value| {
+    for (id, constraint) in snapshot_matching(store, false, |value| {
         matches!(
             value,
             Constraint::Trait { .. }
@@ -302,6 +323,7 @@ pub(super) fn solve_constraints_in_place_mode(
                         &resolved,
                         &bound,
                         impls,
+                        selection_index,
                         structs,
                         enums,
                         builtin_traits,
@@ -423,6 +445,7 @@ pub(super) fn solve_constraints_in_place_mode(
                                 resolved_bound.trait_id,
                                 &resolved_bound.type_args,
                                 impls,
+                                Some(selection_index),
                                 structs,
                                 enums,
                                 builtin_traits,

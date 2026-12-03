@@ -7,10 +7,12 @@ use crate::types::{CaptureKind, GenericParamId, Type};
 use super::impl_lookup::explicit_impl_exists_for;
 use super::BuiltinTraitIds;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn auto_trait_satisfied<P: HirPhase>(
     ty: &Type,
     trait_id: DefId,
     impls: &HashMap<DefId, HirImplFor<P>>,
+    selection_index: Option<&crate::selection::SelectionIndex>,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -37,6 +39,7 @@ pub(super) fn auto_trait_satisfied<P: HirPhase>(
                 trait_id,
                 &[],
                 impls,
+                selection_index,
                 structs,
                 enums,
                 builtin_traits,
@@ -46,6 +49,7 @@ pub(super) fn auto_trait_satisfied<P: HirPhase>(
                 nested,
                 trait_id,
                 impls,
+                selection_index,
                 structs,
                 enums,
                 builtin_traits,
@@ -86,6 +90,7 @@ pub(super) fn auto_trait_satisfied<P: HirPhase>(
                     required,
                     &[],
                     impls,
+                    selection_index,
                     structs,
                     enums,
                     builtin_traits,
@@ -94,6 +99,7 @@ pub(super) fn auto_trait_satisfied<P: HirPhase>(
                     inner,
                     required,
                     impls,
+                    selection_index,
                     structs,
                     enums,
                     builtin_traits,
@@ -124,6 +130,7 @@ pub(super) fn auto_trait_satisfied<P: HirPhase>(
                     required,
                     &[],
                     impls,
+                    selection_index,
                     structs,
                     enums,
                     builtin_traits,
@@ -132,6 +139,7 @@ pub(super) fn auto_trait_satisfied<P: HirPhase>(
                     &capture.ty,
                     required,
                     impls,
+                    selection_index,
                     structs,
                     enums,
                     builtin_traits,

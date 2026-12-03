@@ -19,24 +19,37 @@ pub struct ProjectionImpl {
     pub associated_types: Vec<ProjectionAssociatedType>,
 }
 
+pub fn impl_projection_substitution(
+    receiver_pattern: &HirImplReceiverPattern,
+    expected_trait_args: &[Type],
+    base_ty: &Type,
+    trait_args: &[Type],
+) -> Option<HashMap<GenericParamId, Type>> {
+    if expected_trait_args.len() != trait_args.len() {
+        return None;
+    }
+    let mut subst = crate::selection::receiver_pattern_substitution(receiver_pattern, base_ty)?;
+    for (expected, actual) in expected_trait_args.iter().zip(trait_args.iter()) {
+        if !crate::selection::type_pattern_matches(expected, actual, &mut subst) {
+            return None;
+        }
+    }
+
+    Some(subst)
+}
+
 impl ProjectionImpl {
     pub fn projection_substitution(
         &self,
         base_ty: &Type,
         trait_args: &[Type],
     ) -> Option<HashMap<GenericParamId, Type>> {
-        if self.trait_arg_types.len() != trait_args.len() {
-            return None;
-        }
-        let mut subst =
-            crate::selection::receiver_pattern_substitution(&self.receiver_pattern, base_ty)?;
-        for (expected, actual) in self.trait_arg_types.iter().zip(trait_args.iter()) {
-            if !crate::selection::type_pattern_matches(expected, actual, &mut subst) {
-                return None;
-            }
-        }
-
-        Some(subst)
+        impl_projection_substitution(
+            &self.receiver_pattern,
+            &self.trait_arg_types,
+            base_ty,
+            trait_args,
+        )
     }
 }
 

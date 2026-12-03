@@ -12,20 +12,20 @@ use super::impl_lookup::{
 use super::type_predicates::contains_unresolved_type;
 use super::BuiltinTraitIds;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn infer_explicit_impl_trait_args(
     engine: &mut InferenceEngine,
     ty: &Type,
     bound: &TraitBound,
     impls: &HashMap<DefId, HirImpl>,
+    selection_index: &crate::selection::SelectionIndex,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
     assumed: &dyn Fn(&Type, DefId, &[Type]) -> bool,
 ) -> ObligationState {
     let mut candidates = Vec::new();
-    let mut impl_ids = impls.keys().copied().collect::<Vec<_>>();
-    impl_ids.sort();
-    for id in impl_ids {
+    for &id in selection_index.impls_for_trait(bound.trait_id) {
         let Some(imp) = impls.get(&id) else {
             continue;
         };
@@ -60,7 +60,16 @@ pub(super) fn infer_explicit_impl_trait_args(
         {
             continue;
         }
-        if !impl_bounds_satisfied(imp, &subst, impls, structs, enums, builtin_traits, assumed) {
+        if !impl_bounds_satisfied(
+            imp,
+            &subst,
+            impls,
+            Some(selection_index),
+            structs,
+            enums,
+            builtin_traits,
+            assumed,
+        ) {
             continue;
         }
         let authority = (
@@ -89,11 +98,13 @@ pub(super) fn infer_explicit_impl_trait_args(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn infer_constructor_trait_obligation(
     engine: &mut InferenceEngine,
     ty: &Type,
     bound: &TraitBound,
     impls: &HashMap<DefId, HirImpl>,
+    selection_index: &crate::selection::SelectionIndex,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -108,6 +119,7 @@ pub(super) fn infer_constructor_trait_obligation(
         &self_ty,
         bound,
         impls,
+        selection_index,
         structs,
         enums,
         builtin_traits,
@@ -126,11 +138,13 @@ pub(super) fn infer_constructor_trait_obligation(
 /// learn its element type from `impl From [T; N] for Vec T`. Its unification
 /// is committed even while its own bounds still wait on inference, because no
 /// other impl could discharge the obligation.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn infer_partially_known_self_obligation(
     engine: &mut InferenceEngine,
     ty: &Type,
     bound: &TraitBound,
     impls: &HashMap<DefId, HirImpl>,
+    selection_index: &crate::selection::SelectionIndex,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -146,6 +160,7 @@ pub(super) fn infer_partially_known_self_obligation(
         &self_ty,
         bound,
         impls,
+        selection_index,
         structs,
         enums,
         builtin_traits,
@@ -171,6 +186,7 @@ fn select_unique_impl_by_unification(
     self_ty: &Type,
     bound: &TraitBound,
     impls: &HashMap<DefId, HirImpl>,
+    selection_index: &crate::selection::SelectionIndex,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -181,9 +197,7 @@ fn select_unique_impl_by_unification(
     let mut candidates = Vec::new();
     let mut pending_candidate = false;
     let mut undecided_candidates = Vec::new();
-    let mut impl_ids = impls.keys().copied().collect::<Vec<_>>();
-    impl_ids.sort();
-    for impl_id in impl_ids {
+    for &impl_id in selection_index.impls_for_trait(bound.trait_id) {
         let Some(imp) = impls.get(&impl_id) else {
             continue;
         };
@@ -232,7 +246,16 @@ fn select_unique_impl_by_unification(
                 (param, resolved)
             })
             .collect::<HashMap<_, _>>();
-        if !impl_bounds_satisfied(imp, &subst, impls, structs, enums, builtin_traits, assumed) {
+        if !impl_bounds_satisfied(
+            imp,
+            &subst,
+            impls,
+            Some(selection_index),
+            structs,
+            enums,
+            builtin_traits,
+            assumed,
+        ) {
             // An unresolved impl parameter is not evidence against a candidate.
             // Wait for value/callback constraints instead of choosing a different
             // constructor merely because its bounds are already concrete.
@@ -253,6 +276,7 @@ fn select_unique_impl_by_unification(
                             bound.trait_id,
                             &args,
                             impls,
+                            Some(selection_index),
                             structs,
                             enums,
                             builtin_traits,

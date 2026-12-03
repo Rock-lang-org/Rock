@@ -12,11 +12,13 @@ use super::BuiltinTraitIds;
 /// Matches on the `type_name` field of `HirImpl`. Generic impls (with
 /// `type_generics` non-empty, e.g. `impl<T> Show for Vec<T>`) are treated as
 /// matching any type of the right shape.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn impl_exists_for<P: HirPhase>(
     ty: &Type,
     trait_id: DefId,
     trait_args: &[Type],
     impls: &HashMap<DefId, HirImplFor<P>>,
+    selection_index: Option<&crate::selection::SelectionIndex>,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -38,6 +40,7 @@ pub(super) fn impl_exists_for<P: HirPhase>(
                 trait_id,
                 &[],
                 impls,
+                selection_index,
                 structs,
                 enums,
                 builtin_traits,
@@ -64,6 +67,7 @@ pub(super) fn impl_exists_for<P: HirPhase>(
         trait_id,
         trait_args,
         impls,
+        selection_index,
         structs,
         enums,
         builtin_traits,
@@ -76,6 +80,7 @@ pub(super) fn impl_exists_for<P: HirPhase>(
         ty,
         trait_id,
         impls,
+        selection_index,
         structs,
         enums,
         builtin_traits,
@@ -84,11 +89,13 @@ pub(super) fn impl_exists_for<P: HirPhase>(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn explicit_impl_exists_for<P: HirPhase>(
     ty: &Type,
     trait_id: DefId,
     trait_args: &[Type],
     impls: &HashMap<DefId, HirImplFor<P>>,
+    selection_index: Option<&crate::selection::SelectionIndex>,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -102,9 +109,7 @@ pub(super) fn explicit_impl_exists_for<P: HirPhase>(
     } else {
         None
     };
-    let mut impl_ids = impls.keys().copied().collect::<Vec<_>>();
-    impl_ids.sort();
-    impl_ids.into_iter().any(|id| {
+    let matches_impl = |id: DefId| {
         if marker_provider_crate.is_some_and(|provider| id.crate_id != provider) {
             return false;
         }
@@ -121,14 +126,40 @@ pub(super) fn explicit_impl_exists_for<P: HirPhase>(
         };
 
         impl_trait_args_match(&imp.trait_arg_types, trait_args, &mut subst)
-            && impl_bounds_satisfied(imp, &subst, impls, structs, enums, builtin_traits, assumed)
-    })
+            && impl_bounds_satisfied(
+                imp,
+                &subst,
+                impls,
+                selection_index,
+                structs,
+                enums,
+                builtin_traits,
+                assumed,
+            )
+    };
+    if let Some(index) = selection_index {
+        index
+            .impls_for_trait(trait_id)
+            .iter()
+            .copied()
+            .any(matches_impl)
+    } else {
+        let mut impl_ids = impls
+            .iter()
+            .filter(|(_, imp)| imp.trait_id == Some(trait_id))
+            .map(|(id, _)| *id)
+            .collect::<Vec<_>>();
+        impl_ids.sort();
+        impl_ids.into_iter().any(matches_impl)
+    }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn impl_bounds_satisfied<P: HirPhase>(
     imp: &HirImplFor<P>,
     subst: &HashMap<crate::types::GenericParamId, Type>,
     impls: &HashMap<DefId, HirImplFor<P>>,
+    selection_index: Option<&crate::selection::SelectionIndex>,
     structs: &HashMap<DefId, HirStruct>,
     enums: &HashMap<DefId, HirEnum>,
     builtin_traits: BuiltinTraitIds,
@@ -150,6 +181,7 @@ pub(super) fn impl_bounds_satisfied<P: HirPhase>(
                 bound.trait_id,
                 &type_args,
                 impls,
+                selection_index,
                 structs,
                 enums,
                 builtin_traits,
@@ -202,13 +234,51 @@ pub(super) fn callable_trait_satisfied(
 
 /// Reduces impl projections using only the impl table: the unique impl of the
 /// projection's trait whose receiver and trait arguments match its base.
-pub(super) struct ImplTableProjections<'a, P: HirPhase>(
-    pub(super) &'a HashMap<DefId, HirImplFor<P>>,
-);
+pub(super) struct ImplTableProjections<'a, P: HirPhase> {
+    pub(super) impls: &'a HashMap<DefId, HirImplFor<P>>,
+    pub(super) selection_index: &'a crate::selection::SelectionIndex,
+}
 
 impl<P: HirPhase> crate::type_services::projection::ProjectionProvider
     for ImplTableProjections<'_, P>
 {
+    fn resolve_projection_output(
+        &self,
+        base_ty: &Type,
+        trait_id: DefId,
+        assoc_type_id: crate::ids::AssocTypeId,
+        trait_args: &[Type],
+    ) -> Option<Type> {
+        let mut found = None;
+        for &id in self.selection_index.impls_for_trait(trait_id) {
+            let Some(imp) = self.impls.get(&id) else {
+                continue;
+            };
+            if imp.trait_id != Some(trait_id) {
+                continue;
+            }
+            let Some(subst) = crate::type_services::projection::impl_projection_substitution(
+                &imp.receiver_pattern,
+                &imp.trait_arg_types,
+                base_ty,
+                trait_args,
+            ) else {
+                continue;
+            };
+            // Two matching impls are ambiguous even when the first lacks the
+            // associated type, so track the match itself, not its output.
+            if found.is_some() {
+                return None;
+            }
+            found = Some((imp, subst));
+        }
+        let (imp, subst) = found?;
+        imp.associated_types
+            .iter()
+            .find(|assoc| assoc.id == assoc_type_id)
+            .map(|assoc| assoc.ty.substitute_generics(&subst))
+    }
+
     fn find_projection_impl(
         &self,
         base_ty: &Type,
@@ -216,14 +286,27 @@ impl<P: HirPhase> crate::type_services::projection::ProjectionProvider
         trait_args: &[Type],
     ) -> Option<crate::type_services::projection::ProjectionImpl> {
         let mut found = None;
-        let mut impl_ids = self.0.keys().copied().collect::<Vec<_>>();
-        impl_ids.sort();
-        for id in impl_ids {
-            let imp = &self.0[&id];
+        for &id in self.selection_index.impls_for_trait(trait_id) {
+            let Some(imp) = self.impls.get(&id) else {
+                continue;
+            };
             if imp.trait_id != Some(trait_id) {
                 continue;
             }
-            let candidate = crate::type_services::projection::ProjectionImpl {
+            if crate::type_services::projection::impl_projection_substitution(
+                &imp.receiver_pattern,
+                &imp.trait_arg_types,
+                base_ty,
+                trait_args,
+            )
+            .is_none()
+            {
+                continue;
+            }
+            if found.is_some() {
+                return None;
+            }
+            found = Some(crate::type_services::projection::ProjectionImpl {
                 impl_id: imp.id,
                 receiver_pattern: imp.receiver_pattern.clone(),
                 trait_arg_types: imp.trait_arg_types.clone(),
@@ -238,16 +321,7 @@ impl<P: HirPhase> crate::type_services::projection::ProjectionProvider
                         },
                     )
                     .collect(),
-            };
-            if candidate
-                .projection_substitution(base_ty, trait_args)
-                .is_some()
-            {
-                if found.is_some() {
-                    return None;
-                }
-                found = Some(candidate);
-            }
+            });
         }
         found
     }
