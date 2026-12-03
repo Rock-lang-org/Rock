@@ -4,11 +4,8 @@ use std::path::Path;
 use super::object_link::{
     backend_symbols_from_products, resolve_product_object_path, validate_object_link_records,
 };
-use super::prelude_exports::normalize_product_prelude_exports;
 use super::product_validation::validate_product_interface_rows;
-use super::products_to_interface::{
-    cross_crate_hir_from_products, interface_from_products, resolver_from_products,
-};
+use super::products_to_interface::{remap_owned_products, RemappedOwnedProducts};
 use super::ProductIdentityRemap;
 use crate::artifact::ArtifactCrateInterface;
 use crate::artifact::CompilerProducts;
@@ -471,7 +468,7 @@ pub(crate) fn intern_loaded_extern_crate_types(
 }
 
 pub(super) fn extern_crate_from_products(
-    products: &CompilerProducts,
+    products: CompilerProducts,
     artifact_path: &Path,
     remap: &ProductIdentityRemap,
     ctx: &CrateContext,
@@ -487,40 +484,36 @@ pub(super) fn extern_crate_from_products(
                 crate_name
             )
         })?;
-    validate_product_interface_rows(products)?;
+    validate_product_interface_rows(&products)?;
     let language_items =
-        crate::artifact::import::language_items::language_items_from_products(products, remap)?;
-    validate_object_link_records(products)?;
-    let backend_symbols = backend_symbols_from_products(products, remap)?;
+        crate::artifact::import::language_items::language_items_from_products(&products, remap)?;
+    validate_object_link_records(&products)?;
+    let backend_symbols = backend_symbols_from_products(&products, remap)?;
     let link = if products.link.object_path.is_some() {
         ExternCrateLink::object(
-            resolve_product_object_path(products, artifact_path)?,
+            resolve_product_object_path(&products, artifact_path)?,
             backend_symbols,
         )
     } else {
         ExternCrateLink::metadata_only(backend_symbols)
     };
-    let interface = interface_from_products(products, &crate_name, remap, ctx, &language_items)?;
-    let resolver = resolver_from_products(products, &crate_name, remap, ctx)?;
-    let cross_crate_hir = cross_crate_hir_from_products(products, &crate_name, remap, ctx)?;
-    let prelude_export_ids = normalize_product_prelude_exports(
-        products,
-        remap,
-        &interface,
-        &crate_name,
-        &format!("{}::prelude", crate_name),
-    )?;
+    let RemappedOwnedProducts {
+        interface,
+        resolver,
+        cross_crate_hir,
+        prelude_export_ids,
+        proc_macros,
+        macros,
+        prelude_macros,
+    } = remap_owned_products(products, &crate_name, remap, ctx, &language_items)?;
 
     Ok(ExternCrateRecord::new(
         crate_id,
         crate_name,
         ExternCrateMetadata::new(interface, resolver, prelude_export_ids)
             .with_language_items(language_items)
-            .with_proc_macros(products.proc_macros.clone())
-            .with_macros(
-                products.interface.macros.clone(),
-                products.interface.prelude_macros.clone(),
-            ),
+            .with_proc_macros(proc_macros)
+            .with_macros(macros, prelude_macros),
         ExternCrateBodies::from_cross_crate_hir(cross_crate_hir),
         link,
     ))

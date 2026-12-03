@@ -7,6 +7,7 @@ use super::dependency_definitions::{
 use super::product_names::product_display_name;
 use super::ProductIdentityRemap;
 use crate::artifact::{CompilerProducts, ProductCrateId, ProductDefId};
+#[cfg(test)]
 use crate::crate_system::CrateContext;
 use crate::ids::{AssocTypeId, CrateId, DefId, LocalDefId};
 use crate::type_services::normalize::TypeNormalizationEnv;
@@ -55,6 +56,7 @@ pub(super) struct ProductNominalTypeValidator {
 }
 
 impl ProductNominalTypeValidator {
+    #[cfg(test)]
     pub(super) fn from_products_with_context(
         products: &CompilerProducts,
         remap: &ProductIdentityRemap,

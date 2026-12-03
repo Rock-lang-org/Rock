@@ -159,6 +159,7 @@ fn product_impl_interface_requires_reusable_body(impl_def: &ProductImplInterface
             .any(product_function_interface_requires_reusable_body)
 }
 
+#[cfg(test)]
 pub(super) fn trait_with_default_bodies_from_interface(
     trait_id: ProductDefId,
     trait_def: &ProductTraitInterface,
@@ -178,6 +179,39 @@ pub(super) fn trait_with_default_bodies_from_interface(
             ));
         };
         methods.insert(name.clone(), body.clone());
+    }
+
+    Ok(Some(crate::hir::HirTraitFor::<crate::hir::AcceptedHir> {
+        id: trait_def.id,
+        name: trait_def.name.clone(),
+        generic_params: trait_def.generic_params.clone(),
+        target: trait_def.target.clone(),
+        predicates: trait_def.predicates.clone(),
+        associated_types: trait_def.associated_types.clone(),
+        methods,
+        signatures: trait_def.signatures.clone(),
+    }))
+}
+
+pub(super) fn take_trait_with_default_bodies_from_interface(
+    trait_id: ProductDefId,
+    trait_def: &ProductTraitInterface,
+    trait_default_methods: &mut BTreeMap<ProductDefId, crate::hir::AcceptedHirFunction>,
+) -> Result<Option<crate::hir::AcceptedHirTrait>, String> {
+    if trait_def.methods.is_empty() {
+        return Ok(None);
+    }
+
+    let mut methods = HashMap::with_capacity(trait_def.methods.len());
+    for (name, method) in &trait_def.methods {
+        let method_id = ProductDefId::from(method.id);
+        let Some(body) = trait_default_methods.remove(&method_id) else {
+            return Err(format!(
+                "Product artifact trait {} default method '{}' has no serialized body",
+                trait_id.local_id.0, name
+            ));
+        };
+        methods.insert(name.clone(), body);
     }
 
     Ok(Some(crate::hir::HirTraitFor::<crate::hir::AcceptedHir> {

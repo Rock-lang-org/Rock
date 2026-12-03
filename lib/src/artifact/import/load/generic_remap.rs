@@ -157,84 +157,135 @@ pub(super) fn remap_type_def_ids(
     remap: &ProductIdentityRemap,
     validator: &ProductNominalTypeValidator,
 ) -> Result<(), String> {
-    struct ProductTypeRemapper<'a> {
-        remap: &'a ProductIdentityRemap,
-        validator: &'a ProductNominalTypeValidator,
-    }
+    use crate::types::{ArrayLen, NominalTypeKind, Type};
 
-    impl crate::type_services::visit::TryTypeFolder for ProductTypeRemapper<'_> {
-        type Error = String;
-
-        fn try_fold_type(
-            &mut self,
-            mut ty: crate::types::Type,
-        ) -> Result<crate::types::Type, Self::Error> {
-            match &mut ty {
-                crate::types::Type::Struct { id, .. } => {
-                    let product_id = ProductDefId::from(*id);
-                    self.validator.validate_struct(product_id)?;
-                    *id = self.remap.def_id(product_id)?;
-                }
-                crate::types::Type::Enum { id, .. } => {
-                    let product_id = ProductDefId::from(*id);
-                    self.validator.validate_enum(product_id)?;
-                    *id = self.remap.def_id(product_id)?;
-                }
-                crate::types::Type::Constructor { id, flavor } => {
-                    let product_id = ProductDefId::from(*id);
-                    match flavor {
-                        crate::types::NominalTypeKind::Struct => {
-                            self.validator.validate_struct(product_id)?
-                        }
-                        crate::types::NominalTypeKind::Enum => {
-                            self.validator.validate_enum(product_id)?
-                        }
-                        crate::types::NominalTypeKind::Alias => {
-                            self.validator.validate_type_alias(product_id)?
-                        }
-                    }
-                    *id = self.remap.def_id(product_id)?;
-                }
-                crate::types::Type::Projection {
-                    trait_id,
-                    assoc_type,
-                    ..
-                } => {
-                    let product_trait_id = ProductDefId::from(*trait_id);
-                    let product_assoc_owner = ProductDefId::from(assoc_type.owner);
-                    self.validator.validate_projection(
-                        product_trait_id,
-                        product_assoc_owner,
-                        assoc_type.assoc_type_id,
-                    )?;
-                    *trait_id = self.remap.def_id(product_trait_id)?;
-                    assoc_type.owner = self.remap.def_id(product_assoc_owner)?;
-                }
-                crate::types::Type::TypeVar(_) => {
-                    return Err(format!(
-                        "Product artifact contains unresolved type Type::TypeVar in executable metadata: {ty:?}"
-                    ));
-                }
-                crate::types::Type::Error => {
-                    return Err(format!(
-                        "Product artifact contains unresolved type Type::Error in executable metadata: {ty:?}"
-                    ));
-                }
-                crate::types::Type::Generic(param) => {
-                    let product_id = ProductDefId::from(param.owner);
-                    param.owner = self.remap.def_id(product_id)?;
-                }
-                _ => {}
-            }
-
-            crate::type_services::visit::try_fold_type_children(ty, self)
+    match ty {
+        Type::I8
+        | Type::I16
+        | Type::I32
+        | Type::I64
+        | Type::U8
+        | Type::U16
+        | Type::U32
+        | Type::U64
+        | Type::F32
+        | Type::F64
+        | Type::Bool
+        | Type::Str
+        | Type::Char
+        | Type::Unit
+        | Type::Never
+        | Type::ConstValue(_)
+        | Type::BoundVar { .. } => Ok(()),
+        Type::TypeVar(_) => Err(format!(
+            "Product artifact contains unresolved type Type::TypeVar in executable metadata: {ty:?}"
+        )),
+        Type::Error => Err(format!(
+            "Product artifact contains unresolved type Type::Error in executable metadata: {ty:?}"
+        )),
+        Type::Generic(param) => {
+            param.owner = remap.def_id(ProductDefId::from(param.owner))?;
+            Ok(())
         }
+        Type::Slice(inner) | Type::Pointer(inner) | Type::Reference { inner, .. } => {
+            remap_type_def_ids(inner, remap, validator)
+        }
+        Type::Array(inner, len) => {
+            remap_type_def_ids(inner, remap, validator)?;
+            match len {
+                ArrayLen::Value(_) | ArrayLen::Bound { .. } => Ok(()),
+                ArrayLen::Param(param) => {
+                    param.owner = remap.def_id(ProductDefId::from(param.owner))?;
+                    Ok(())
+                }
+                ArrayLen::Var(_) => Err(format!(
+                    "Product artifact contains unresolved type {:?} in executable metadata: {:?}",
+                    len.to_const_type(),
+                    len.to_const_type()
+                )),
+                ArrayLen::Error => Err(format!(
+                    "Product artifact contains unresolved type Type::Error in executable metadata: {:?}",
+                    Type::Error
+                )),
+            }
+        }
+        Type::Tuple(elements) => {
+            for element in elements {
+                remap_type_def_ids(element, remap, validator)?;
+            }
+            Ok(())
+        }
+        Type::Function {
+            params,
+            ret,
+            captures,
+            ..
+        } => {
+            for param in params {
+                remap_type_def_ids(param, remap, validator)?;
+            }
+            remap_type_def_ids(ret, remap, validator)?;
+            for capture in captures {
+                remap_type_def_ids(&mut capture.ty, remap, validator)?;
+            }
+            Ok(())
+        }
+        Type::Struct { id, args } => {
+            let product_id = ProductDefId::from(*id);
+            validator.validate_struct(product_id)?;
+            *id = remap.def_id(product_id)?;
+            for arg in args {
+                remap_type_def_ids(arg, remap, validator)?;
+            }
+            Ok(())
+        }
+        Type::Enum { id, args } => {
+            let product_id = ProductDefId::from(*id);
+            validator.validate_enum(product_id)?;
+            *id = remap.def_id(product_id)?;
+            for arg in args {
+                remap_type_def_ids(arg, remap, validator)?;
+            }
+            Ok(())
+        }
+        Type::Constructor { id, flavor } => {
+            let product_id = ProductDefId::from(*id);
+            match flavor {
+                NominalTypeKind::Struct => validator.validate_struct(product_id)?,
+                NominalTypeKind::Enum => validator.validate_enum(product_id)?,
+                NominalTypeKind::Alias => validator.validate_type_alias(product_id)?,
+            }
+            *id = remap.def_id(product_id)?;
+            Ok(())
+        }
+        Type::Projection {
+            ty,
+            trait_id,
+            assoc_type,
+            trait_args,
+        } => {
+            let product_trait_id = ProductDefId::from(*trait_id);
+            let product_assoc_owner = ProductDefId::from(assoc_type.owner);
+            validator.validate_projection(
+                product_trait_id,
+                product_assoc_owner,
+                assoc_type.assoc_type_id,
+            )?;
+            *trait_id = remap.def_id(product_trait_id)?;
+            assoc_type.owner = remap.def_id(product_assoc_owner)?;
+            remap_type_def_ids(ty, remap, validator)?;
+            for arg in trait_args {
+                remap_type_def_ids(arg, remap, validator)?;
+            }
+            Ok(())
+        }
+        Type::Apply { constructor, args } => {
+            remap_type_def_ids(constructor, remap, validator)?;
+            for arg in args {
+                remap_type_def_ids(arg, remap, validator)?;
+            }
+            Ok(())
+        }
+        Type::Lambda { body, .. } => remap_type_def_ids(body, remap, validator),
     }
-
-    let remapped = crate::type_services::visit::try_fold_type(
-        ty.clone(),
-        &mut ProductTypeRemapper { remap, validator },
-    )?;
-    *ty = remapped;
-    Ok(())
 }

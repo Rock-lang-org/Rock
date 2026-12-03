@@ -7,12 +7,10 @@ use super::ProductIdentityRemap;
 use crate::artifact::import::{ArtifactCrateInterface, ArtifactExport};
 use crate::artifact::CompilerProducts;
 
-pub(super) fn normalize_product_prelude_exports(
+pub(super) fn prelude_exports_from_identity_table(
     products: &CompilerProducts,
     remap: &ProductIdentityRemap,
-    interface: &ArtifactCrateInterface,
     crate_name: &str,
-    prelude_prefix: &str,
 ) -> Result<BTreeMap<String, ArtifactExport>, String> {
     let mut normalized_ids = BTreeMap::new();
 
@@ -53,6 +51,14 @@ pub(super) fn normalize_product_prelude_exports(
         normalized_ids.insert(alias.clone(), ArtifactExport { source, id: def_id });
     }
 
+    Ok(normalized_ids)
+}
+
+pub(super) fn append_interface_prelude_exports(
+    normalized_ids: &mut BTreeMap<String, ArtifactExport>,
+    interface: &ArtifactCrateInterface,
+    prelude_prefix: &str,
+) -> Result<(), String> {
     for name in product_interface_prelude_names(interface, prelude_prefix) {
         if let Some(alias) = name.strip_prefix(&format!("{}::", prelude_prefix)) {
             if !normalized_ids.contains_key(alias) {
@@ -67,7 +73,7 @@ pub(super) fn normalize_product_prelude_exports(
         }
     }
 
-    Ok(normalized_ids)
+    Ok(())
 }
 
 fn artifact_export_for_source(
