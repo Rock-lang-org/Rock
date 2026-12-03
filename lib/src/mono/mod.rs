@@ -162,6 +162,8 @@ struct MonoEnv {
     local_traits_with_defaults: HashMap<DefId, crate::hir::AcceptedHirTrait>,
     /// Trait implementations keyed by canonical trait identity.
     trait_impls: HashMap<DefId, Vec<HirImpl>>,
+    /// Index mapping trait impl DefId to `(trait_id, bucket_idx)` inside `trait_impls`.
+    trait_impl_index: HashMap<DefId, (DefId, usize)>,
     /// Concrete implementation methods keyed by `(impl, trait member)`.
     ///
     /// This is copied from HIR after conformance has injected default methods.
@@ -207,6 +209,20 @@ struct MonoTraversal {
     drop_monomorphization_in_progress: HashSet<(DefId, Vec<TypeId>)>,
     /// Nominal types currently being expanded for field drop specialization.
     drop_field_monomorphization_in_progress: HashSet<TypeId>,
+    /// Types already processed by `monomorphize_drop_for_type`.
+    monomorphized_drop_types: HashSet<TypeId>,
+}
+
+impl MonoEnv {
+    pub(super) fn push_trait_impl(&mut self, trait_id: DefId, imp: HirImpl) {
+        let impl_id = imp.id;
+        let bucket = self.trait_impls.entry(trait_id).or_default();
+        let idx = bucket.len();
+        bucket.push(imp);
+        self.trait_impl_index
+            .entry(impl_id)
+            .or_insert((trait_id, idx));
+    }
 }
 
 struct Monomorphizer {
@@ -243,6 +259,7 @@ impl Monomorphizer {
                 dependency_crates: Vec::new(),
                 local_traits_with_defaults: HashMap::new(),
                 trait_impls: HashMap::new(),
+                trait_impl_index: HashMap::new(),
                 effective_trait_methods: HashMap::new(),
                 generic_impls: HashMap::new(),
                 nominal_field_types: HashMap::new(),

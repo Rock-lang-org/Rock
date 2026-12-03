@@ -158,12 +158,7 @@ impl Monomorphizer {
         }
         let trait_id = trait_id?;
         let trait_def = self.resolve_trait_with_defaults(trait_id)?.clone();
-        let imp = self.env.generic_impls.get(&impl_id).or_else(|| {
-            self.env
-                .trait_impls
-                .get(&trait_id)
-                .and_then(|impls| impls.iter().find(|imp| imp.id == impl_id))
-        })?;
+        let imp = self.impl_by_id(impl_id)?;
         let method_key = imp
             .methods
             .iter()
@@ -419,11 +414,7 @@ impl Monomorphizer {
                     let Some(trait_id) = imp.trait_id else {
                         continue;
                     };
-                    self.env
-                        .trait_impls
-                        .entry(trait_id)
-                        .or_insert_with(Vec::new)
-                        .push(imp);
+                    self.env.push_trait_impl(trait_id, imp);
                 }
             }
 
@@ -447,11 +438,7 @@ impl Monomorphizer {
                     let Some(trait_id) = imp.trait_id else {
                         continue;
                     };
-                    self.env
-                        .trait_impls
-                        .entry(trait_id)
-                        .or_insert_with(Vec::new)
-                        .push(imp.clone());
+                    self.env.push_trait_impl(trait_id, imp.clone());
                 } else if impl_requires_downstream_specialization(imp) {
                     self.env.generic_impls.insert(imp.id, imp.clone());
                 }
