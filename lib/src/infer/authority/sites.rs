@@ -25,6 +25,68 @@ pub(super) fn collect_authority_sites(
     engine: &crate::infer::InferenceEngine,
     output: &mut Vec<AuthoritySite>,
 ) {
+    let mut collector = SiteCollector {
+        selected: None,
+        sites: std::mem::take(output),
+    };
+    walk_authority_sites(root, engine, &mut collector);
+    *output = collector.sites;
+}
+
+/// The dependencies of one site, if the body still contains it. Unlike
+/// [`collect_authority_sites`], other sites are only matched, not described.
+pub(super) fn authority_site_dependencies(
+    root: &HirBlock,
+    engine: &crate::infer::InferenceEngine,
+    site: &AuthoritySiteId,
+) -> Option<HashSet<crate::ids::TypeVarId>> {
+    let mut collector = SiteCollector {
+        selected: Some(site),
+        sites: Vec::new(),
+    };
+    walk_authority_sites(root, engine, &mut collector);
+    collector
+        .sites
+        .pop()
+        .map(|(_, _, _, _, dependencies)| dependencies)
+}
+
+struct SiteCollector<'a> {
+    /// When set, only this site is recorded and the walk stops once found.
+    selected: Option<&'a AuthoritySiteId>,
+    sites: Vec<AuthoritySite>,
+}
+
+impl SiteCollector<'_> {
+    fn done(&self) -> bool {
+        self.selected.is_some() && !self.sites.is_empty()
+    }
+
+    fn push(
+        &mut self,
+        kind: AuthorityObligationKind,
+        span: &crate::lexer::Span,
+        context: impl FnOnce() -> String,
+        dependencies: impl FnOnce() -> HashSet<crate::ids::TypeVarId>,
+    ) {
+        if self.done() || self.selected.is_some_and(|site| !site.matches(kind, span)) {
+            return;
+        }
+        self.sites.push((
+            kind,
+            AuthoritySiteId::new(kind, span),
+            context(),
+            span.clone(),
+            dependencies(),
+        ));
+    }
+}
+
+fn walk_authority_sites(
+    root: &HirBlock,
+    engine: &crate::infer::InferenceEngine,
+    output: &mut SiteCollector<'_>,
+) {
     fn dependencies(
         types: impl IntoIterator<Item = Type>,
         engine: &crate::infer::InferenceEngine,
@@ -39,7 +101,7 @@ pub(super) fn collect_authority_sites(
     fn block(
         body: &HirBlock,
         engine: &crate::infer::InferenceEngine,
-        output: &mut Vec<AuthoritySite>,
+        output: &mut SiteCollector<'_>,
     ) {
         for statement in &body.stmts {
             match statement {
@@ -55,27 +117,31 @@ pub(super) fn collect_authority_sites(
     fn expr(
         node: &HirExpr,
         engine: &crate::infer::InferenceEngine,
-        output: &mut Vec<AuthoritySite>,
+        output: &mut SiteCollector<'_>,
         suppress_field_slot: bool,
     ) {
+        if output.done() {
+            return;
+        }
         match &node.kind {
             HirExprKind::Call(callee, args, target) => {
                 if !native_call_type(&callee.ty)
                     && !matches!(callee.kind, HirExprKind::FieldAccess(..))
                 {
                     let kind = AuthorityObligationKind::CallableCall;
-                    output.push((
+                    output.push(
                         kind,
-                        AuthoritySiteId::new(kind, &node.span),
-                        "function call".into(),
-                        node.span.clone(),
-                        dependencies(
-                            std::iter::once(callee.ty.clone())
-                                .chain(std::iter::once(node.ty.clone()))
-                                .chain(args.iter().map(|arg| arg.ty.clone())),
-                            engine,
-                        ),
-                    ));
+                        &node.span,
+                        || "function call".into(),
+                        || {
+                            dependencies(
+                                std::iter::once(callee.ty.clone())
+                                    .chain(std::iter::once(node.ty.clone()))
+                                    .chain(args.iter().map(|arg| arg.ty.clone())),
+                                engine,
+                            )
+                        },
+                    );
                 }
                 if let HirExprKind::FieldAccess(receiver, name, location) = &callee.kind {
                     if target.is_none()
@@ -86,13 +152,12 @@ pub(super) fn collect_authority_sites(
                         let types = std::iter::once(node.ty.clone())
                             .chain(std::iter::once(receiver.ty.clone()))
                             .chain(args.iter().map(|arg| arg.ty.clone()));
-                        output.push((
+                        output.push(
                             kind,
-                            AuthoritySiteId::new(kind, &node.span),
-                            format!("method or operator call '{name}'"),
-                            node.span.clone(),
-                            dependencies(types, engine),
-                        ));
+                            &node.span,
+                            || format!("method or operator call '{name}'"),
+                            || dependencies(types, engine),
+                        );
                     }
                     expr(callee, engine, output, true);
                 } else {
@@ -108,13 +173,12 @@ pub(super) fn collect_authority_sites(
                     let types = std::iter::once(node.ty.clone())
                         .chain(std::iter::once(receiver.ty.clone()))
                         .chain(args.iter().map(|arg| arg.ty.clone()));
-                    output.push((
+                    output.push(
                         kind,
-                        AuthoritySiteId::new(kind, &node.span),
-                        format!("method call '{name}'"),
-                        node.span.clone(),
-                        dependencies(types, engine),
-                    ));
+                        &node.span,
+                        || format!("method call '{name}'"),
+                        || dependencies(types, engine),
+                    );
                 }
                 expr(receiver, engine, output, false);
                 for arg in args {
@@ -125,13 +189,12 @@ pub(super) fn collect_authority_sites(
                 if !suppress_field_slot {
                     if location.is_none() {
                         let kind = AuthorityObligationKind::Field;
-                        output.push((
+                        output.push(
                             kind,
-                            AuthoritySiteId::new(kind, &node.span),
-                            format!("field access '{name}'"),
-                            node.span.clone(),
-                            dependencies([node.ty.clone(), receiver.ty.clone()], engine),
-                        ));
+                            &node.span,
+                            || format!("field access '{name}'"),
+                            || dependencies([node.ty.clone(), receiver.ty.clone()], engine),
+                        );
                     }
                 }
                 expr(receiver, engine, output, false);
@@ -147,26 +210,26 @@ pub(super) fn collect_authority_sites(
             } => {
                 if branch_method.is_none() {
                     let kind = AuthorityObligationKind::TryBranch;
-                    output.push((
+                    output.push(
                         kind,
-                        AuthoritySiteId::new(kind, &node.span),
-                        "Try::branch".to_string(),
-                        node.span.clone(),
-                        dependencies(
-                            [operand.ty.clone(), output_ty.clone(), residual_ty.clone()],
-                            engine,
-                        ),
-                    ));
+                        &node.span,
+                        || "Try::branch".to_string(),
+                        || {
+                            dependencies(
+                                [operand.ty.clone(), output_ty.clone(), residual_ty.clone()],
+                                engine,
+                            )
+                        },
+                    );
                 }
                 if from_residual_target.is_none() {
                     let kind = AuthorityObligationKind::FromResidual;
-                    output.push((
+                    output.push(
                         kind,
-                        AuthoritySiteId::new(kind, &node.span),
-                        "FromResidual::from_residual".to_string(),
-                        node.span.clone(),
-                        dependencies([residual_ty.clone(), return_ty.clone()], engine),
-                    ));
+                        &node.span,
+                        || "FromResidual::from_residual".to_string(),
+                        || dependencies([residual_ty.clone(), return_ty.clone()], engine),
+                    );
                 }
                 expr(operand, engine, output, false);
             }
@@ -261,9 +324,7 @@ pub(super) fn materialize_authority_site(
     )?;
     let mut result = authority_pass_result(hir, before_generation, before_counts, Some(&owners));
     result.pending = function_for_owner(hir, owner).is_some_and(|function| {
-        let mut sites = Vec::new();
-        collect_authority_sites(&function.body, &hir.engine, &mut sites);
-        sites.iter().any(|(_, candidate, ..)| *candidate == site)
+        authority_site_dependencies(&function.body, &hir.engine, &site).is_some()
     });
     result.ambiguous = ambiguous;
     Ok(result)

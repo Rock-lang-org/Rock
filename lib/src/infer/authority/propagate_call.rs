@@ -8,7 +8,7 @@ use crate::lower::ResolveError;
 use crate::types::{CallableKind, FunctionSafety, TraitBound, Type};
 
 use super::instance_relation::{
-    find_method, propagate_generic_scheme_type, propagate_instance_relation,
+    callee_signature, propagate_generic_scheme_type, propagate_instance_relation,
 };
 use super::type_predicates::contains_recovery_type;
 
@@ -48,12 +48,7 @@ pub(super) fn propagate_call_instance(
     let crate::hir::HirVarTarget::Function(function_id) = reference.target else {
         return;
     };
-    let Some(function) = hir
-        .functions
-        .get(&function_id)
-        .cloned()
-        .or_else(|| find_method(hir, Some(function_id)))
-    else {
+    let Some(function) = callee_signature(hir, Some(function_id)) else {
         return;
     };
     if !function.generic_params.is_empty() {

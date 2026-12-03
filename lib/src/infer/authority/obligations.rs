@@ -1,11 +1,14 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::hir::HirFunction;
+use crate::infer::body_slots::BodySlot;
 use crate::infer::{ConstraintOwner, ObligationState, PartialHir};
 use crate::lower::ResolveError;
 
 use super::propagate::propagate_block;
-use super::sites::{collect_authority_sites, materialize_authority_site};
+use super::sites::{
+    authority_site_dependencies, collect_authority_sites, materialize_authority_site,
+};
 use super::status::authority_counts;
 use super::type_vars::{
     collect_block_type_vars, collect_type_vars, constrained_signature_vars, receiver_signature_vars,
@@ -141,11 +144,8 @@ fn refresh_authority_dependencies(hir: &PartialHir, obligation: &mut AuthorityOb
         return;
     };
     if let Some(selected_site) = obligation.site.as_ref() {
-        let mut sites = Vec::new();
-        collect_authority_sites(&function.body, &hir.engine, &mut sites);
-        if let Some((_, _, _, _, dependencies)) = sites
-            .into_iter()
-            .find(|(_, site, ..)| site == selected_site)
+        if let Some(dependencies) =
+            authority_site_dependencies(&function.body, &hir.engine, selected_site)
         {
             obligation.dependencies = dependencies;
         }
@@ -174,20 +174,7 @@ pub(super) fn function_for_owner(hir: &PartialHir, owner: ConstraintOwner) -> Op
     let ConstraintOwner::Body(id) = owner else {
         return None;
     };
-    hir.functions
-        .get(&id)
-        .or_else(|| {
-            hir.traits
-                .values()
-                .flat_map(|trait_def| trait_def.methods.values())
-                .find(|method| method.id == id)
-        })
-        .or_else(|| {
-            hir.impls
-                .values()
-                .flat_map(|imp| imp.methods.values())
-                .find(|method| method.id == id)
-        })
+    hir.body_owner(id)
 }
 
 pub(in crate::infer) fn propagate_function_instances_for_owners_with_progress(
@@ -235,55 +222,47 @@ pub(in crate::infer) fn propagate_function_instances_for_owners_with_progress(
             constrained_vars.insert(function.id, shared);
         }
     }
+    // Free functions by id, then impl methods by impl and method name; trait
+    // methods are not propagated. Each body is moved out while it is walked:
+    // propagation reads only callee signatures.
     let mut errors = Vec::new();
-    let mut function_ids = owners
-        .iter()
-        .filter_map(|owner| match owner {
-            ConstraintOwner::Body(id) if hir.functions.contains_key(id) => Some(*id),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    function_ids.sort();
-    for id in &function_ids {
-        if let Some(mut body) = hir.functions.get(id).map(|function| function.body.clone()) {
-            propagate_block(hir, &mut body, &constrained_vars, &mut errors);
-            if let Some(function) = hir.functions.get_mut(id) {
-                let _ = hir.engine.unify(&function.ret_type, &body.ty);
-                function.ret_type = hir.engine.resolve(&function.ret_type);
-                function.body = body;
-            }
-        }
-    }
-
-    let mut impl_ids = hir.impls.keys().copied().collect::<Vec<_>>();
-    impl_ids.sort();
-    for impl_id in impl_ids {
-        let mut method_names = hir.impls[&impl_id]
-            .methods
-            .keys()
-            .cloned()
-            .collect::<Vec<_>>();
-        method_names.sort();
-        for method_name in method_names {
-            let method_id = hir.impls[&impl_id].methods[&method_name].id;
-            if !owners.contains(&ConstraintOwner::Body(method_id)) {
-                continue;
-            }
-            if let Some(mut body) = hir
-                .impls
-                .get(&impl_id)
-                .and_then(|imp| imp.methods.get(&method_name))
-                .map(|method| method.body.clone())
-            {
-                propagate_block(hir, &mut body, &constrained_vars, &mut errors);
-                if let Some(method) = hir
-                    .impls
-                    .get_mut(&impl_id)
-                    .and_then(|imp| imp.methods.get_mut(&method_name))
-                {
-                    method.body = body;
+    let mut function_ids = Vec::new();
+    let mut impl_methods = Vec::new();
+    for owner in owners {
+        let ConstraintOwner::Body(id) = *owner else {
+            continue;
+        };
+        match hir.body_slot(id) {
+            Some(BodySlot::Function) => function_ids.push(id),
+            Some(BodySlot::ImplMethod(impl_id)) => {
+                if let Some(method) = hir.body_owner(id) {
+                    impl_methods.push((impl_id, method.name.clone(), id));
                 }
             }
+            Some(BodySlot::TraitMethod(_)) | None => {}
+        }
+    }
+    function_ids.sort_unstable();
+    impl_methods.sort_unstable();
+    for id in function_ids {
+        let Some(mut body) = hir.take_body(BodySlot::Function, id) else {
+            continue;
+        };
+        propagate_block(hir, &mut body, &constrained_vars, &mut errors);
+        if let Some(function) = hir.functions.get_mut(&id) {
+            let _ = hir.engine.unify(&function.ret_type, &body.ty);
+            function.ret_type = hir.engine.resolve(&function.ret_type);
+            function.body = body;
+        }
+    }
+    for (impl_id, _, id) in impl_methods {
+        let slot = BodySlot::ImplMethod(impl_id);
+        let Some(mut body) = hir.take_body(slot, id) else {
+            continue;
+        };
+        propagate_block(hir, &mut body, &constrained_vars, &mut errors);
+        if let Some(method) = hir.body_in_slot_mut(slot, id) {
+            method.body = body;
         }
     }
 

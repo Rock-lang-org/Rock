@@ -24,6 +24,27 @@ impl<P: HirPhase> HirFunctionFor<P> {
             crate::types::FunctionSafety::from_is_unsafe(self.is_unsafe),
         )
     }
+
+    /// A copy of the declaration without its body, which is left empty: for
+    /// callers that read only the signature of a possibly large function.
+    pub fn clone_signature(&self) -> Self {
+        Self {
+            id: self.id,
+            name: self.name.clone(),
+            generic_params: self.generic_params.clone(),
+            generic_bounds: self.generic_bounds.clone(),
+            params: self.params.clone(),
+            ret_type: self.ret_type.clone(),
+            body: HirBlockFor {
+                stmts: Vec::new(),
+                ty: Type::Unit,
+            },
+            is_curried: self.is_curried,
+            is_method: self.is_method,
+            self_receiver: self.self_receiver,
+            is_unsafe: self.is_unsafe,
+        }
+    }
 }
 
 pub type HirFunction = HirFunctionFor<UnresolvedHir>;

@@ -87,6 +87,14 @@ impl AuthoritySiteId {
             end: span.end,
         }
     }
+
+    /// Whether `new(kind, span)` would equal this id, without building it.
+    fn matches(&self, kind: AuthorityObligationKind, span: &crate::lexer::Span) -> bool {
+        self.kind == kind
+            && self.start == span.start
+            && self.end == span.end
+            && self.file_path == span.file_path
+    }
 }
 
 #[derive(Debug, Clone)]

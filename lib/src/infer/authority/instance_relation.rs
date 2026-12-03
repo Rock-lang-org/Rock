@@ -262,7 +262,7 @@ pub(super) fn propagate_method_result(
     errors: &mut Vec<ResolveError>,
     span: &crate::lexer::Span,
 ) {
-    let Some(method) = find_method(hir, target.method_id()) else {
+    let Some(method) = callee_signature(hir, target.method_id()) else {
         return;
     };
     let substitutions = target
@@ -287,18 +287,8 @@ pub(super) fn propagate_method_result(
     }
 }
 
-pub(super) fn find_method(hir: &PartialHir, method_id: Option<DefId>) -> Option<HirFunction> {
-    let method_id = method_id?;
-    hir.impls
-        .values()
-        .flat_map(|imp| imp.methods.values())
-        .find(|method| method.id == method_id)
-        .cloned()
-        .or_else(|| {
-            hir.traits
-                .values()
-                .flat_map(|trait_def| trait_def.methods.values())
-                .find(|method| method.id == method_id)
-                .cloned()
-        })
+/// The signature of a function or method, with an empty body: callers mutate
+/// the inference state while reading it, so it cannot stay borrowed.
+pub(super) fn callee_signature(hir: &PartialHir, id: Option<DefId>) -> Option<HirFunction> {
+    hir.body_owner(id?).map(HirFunction::clone_signature)
 }

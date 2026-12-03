@@ -49,6 +49,7 @@ fn partial_hir_with_traits(traits: HashMap<DefId, HirTrait>) -> PartialHir {
         inference_sccs: HashMap::new(),
         inference_scc_order: Vec::new(),
         source_map: Default::default(),
+        body_slots: Default::default(),
     }
 }
 
@@ -239,6 +240,7 @@ fn finalization_exempts_only_resolver_root_entrypoint_from_generalization() {
         inference_sccs: HashMap::new(),
         inference_scc_order: Vec::new(),
         source_map: Default::default(),
+        body_slots: Default::default(),
     };
 
     generalize::generalize_functions(&mut partial, &[main_id, nested_id], Some(main_id));
@@ -308,6 +310,7 @@ fn finalization_item_id_errors_are_sorted() {
             inference_sccs: HashMap::new(),
             inference_scc_order: Vec::new(),
             source_map,
+            body_slots: Default::default(),
         }
     }
 
@@ -423,6 +426,7 @@ fn finalize_preserves_resolver_tables() {
         inference_sccs: HashMap::new(),
         inference_scc_order: Vec::new(),
         source_map: Default::default(),
+        body_slots: Default::default(),
     };
 
     let resolved = finalize(partial).unwrap();
@@ -494,6 +498,7 @@ fn finalize_builds_resolved_hir_type_context_and_sidecar() {
         inference_sccs: HashMap::new(),
         inference_scc_order: Vec::new(),
         source_map: Default::default(),
+        body_slots: Default::default(),
     };
     partial.local_def_ids.fresh();
     partial.local_def_ids.fresh();
@@ -556,6 +561,7 @@ fn finalize_preserves_id_keyed_function_payload_and_resolver_aliases() {
         inference_sccs: HashMap::new(),
         inference_scc_order: Vec::new(),
         source_map: Default::default(),
+        body_slots: Default::default(),
     };
 
     let resolved = finalize(partial).expect("ID-keyed payload should finalize");
@@ -597,6 +603,7 @@ fn finalize_reports_function_key_payload_id_mismatch() {
         inference_sccs: HashMap::new(),
         inference_scc_order: Vec::new(),
         source_map,
+        body_slots: Default::default(),
     };
 
     let errors = finalize(partial).expect_err("mismatched function IDs should be rejected");

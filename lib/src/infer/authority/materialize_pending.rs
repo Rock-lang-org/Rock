@@ -2,12 +2,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
 use crate::hir::{HirBlock, HirExpr, HirExprKind, HirGenericBounds, HirStmt};
-use crate::ids::DefId;
+use crate::infer::body_slots::BodySlot;
 use crate::infer::{ConstraintOwner, PartialHir};
 use crate::lower::ResolveError;
 use crate::types::Type;
 
-use super::status::owner_selected;
 use super::type_vars::collect_type_vars;
 use super::{AuthoritySiteId, MethodAuthorityContext};
 
@@ -155,48 +154,38 @@ pub(super) fn materialize_pending(
     selected_site: Option<AuthoritySiteId>,
 ) -> Result<bool, Vec<ResolveError>> {
     // Bodies are materialized against the program as it stood when the pass
-    // started; only the selected bodies are copied, then written back.
-    enum Slot {
-        Function(DefId),
-        TraitMethod(DefId, String),
-        ImplMethod(DefId, String),
-    }
+    // started. Selected bodies are moved out (their signatures stay in place
+    // for lookups, which never read bodies) and written back afterwards.
+    let slots = match owners {
+        Some(owners) => {
+            let mut slots = owners
+                .iter()
+                .filter_map(|owner| match owner {
+                    ConstraintOwner::Body(id) => hir.body_slot(*id).map(|slot| (slot, *id)),
+                    ConstraintOwner::Global => None,
+                })
+                .collect::<Vec<_>>();
+            slots.sort_unstable();
+            slots
+        }
+        None => hir.sorted_body_slots(),
+    };
     // Imported declarations arrive header-only; their signatures are already
     // final, so an empty foreign body has nothing to materialize.
     let root_crate_id = hir.root_crate_id;
-    let selected = |function: &crate::hir::HirFunction| {
-        owner_selected(owners, ConstraintOwner::Body(function.id))
-            && (function.id.crate_id == root_crate_id || !function.body.stmts.is_empty())
-    };
-    let mut pending = Vec::new();
-    let mut function_ids = hir.functions.keys().copied().collect::<Vec<_>>();
-    function_ids.sort();
-    for id in function_ids {
-        if selected(&hir.functions[&id]) {
-            pending.push((Slot::Function(id), hir.functions[&id].clone()));
+    let mut pending = Vec::with_capacity(slots.len());
+    for (slot, id) in slots {
+        let Some(function) = hir.body_in_slot_mut(slot, id) else {
+            continue;
+        };
+        if id.crate_id != root_crate_id && function.body.stmts.is_empty() {
+            continue;
         }
-    }
-    let mut trait_ids = hir.traits.keys().copied().collect::<Vec<_>>();
-    trait_ids.sort();
-    for id in trait_ids {
-        let mut methods = hir.traits[&id].methods.iter().collect::<Vec<_>>();
-        methods.sort_by_key(|(_, function)| function.id);
-        for (name, function) in methods {
-            if selected(function) {
-                pending.push((Slot::TraitMethod(id, name.clone()), function.clone()));
-            }
-        }
-    }
-    let mut impl_ids = hir.impls.keys().copied().collect::<Vec<_>>();
-    impl_ids.sort();
-    for id in impl_ids {
-        let mut methods = hir.impls[&id].methods.iter().collect::<Vec<_>>();
-        methods.sort_by_key(|(_, function)| function.id);
-        for (name, function) in methods {
-            if selected(function) {
-                pending.push((Slot::ImplMethod(id, name.clone()), function.clone()));
-            }
-        }
+        let mut working = function.clone_signature();
+        working.body = hir
+            .take_body(slot, id)
+            .expect("body slot was just resolved");
+        pending.push((slot, working));
     }
 
     let mut context = MethodAuthorityContext {
@@ -229,26 +218,19 @@ pub(super) fn materialize_pending(
     };
 
     let mut errors = Vec::new();
-    for (slot, function) in &mut pending {
+    let last = pending.len().saturating_sub(1);
+    for (index, (slot, function)) in pending.iter_mut().enumerate() {
         context.materialize_function(function, &mut errors);
-        if let Slot::Function(id) = slot {
-            context.materialized_functions.insert(*id, function.clone());
+        // Later bodies read only the materialized signature of a function.
+        if *slot == BodySlot::Function && index != last {
+            context
+                .materialized_functions
+                .insert(function.id, function.clone_signature());
         }
     }
     let ambiguous = context.ambiguous;
     for (slot, function) in pending {
-        let target = match slot {
-            Slot::Function(id) => hir.functions.get_mut(&id),
-            Slot::TraitMethod(id, name) => hir
-                .traits
-                .get_mut(&id)
-                .and_then(|trait_def| trait_def.methods.get_mut(&name)),
-            Slot::ImplMethod(id, name) => hir
-                .impls
-                .get_mut(&id)
-                .and_then(|imp| imp.methods.get_mut(&name)),
-        };
-        if let Some(target) = target {
+        if let Some(target) = hir.body_in_slot_mut(slot, function.id) {
             *target = function;
         }
     }

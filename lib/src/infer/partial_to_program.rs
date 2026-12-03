@@ -88,6 +88,7 @@ pub(super) fn hir_program_from_partial(
         inference_sccs: _,
         inference_scc_order: _,
         source_map,
+        body_slots: _,
     } = hir;
 
     let names = hir_name_tables(
