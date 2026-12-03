@@ -24,9 +24,15 @@ pub(crate) fn intern_loaded_interface_types(
     resolver: &ResolverTables,
     context: Option<&mut crate::type_context::TypeContext>,
 ) -> Result<(), String> {
+    let Some(context) = context else {
+        validate_interface_entry_ids(interface)?;
+        validate_interface_name_conflicts(interface, resolver)?;
+        return Ok(());
+    };
+
     macro_rules! id_map_from_interface {
         ($entries:expr, $convert:path, $kind:literal) => {{
-            let mut items = HashMap::new();
+            let mut items = HashMap::with_capacity($entries.len());
             for (id, item) in $entries {
                 let item = $convert(item);
                 if item.id != *id {
@@ -86,11 +92,6 @@ pub(crate) fn intern_loaded_interface_types(
         &traits,
         &externs,
     )?;
-    // Validation above holds regardless; interning only matters to a caller
-    // that keeps the type context.
-    let Some(context) = context else {
-        return Ok(());
-    };
     let canonical_names = artifact_canonical_names(
         interface,
         resolver,
@@ -116,6 +117,209 @@ pub(crate) fn intern_loaded_interface_types(
     program.rebuild_indexes_with_canonical_names(&canonical_names);
     let _ = crate::type_context::collect_hir_type_ids(&program, context);
     Ok(())
+}
+
+fn validate_interface_entry_ids(interface: &ArtifactCrateInterface) -> Result<(), String> {
+    fn check_ids<'a, T: 'a>(
+        entries: impl IntoIterator<Item = (&'a DefId, &'a T)>,
+        id_of: impl Fn(&T) -> DefId,
+        kind: &str,
+    ) -> Result<(), String> {
+        for (key, item) in entries {
+            let payload_id = id_of(item);
+            if payload_id != *key {
+                return Err(format!(
+                    "artifact {kind} ID mismatch: key {key:?}, payload {payload_id:?}"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    check_ids(&interface.functions, |item| item.id, "function")?;
+    check_ids(&interface.structs, |item| item.id, "struct")?;
+    check_ids(&interface.enums, |item| item.id, "enum")?;
+    check_ids(&interface.type_aliases, |item| item.id, "type alias")?;
+    check_ids(&interface.traits, |item| item.id, "trait")?;
+    check_ids(&interface.impls, |item| item.id, "impl")?;
+    check_ids(&interface.externs, |item| item.id, "extern")?;
+    Ok(())
+}
+
+/// Validates display-alias uniqueness across all interface item kinds without
+/// constructing `Hir*` items or allocating name tables when no `TypeContext` is kept.
+fn validate_interface_name_conflicts(
+    interface: &ArtifactCrateInterface,
+    resolver: &ResolverTables,
+) -> Result<(), String> {
+    fn check_pair<'a>(
+        interface: &ArtifactCrateInterface,
+        seen: &mut [HashMap<&'a str, DefId>; 6],
+        first_conflict_kind: &mut Option<usize>,
+        name: &'a str,
+        id: DefId,
+    ) {
+        let matches = [
+            interface.functions.contains_key(&id),
+            interface.structs.contains_key(&id),
+            interface.enums.contains_key(&id),
+            interface.traits.contains_key(&id),
+            interface.externs.contains_key(&id),
+            interface.type_aliases.contains_key(&id),
+        ];
+        for (idx, matched) in matches.into_iter().enumerate() {
+            if !matched {
+                continue;
+            }
+            if let Some(&previous) = seen[idx].get(name) {
+                if previous != id {
+                    *first_conflict_kind = Some(match *first_conflict_kind {
+                        Some(existing) => existing.min(idx),
+                        None => idx,
+                    });
+                }
+            } else {
+                seen[idx].insert(name, id);
+            }
+        }
+    }
+
+    let mut seen: [HashMap<&str, DefId>; 6] = Default::default();
+    let mut first_conflict_kind: Option<usize> = None;
+
+    for (name, id) in &resolver.item_paths {
+        check_pair(interface, &mut seen, &mut first_conflict_kind, name, *id);
+    }
+    for (id, name) in &resolver.item_names_by_id {
+        check_pair(interface, &mut seen, &mut first_conflict_kind, name, *id);
+    }
+    for aliases in [
+        &resolver.import_aliases,
+        &resolver.export_aliases,
+        &resolver.module_aliases,
+    ] {
+        for (name, id) in aliases {
+            check_pair(interface, &mut seen, &mut first_conflict_kind, name, *id);
+        }
+    }
+    for (id, name) in &interface.canonical_names {
+        check_pair(interface, &mut seen, &mut first_conflict_kind, name, *id);
+    }
+    for (name, export) in &interface.root_export_ids {
+        check_pair(
+            interface,
+            &mut seen,
+            &mut first_conflict_kind,
+            name,
+            export.id,
+        );
+        check_pair(
+            interface,
+            &mut seen,
+            &mut first_conflict_kind,
+            &export.source,
+            export.id,
+        );
+    }
+
+    if let Some(kind_idx) = first_conflict_kind {
+        let err = match kind_idx {
+            0 => sorted_alias_conflict(
+                interface,
+                resolver,
+                |id| interface.functions.contains_key(id),
+                "function",
+            ),
+            1 => sorted_alias_conflict(
+                interface,
+                resolver,
+                |id| interface.structs.contains_key(id),
+                "struct",
+            ),
+            2 => sorted_alias_conflict(
+                interface,
+                resolver,
+                |id| interface.enums.contains_key(id),
+                "enum",
+            ),
+            3 => sorted_alias_conflict(
+                interface,
+                resolver,
+                |id| interface.traits.contains_key(id),
+                "trait",
+            ),
+            4 => sorted_alias_conflict(
+                interface,
+                resolver,
+                |id| interface.externs.contains_key(id),
+                "extern",
+            ),
+            5 => sorted_alias_conflict(
+                interface,
+                resolver,
+                |id| interface.type_aliases.contains_key(id),
+                "type alias",
+            ),
+            _ => unreachable!(),
+        };
+        if let Some(message) = err {
+            return Err(message);
+        }
+    }
+
+    Ok(())
+}
+
+fn sorted_alias_conflict(
+    interface: &ArtifactCrateInterface,
+    resolver: &ResolverTables,
+    contains: impl Fn(&DefId) -> bool,
+    kind: &str,
+) -> Option<String> {
+    let mut candidates = Vec::new();
+    for entries in [
+        &resolver.item_paths,
+        &resolver.import_aliases,
+        &resolver.export_aliases,
+        &resolver.module_aliases,
+    ] {
+        for (name, id) in entries {
+            if contains(id) {
+                candidates.push((name.as_str(), *id));
+            }
+        }
+    }
+    for (id, name) in &resolver.item_names_by_id {
+        if contains(id) {
+            candidates.push((name.as_str(), *id));
+        }
+    }
+    for (id, name) in &interface.canonical_names {
+        if contains(id) {
+            candidates.push((name.as_str(), *id));
+        }
+    }
+    for (name, export) in &interface.root_export_ids {
+        if contains(&export.id) {
+            candidates.push((name.as_str(), export.id));
+            candidates.push((export.source.as_str(), export.id));
+        }
+    }
+    candidates.sort_by(|left, right| left.0.cmp(right.0).then_with(|| left.1.cmp(&right.1)));
+
+    let mut names = HashMap::new();
+    for (name, id) in candidates {
+        if let Some(&previous) = names.get(name) {
+            if previous != id {
+                return Some(format!(
+                    "artifact {kind} display alias '{name}' resolves to both {previous:?} and {id:?}"
+                ));
+            }
+        } else {
+            names.insert(name, id);
+        }
+    }
+    None
 }
 
 pub(super) fn artifact_hir_name_tables(
