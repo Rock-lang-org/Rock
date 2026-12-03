@@ -1,5 +1,6 @@
 mod error_reporting;
 mod escape_validation;
+mod fx_hash;
 mod initialization;
 mod move_validation;
 mod origin_tracking;
@@ -46,14 +47,20 @@ impl BorrowChecker {
         let _type_facts = type_fact_cache::TypeFactCacheScope::enter();
         let mut diagnostics = Diagnostics::default();
         let return_summaries = Self::reference_return_summaries(program, program.functions.keys());
+        // One context for the whole program, so its type answers are shared.
+        let mut move_validation = MoveValidationContext::new(
+            &program.type_context,
+            &program.backend_contract,
+            type_names,
+        );
 
         for (_, func) in program.functions() {
-            if let Err(func_diagnostics) = Self::check_function_with_contract(
+            if let Err(func_diagnostics) = Self::check_function_with_moves(
                 func,
                 &program.type_context,
                 &program.backend_contract,
                 &return_summaries,
-                type_names,
+                &mut move_validation,
             ) {
                 for diag in func_diagnostics.0 {
                     diagnostics.push(diag);
@@ -68,23 +75,6 @@ impl BorrowChecker {
         }
     }
 
-    fn check_function_with_contract(
-        func: &MirFunction,
-        type_context: &crate::type_context::TypeContext,
-        backend_contract: &MirBackendContract,
-        return_summaries: &HashMap<MirFunctionId, OriginSet>,
-        type_names: &TypeDisplayContext,
-    ) -> Result<(), Diagnostics> {
-        let mut checker = BorrowChecker;
-        checker.validate_ownership_core(
-            func,
-            type_context,
-            backend_contract,
-            return_summaries,
-            type_names,
-        )
-    }
-
     pub fn validate_ownership_core(
         &mut self,
         func: &MirFunction,
@@ -92,6 +82,27 @@ impl BorrowChecker {
         backend_contract: &MirBackendContract,
         return_summaries: &HashMap<MirFunctionId, OriginSet>,
         type_names: &TypeDisplayContext,
+    ) -> Result<(), Diagnostics> {
+        let mut move_validation =
+            MoveValidationContext::new(type_context, backend_contract, type_names);
+        Self::check_function_with_moves(
+            func,
+            type_context,
+            backend_contract,
+            return_summaries,
+            &mut move_validation,
+        )
+    }
+
+    /// `validate_ownership_core`, with move validation answers kept in
+    /// `move_validation`, which must be built over the same `type_context`
+    /// and `backend_contract`.
+    fn check_function_with_moves(
+        func: &MirFunction,
+        type_context: &crate::type_context::TypeContext,
+        backend_contract: &MirBackendContract,
+        return_summaries: &HashMap<MirFunctionId, OriginSet>,
+        move_validation: &mut MoveValidationContext<'_>,
     ) -> Result<(), Diagnostics> {
         // Borrow collection and escape validation read the same reference
         // origin fixpoint; run it once, and only when either needs it.
@@ -118,7 +129,7 @@ impl BorrowChecker {
             type_context,
             backend_contract,
             return_summaries,
-            type_names,
+            move_validation,
             &origins,
             origin_results.as_ref().filter(|_| tracks_origins),
         );

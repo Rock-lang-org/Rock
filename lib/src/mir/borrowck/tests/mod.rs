@@ -77,6 +77,22 @@ mod projections;
 mod reference_returns;
 
 impl BorrowChecker {
+    fn check_function_with_contract(
+        func: &MirFunction,
+        type_context: &TypeContext,
+        backend_contract: &MirBackendContract,
+        return_summaries: &HashMap<MirFunctionId, super::OriginSet>,
+        type_names: &crate::type_services::display::TypeDisplayContext,
+    ) -> Result<(), Diagnostics> {
+        BorrowChecker.validate_ownership_core(
+            func,
+            type_context,
+            backend_contract,
+            return_summaries,
+            type_names,
+        )
+    }
+
     pub(crate) fn check_function(
         func: &MirFunction,
         type_context: &crate::type_context::TypeContext,

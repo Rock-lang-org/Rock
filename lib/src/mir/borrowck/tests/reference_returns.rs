@@ -117,7 +117,9 @@ fn instance_reference_return_summary_maps_receiver_origin() {
     let summaries = BorrowChecker::reference_return_summaries(&program, program.functions.keys());
     assert_eq!(
         summaries.get(&caller_id),
-        Some(&HashSet::from([ReferenceOrigin::Param(Local(1))]))
+        Some(&super::super::OriginSet::from_iter([
+            ReferenceOrigin::Param(Local(1))
+        ]))
     );
 }
 
@@ -128,11 +130,15 @@ fn rooted_reference_return_summaries_cover_callees_only() {
     let from_caller = BorrowChecker::reference_return_summaries(&program, [&caller_id]);
     assert_eq!(
         from_caller.get(&caller_id),
-        Some(&HashSet::from([ReferenceOrigin::Param(Local(1))]))
+        Some(&super::super::OriginSet::from_iter([
+            ReferenceOrigin::Param(Local(1))
+        ]))
     );
     assert_eq!(
         from_caller.get(&callee_id),
-        Some(&HashSet::from([ReferenceOrigin::Param(Local(1))]))
+        Some(&super::super::OriginSet::from_iter([
+            ReferenceOrigin::Param(Local(1))
+        ]))
     );
 
     let from_callee = BorrowChecker::reference_return_summaries(&program, [&callee_id]);

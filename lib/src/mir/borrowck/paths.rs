@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use super::fx_hash::FxHashMap;
+
 use crate::ids::{IdGen, Idx, MovePathId, PlacePathId};
 use crate::mir::{
     Local, MirFunction, Operand, Place, Rvalue, StatementData, StatementKind, Terminator,
@@ -15,7 +17,7 @@ pub struct PlacePathData {
 #[derive(Debug, Default)]
 pub struct PlacePathTable {
     paths: Vec<PlacePathData>,
-    by_place: HashMap<Place, PlacePathId>,
+    by_place: FxHashMap<Place, PlacePathId>,
     ids: IdGen<PlacePathId>,
 }
 
@@ -94,7 +96,9 @@ pub struct MovePathData {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MovePathTable {
     paths: Vec<MovePathData>,
-    by_place_path: HashMap<PlacePathId, MovePathId>,
+    by_place_path: FxHashMap<PlacePathId, MovePathId>,
+    /// Direct children of each path, in increasing id order.
+    children: Vec<Vec<MovePathId>>,
 }
 
 impl MovePathTable {
@@ -136,20 +140,38 @@ impl MovePathTable {
         ancestors
     }
 
+    /// Strict descendants of `move_path`, in increasing id order.
     pub fn descendants(&self, move_path: MovePathId) -> Vec<MovePathId> {
-        self.paths
-            .iter()
-            .filter_map(|path| {
-                (path.id != move_path && self.is_ancestor(move_path, path.id)).then_some(path.id)
-            })
-            .collect()
+        let mut descendants = Vec::new();
+        self.push_descendants(move_path, &mut descendants);
+        descendants
     }
 
+    /// `move_path` and its descendants, in increasing id order.
     pub fn descendants_inclusive(&self, move_path: MovePathId) -> Vec<MovePathId> {
-        self.paths
-            .iter()
-            .filter_map(|path| self.is_ancestor(move_path, path.id).then_some(path.id))
-            .collect()
+        let mut descendants = vec![move_path];
+        self.push_descendants(move_path, &mut descendants);
+        descendants
+    }
+
+    /// Walks only the subtree of `move_path`; ids grow from parent to child
+    /// but not across sibling subtrees, so the walk ends with a sort.
+    fn push_descendants(&self, move_path: MovePathId, out: &mut Vec<MovePathId>) {
+        let Some(children) = self.children.get(move_path.index()) else {
+            return;
+        };
+        if children.is_empty() {
+            return;
+        }
+        let start = out.len();
+        let mut stack: Vec<MovePathId> = children.iter().rev().copied().collect();
+        while let Some(id) = stack.pop() {
+            out.push(id);
+            if let Some(children) = self.children.get(id.index()) {
+                stack.extend(children.iter().rev().copied());
+            }
+        }
+        out[start..].sort_unstable();
     }
 
     pub fn is_ancestor(&self, ancestor: MovePathId, child: MovePathId) -> bool {
@@ -187,6 +209,10 @@ impl MovePathTable {
             parent,
             local,
         });
+        self.children.push(Vec::new());
+        if let Some(parent) = parent {
+            self.children[parent.index()].push(id);
+        }
         self.by_place_path.insert(place_path, id);
         id
     }

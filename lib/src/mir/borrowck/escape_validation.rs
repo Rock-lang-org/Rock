@@ -52,25 +52,34 @@ impl BorrowChecker {
         let mut summaries: HashMap<MirFunctionId, OriginSet> = HashMap::new();
         let mut dirty = summarized;
         while !dirty.is_empty() {
+            // Every summary of a round reads the previous round's summaries,
+            // so updates are applied only once the round is computed.
+            let round: Vec<_> = dirty
+                .into_iter()
+                .map(|id| {
+                    let origins = Self::reference_return_origins(
+                        &program.functions[id],
+                        &program.type_context,
+                        &program.backend_contract,
+                        &summaries,
+                    );
+                    (id, origins)
+                })
+                .collect();
             let mut changed = Vec::new();
-            let mut next = summaries.clone();
-            for id in dirty {
-                let origins = Self::reference_return_origins(
-                    &program.functions[id],
-                    &program.type_context,
-                    &program.backend_contract,
-                    &summaries,
-                );
+            for (id, origins) in round {
                 let updated = if origins.is_empty() {
-                    next.remove(id).is_some()
+                    summaries.remove(id).is_some()
+                } else if summaries.get(id) == Some(&origins) {
+                    false
                 } else {
-                    next.insert(id.clone(), origins.clone()).as_ref() != Some(&origins)
+                    summaries.insert(id.clone(), origins);
+                    true
                 };
                 if updated {
                     changed.push(id);
                 }
             }
-            summaries = next;
 
             let mut queued = HashSet::new();
             dirty = changed
@@ -114,7 +123,7 @@ impl BorrowChecker {
             local: Local(0),
             projection: Vec::new(),
         };
-        let mut origins = OriginSet::new();
+        let mut origins = OriginSet::default();
 
         for (block_idx, block) in func.basic_blocks.iter().enumerate() {
             if !matches!(block.terminator, Some(Terminator::Return { .. })) {

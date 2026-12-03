@@ -59,6 +59,11 @@ impl<'a> MoveValidationContext<'a> {
         diagnostics: &mut Diagnostics,
         validate_move_only_rules: bool,
     ) {
+        // Every rule below is about a projection: a whole local can always be
+        // moved or copied as far as this check is concerned.
+        if place.projection.is_empty() {
+            return;
+        }
         let Some(local) = func.local_decls.get(place.local.0) else {
             return;
         };
@@ -67,10 +72,9 @@ impl<'a> MoveValidationContext<'a> {
             .normalize_type(self.type_context, &self.type_context.type_for(local.ty));
         let mut reference_owned_path = false;
 
+        // `current_ty` stays normalized: it starts normalized and
+        // `project_type` normalizes what it returns.
         for projection in &place.projection {
-            current_ty = self
-                .backend_contract
-                .normalize_type(self.type_context, &current_ty);
             match projection {
                 Projection::Deref => match &current_ty {
                     Type::Reference { .. } => reference_owned_path = true,
@@ -107,9 +111,7 @@ impl<'a> MoveValidationContext<'a> {
             let Some(next_ty) = self.project_type(&current_ty, projection) else {
                 return;
             };
-            current_ty = self
-                .backend_contract
-                .normalize_type(self.type_context, &next_ty);
+            current_ty = next_ty;
         }
 
         if reference_owned_path
@@ -127,10 +129,10 @@ impl<'a> MoveValidationContext<'a> {
         }
     }
 
+    /// `ty` must already be normalized.
     fn has_direct_drop(&self, ty: &Type) -> bool {
-        let ty = self.backend_contract.normalize_type(self.type_context, ty);
         self.type_context
-            .id_for_type(&ty)
+            .id_for_type(ty)
             .is_some_and(|id| self.direct_drop_types.contains(&id))
     }
 
@@ -201,16 +203,16 @@ impl<'a> MoveValidationContext<'a> {
         needs_cleanup
     }
 
+    /// The normalized type `projection` reaches from the normalized `ty`.
     fn project_type(&self, ty: &Type, projection: &Projection) -> Option<Type> {
-        let ty = self.backend_contract.normalize_type(self.type_context, ty);
         let projected = match projection {
-            Projection::Deref => match &ty {
+            Projection::Deref => match ty {
                 Type::Reference { inner, .. } | Type::Pointer(inner) => {
                     Some(inner.as_ref().clone())
                 }
                 _ => None,
             },
-            Projection::Field { index, .. } => match &ty {
+            Projection::Field { index, .. } => match ty {
                 Type::Tuple(elems) => elems.get(*index).cloned(),
                 Type::Struct { id, args } => {
                     let layout_fields = contract_struct_fields(self.backend_contract, *id)?;
@@ -234,7 +236,7 @@ impl<'a> MoveValidationContext<'a> {
                 }
                 _ => None,
             },
-            Projection::Index(_) => match &ty {
+            Projection::Index(_) => match ty {
                 Type::Array(elem, _) | Type::Slice(elem) => Some(elem.as_ref().clone()),
                 Type::Str => Some(Type::U8),
                 _ => None,
