@@ -1,32 +1,60 @@
 use super::type_rows::{ProductTypeId, ProductTypeRow, ProductTypeTable};
 
 pub(super) fn validate_type_table_graph(table: &ProductTypeTable) -> Result<(), String> {
-    fn children(row: &ProductTypeRow) -> Vec<ProductTypeId> {
+    fn for_each_child(
+        row: &ProductTypeRow,
+        mut f: impl FnMut(ProductTypeId) -> Result<(), String>,
+    ) -> Result<(), String> {
         match row {
             ProductTypeRow::Slice(inner)
             | ProductTypeRow::Pointer(inner)
-            | ProductTypeRow::Reference { inner, .. } => vec![*inner],
-            ProductTypeRow::Array(inner, len) => vec![*inner, *len],
-            ProductTypeRow::Tuple(elements) => elements.clone(),
+            | ProductTypeRow::Reference { inner, .. } => f(*inner),
+            ProductTypeRow::Array(inner, len) => {
+                f(*inner)?;
+                f(*len)
+            }
+            ProductTypeRow::Tuple(elements) => {
+                for &elem in elements {
+                    f(elem)?;
+                }
+                Ok(())
+            }
             ProductTypeRow::Function {
                 params,
                 ret,
                 captures,
                 ..
-            } => params
-                .iter()
-                .copied()
-                .chain(std::iter::once(*ret))
-                .chain(captures.iter().map(|capture| capture.ty))
-                .collect(),
-            ProductTypeRow::Struct { args, .. } | ProductTypeRow::Enum { args, .. } => args.clone(),
-            ProductTypeRow::Projection { ty, trait_args, .. } => std::iter::once(*ty)
-                .chain(trait_args.iter().copied())
-                .collect(),
-            ProductTypeRow::Apply { constructor, args } => std::iter::once(*constructor)
-                .chain(args.iter().copied())
-                .collect(),
-            ProductTypeRow::Lambda { body, .. } => vec![*body],
+            } => {
+                for &param in params {
+                    f(param)?;
+                }
+                f(*ret)?;
+                for capture in captures {
+                    f(capture.ty)?;
+                }
+                Ok(())
+            }
+            ProductTypeRow::Struct { args, .. } | ProductTypeRow::Enum { args, .. } => {
+                for &arg in args {
+                    f(arg)?;
+                }
+                Ok(())
+            }
+            ProductTypeRow::Projection { ty, trait_args, .. } => {
+                f(*ty)?;
+                for &arg in trait_args {
+                    f(arg)?;
+                }
+                Ok(())
+            }
+            ProductTypeRow::Apply { constructor, args } => {
+                f(*constructor)?;
+                for &arg in args {
+                    f(arg)?;
+                }
+                Ok(())
+            }
+            ProductTypeRow::Lambda { body, .. } => f(*body),
             ProductTypeRow::I8
             | ProductTypeRow::I16
             | ProductTypeRow::I32
@@ -45,7 +73,7 @@ pub(super) fn validate_type_table_graph(table: &ProductTypeTable) -> Result<(), 
             | ProductTypeRow::ConstValue(_)
             | ProductTypeRow::Generic(_)
             | ProductTypeRow::Constructor { .. }
-            | ProductTypeRow::BoundVar { .. } => Vec::new(),
+            | ProductTypeRow::BoundVar { .. } => Ok(()),
         }
     }
 
@@ -101,9 +129,7 @@ pub(super) fn validate_type_table_graph(table: &ProductTypeTable) -> Result<(), 
             visit(table, *body, binders, stack, nodes)?;
             binders.pop();
         } else {
-            for child in children(row) {
-                visit(table, child, binders, stack, nodes)?;
-            }
+            for_each_child(row, |child| visit(table, child, binders, stack, nodes))?;
         }
         stack.pop();
         Ok(())
@@ -111,31 +137,37 @@ pub(super) fn validate_type_table_graph(table: &ProductTypeTable) -> Result<(), 
 
     let mut referenced = vec![false; table.rows.len()];
     for row in &table.rows {
-        for child in children(row) {
+        for_each_child(row, |child| {
             let Some(slot) = referenced.get_mut(child.0 as usize) else {
                 return Err(format!("unknown product type id {}", child.0));
             };
             *slot = true;
-        }
+            Ok(())
+        })?;
     }
     let mut nodes = 0usize;
+    let mut binders = Vec::new();
+    let mut stack = Vec::new();
     for (index, is_referenced) in referenced.iter().enumerate() {
         if !is_referenced {
+            binders.clear();
+            stack.clear();
             visit(
                 table,
                 ProductTypeId(index as u32),
-                &mut Vec::new(),
-                &mut Vec::new(),
+                &mut binders,
+                &mut stack,
                 &mut nodes,
             )?;
         }
     }
     let mut state = vec![0; table.rows.len()];
+    let mut pending = Vec::new();
     for index in 0..table.rows.len() {
         if state[index] != 0 {
             continue;
         }
-        let mut pending = vec![(ProductTypeId(index as u32), false)];
+        pending.push((ProductTypeId(index as u32), false));
         while let Some((id, exiting)) = pending.pop() {
             let index = id.0 as usize;
             if exiting {
@@ -149,14 +181,17 @@ pub(super) fn validate_type_table_graph(table: &ProductTypeTable) -> Result<(), 
             }
             state[index] = 1;
             pending.push((id, true));
-            for child in children(&table.rows[index]).into_iter().rev() {
+            let push_start = pending.len();
+            for_each_child(&table.rows[index], |child| {
                 if state[child.0 as usize] == 1 {
                     return Err(format!("recursive product type id {}", child.0));
                 }
                 if state[child.0 as usize] == 0 {
                     pending.push((child, false));
                 }
-            }
+                Ok(())
+            })?;
+            pending[push_start..].reverse();
         }
     }
     Ok(())

@@ -112,8 +112,15 @@ impl CrateContext {
         artifact_path: PathBuf,
         context: &mut crate::type_context::TypeContext,
     ) -> Result<(), String> {
-        let header = ProductArtifactHeader::read_from_path_bounded(&artifact_path)?;
-        self.load_product_artifact_from_header_inner(None, artifact_path, &header, Some(context))
+        let (header, mut file) =
+            ProductArtifactHeader::read_open_from_path_bounded(&artifact_path)?;
+        self.load_product_artifact_from_open_file_inner(
+            None,
+            artifact_path,
+            &header,
+            &mut file,
+            Some(context),
+        )
     }
 
     pub fn load_product_artifact_from_path_as(
@@ -122,15 +129,18 @@ impl CrateContext {
         artifact_path: PathBuf,
     ) -> Result<(), String> {
         let mut context = crate::type_context::TypeContext::new();
-        let header = ProductArtifactHeader::read_from_path_bounded(&artifact_path)?;
-        self.load_product_artifact_from_header_as_with_type_context(
-            expected_name,
+        let (header, mut file) =
+            ProductArtifactHeader::read_open_from_path_bounded(&artifact_path)?;
+        self.load_product_artifact_from_open_file_inner(
+            Some(expected_name),
             artifact_path,
             &header,
+            &mut file,
             Some(&mut context),
         )
     }
 
+    #[cfg(test)]
     pub(crate) fn load_product_artifact_from_header_as_with_type_context(
         &mut self,
         expected_name: &str,
@@ -138,25 +148,79 @@ impl CrateContext {
         header: &ProductArtifactHeader,
         context: Option<&mut crate::type_context::TypeContext>,
     ) -> Result<(), String> {
-        self.load_product_artifact_from_header_inner(
+        let portable =
+            PortableProductArtifact::read_payload_from_path_bounded(&artifact_path, header)?;
+        self.load_portable_product_artifact_inner(
             Some(expected_name),
             artifact_path,
-            header,
+            portable,
             context,
         )
     }
 
-    fn load_product_artifact_from_header_inner(
+    pub(crate) fn load_product_artifact_from_open_file_as_with_type_context(
+        &mut self,
+        expected_name: &str,
+        artifact_path: PathBuf,
+        header: &ProductArtifactHeader,
+        file: &mut std::fs::File,
+        context: Option<&mut crate::type_context::TypeContext>,
+    ) -> Result<(), String> {
+        self.load_product_artifact_from_open_file_inner(
+            Some(expected_name),
+            artifact_path,
+            header,
+            file,
+            context,
+        )
+    }
+
+    fn load_product_artifact_from_open_file_inner(
         &mut self,
         expected_name: Option<&str>,
         artifact_path: PathBuf,
         header: &ProductArtifactHeader,
+        file: &mut std::fs::File,
         context: Option<&mut crate::type_context::TypeContext>,
     ) -> Result<(), String> {
         let mut timer = crate::timing::PhaseTimer::from_env();
-        let portable =
-            PortableProductArtifact::read_payload_from_path_bounded(&artifact_path, header)?;
+        let portable = PortableProductArtifact::read_payload_from_open_file(file, header)?;
         timer.lap("extern/decode");
+        self.load_portable_product_artifact_with_timer(
+            expected_name,
+            artifact_path,
+            portable,
+            context,
+            &mut timer,
+        )
+    }
+
+    #[cfg(test)]
+    fn load_portable_product_artifact_inner(
+        &mut self,
+        expected_name: Option<&str>,
+        artifact_path: PathBuf,
+        portable: PortableProductArtifact,
+        context: Option<&mut crate::type_context::TypeContext>,
+    ) -> Result<(), String> {
+        let mut timer = crate::timing::PhaseTimer::from_env();
+        self.load_portable_product_artifact_with_timer(
+            expected_name,
+            artifact_path,
+            portable,
+            context,
+            &mut timer,
+        )
+    }
+
+    fn load_portable_product_artifact_with_timer(
+        &mut self,
+        expected_name: Option<&str>,
+        artifact_path: PathBuf,
+        portable: PortableProductArtifact,
+        context: Option<&mut crate::type_context::TypeContext>,
+        timer: &mut crate::timing::PhaseTimer,
+    ) -> Result<(), String> {
         let products = portable.into_products()?;
         timer.lap("extern/products");
         if let Some(expected_name) = expected_name {

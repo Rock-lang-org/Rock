@@ -156,6 +156,7 @@ impl ProductTypeEncoder {
 pub(in crate::artifact) struct ProductTypeDecoder<'a> {
     table: &'a ProductTypeTable,
     stack: Vec<ProductTypeId>,
+    cache: Vec<Option<Type>>,
 }
 
 impl<'a> ProductTypeDecoder<'a> {
@@ -163,15 +164,23 @@ impl<'a> ProductTypeDecoder<'a> {
         Self {
             table,
             stack: Vec::new(),
+            cache: vec![None; table.rows.len()],
         }
     }
 
     pub(in crate::artifact) fn decode_type(&mut self, id: ProductTypeId) -> Result<Type, String> {
+        let index = id.0 as usize;
         let row = self
             .table
             .rows
-            .get(id.0 as usize)
+            .get(index)
             .ok_or_else(|| format!("unknown product type id {}", id.0))?;
+        if let Some(leaf) = decode_leaf_row(row) {
+            return Ok(leaf);
+        }
+        if let Some(cached) = &self.cache[index] {
+            return Ok(cached.clone());
+        }
         if self.stack.contains(&id) {
             return Err(format!("recursive product type id {}", id.0));
         }
@@ -179,6 +188,9 @@ impl<'a> ProductTypeDecoder<'a> {
         self.stack.push(id);
         let decoded = self.decode_row(row);
         self.stack.pop();
+        if let Ok(ref ty) = decoded {
+            self.cache[index] = Some(ty.clone());
+        }
         decoded
     }
 
@@ -290,6 +302,44 @@ impl<'a> ProductTypeDecoder<'a> {
             },
         })
     }
+}
+
+fn decode_leaf_row(row: &ProductTypeRow) -> Option<Type> {
+    Some(match row {
+        ProductTypeRow::I8 => Type::I8,
+        ProductTypeRow::I16 => Type::I16,
+        ProductTypeRow::I32 => Type::I32,
+        ProductTypeRow::I64 => Type::I64,
+        ProductTypeRow::U8 => Type::U8,
+        ProductTypeRow::U16 => Type::U16,
+        ProductTypeRow::U32 => Type::U32,
+        ProductTypeRow::U64 => Type::U64,
+        ProductTypeRow::F32 => Type::F32,
+        ProductTypeRow::F64 => Type::F64,
+        ProductTypeRow::Bool => Type::Bool,
+        ProductTypeRow::Str => Type::Str,
+        ProductTypeRow::Char => Type::Char,
+        ProductTypeRow::Unit => Type::Unit,
+        ProductTypeRow::Never => Type::Never,
+        ProductTypeRow::ConstValue(n) => Type::ConstValue(*n),
+        ProductTypeRow::Struct { id, args } if args.is_empty() => Type::Struct {
+            id: def_id(*id),
+            args: Vec::new(),
+        },
+        ProductTypeRow::Enum { id, args } if args.is_empty() => Type::Enum {
+            id: def_id(*id),
+            args: Vec::new(),
+        },
+        ProductTypeRow::Generic(param) => Type::Generic(GenericParamId {
+            owner: def_id(param.owner),
+            index: param.index,
+        }),
+        ProductTypeRow::Constructor { id, flavor } => Type::Constructor {
+            id: def_id(*id),
+            flavor: (*flavor).into(),
+        },
+        _ => return None,
+    })
 }
 
 pub(super) fn product_def_id(id: DefId) -> ProductDefId {

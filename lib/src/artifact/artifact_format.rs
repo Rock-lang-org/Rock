@@ -106,6 +106,15 @@ impl ProductArtifactHeader {
     }
 
     pub fn read_from_path_bounded(path: &std::path::Path) -> Result<Self, String> {
+        Self::read_open_from_path_bounded(path).map(|(header, _file)| header)
+    }
+
+    /// Reads and validates an artifact header while keeping the file handle open
+    /// positioned right after the header so callers can stream the payload
+    /// without re-opening or re-decoding the header.
+    pub fn read_open_from_path_bounded(
+        path: &std::path::Path,
+    ) -> Result<(Self, std::fs::File), String> {
         let file_len = std::fs::metadata(path)
             .map_err(|error| {
                 format!(
@@ -122,11 +131,14 @@ impl ProductArtifactHeader {
             )
         })?;
         let (preamble, header) = read_product_artifact_header(&mut file, file_len)?;
-        Ok(Self {
-            header_len: preamble.header_len,
-            payload_len: preamble.payload_len,
-            ..header
-        })
+        Ok((
+            Self {
+                header_len: preamble.header_len,
+                payload_len: preamble.payload_len,
+                ..header
+            },
+            file,
+        ))
     }
 
     fn matches_products(&self, products: &CompilerProducts) -> bool {
@@ -176,13 +188,22 @@ impl PortableProductArtifact {
             PRODUCT_ARTIFACT_PREAMBLE_BYTES + preamble.header_len,
         ))
         .map_err(|error| format!("Failed to seek product artifact payload: {error}"))?;
-        let payload_len = usize::try_from(preamble.payload_len)
+        Self::read_payload_from_open_file(&mut file, expected_header)
+    }
+
+    /// Decodes and validates an artifact payload from a file handle already
+    /// positioned at `PRODUCT_ARTIFACT_PREAMBLE_BYTES + header.header_len`.
+    pub fn read_payload_from_open_file(
+        file: &mut std::fs::File,
+        expected_header: &ProductArtifactHeader,
+    ) -> Result<Self, String> {
+        let payload_len = usize::try_from(expected_header.payload_len)
             .map_err(|_| "Product artifact payload length does not fit usize".to_string())?;
         let mut payload = vec![0; payload_len];
         file.read_exact(&mut payload)
             .map_err(|error| format!("Failed to read product artifact payload: {error}"))?;
         let artifact = decode_product_artifact_payload(&payload)?;
-        let header_string_bytes = product_artifact_header_string_bytes(&header)?;
+        let header_string_bytes = product_artifact_header_string_bytes(expected_header)?;
         type_table::validate_portable_artifact_limits_with_initial_string_bytes(
             &artifact,
             header_string_bytes,

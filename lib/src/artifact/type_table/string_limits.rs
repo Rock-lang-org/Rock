@@ -1,12 +1,6 @@
 use super::product_schema::SerializedProductArtifact;
 use super::type_graph_validation::validate_type_table_graph;
 
-pub(in crate::artifact) fn validate_portable_artifact_limits(
-    artifact: &SerializedProductArtifact,
-) -> Result<(), String> {
-    validate_portable_artifact_limits_with_initial_string_bytes(artifact, 0)
-}
-
 pub(in crate::artifact) fn validate_portable_artifact_limits_with_initial_string_bytes(
     artifact: &SerializedProductArtifact,
     initial_string_bytes: usize,
