@@ -205,3 +205,32 @@ fn resolver_from_products_ignores_impl_display_names() {
 
     assert!(!resolver.item_paths.contains_key("Box as Show"));
 }
+
+#[test]
+fn intern_loaded_interface_types_without_context_still_validates_ids_and_aliases() {
+    let first = DefId::new(CrateId(0), LocalDefId(1));
+    let second = DefId::new(CrateId(0), LocalDefId(2));
+
+    let mut id_mismatch = ArtifactCrateInterface::default();
+    id_mismatch.functions.insert(
+        first,
+        ProductFunctionInterface::from(&test_function(second, "mismatched")),
+    );
+    let err = super::intern_loaded_interface_types(&id_mismatch, &ResolverTables::default(), None)
+        .expect_err("ID mismatch must still fail when context is None");
+    assert!(err.contains("artifact function ID mismatch"));
+
+    let mut alias_conflict = ArtifactCrateInterface::default();
+    alias_conflict.insert_function("same_alias".to_string(), test_function(first, "first"));
+    let mut second_fn = test_function(second, "second");
+    second_fn.ret_type = Type::Bool;
+    second_fn.body = HirBlock {
+        stmts: Vec::new(),
+        ty: Type::Unit,
+    };
+    alias_conflict.insert_function("same_alias".to_string(), second_fn);
+    let err =
+        super::intern_loaded_interface_types(&alias_conflict, &ResolverTables::default(), None)
+            .expect_err("alias conflict must still fail when context is None");
+    assert!(err.contains("artifact function display alias 'same_alias'"));
+}
