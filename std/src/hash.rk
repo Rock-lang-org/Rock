@@ -39,10 +39,21 @@ impl Hash for Char
 impl Hash for ()
     @hash = -> 0
 
-// 64-bit FNV-1a over the UTF-8 bytes.
+// The published 64-bit FNV-1a parameters (Fowler-Noll-Vo): XOR in a byte,
+// then multiply by the prime, starting from the offset basis.
+//
+// The offset basis is 14695981039346656037 (0xcbf29ce484222325), written as
+// its I64 bit pattern until U64 literals above I64::MAX compile (#342).
+fnv_offset_basis: U64
+fnv_offset_basis = -> -3750763034362895579 as U64
+
+// 2^40 + 2^8 + 0xb3.
+fnv_prime: U64
+fnv_prime = -> 1099511628211
+
 impl Hash for &Str
     @hash = ->
-        mut hash = -3750763034362895579 as U64
+        mut hash = fnv_offset_basis!
         for byte in self.as_bytes!
-            hash = (hash ^ (*byte as U64)).wrapping_mul 1099511628211
+            hash = (hash ^ (*byte as U64)).wrapping_mul fnv_prime!
         hash as I64
