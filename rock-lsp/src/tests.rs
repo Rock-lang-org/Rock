@@ -508,6 +508,8 @@ fn rapid_did_change_returns_immediately_and_supersedes_stale_revisions() {
             "notification handlers must schedule background refreshes without waiting on the 75ms debounce"
         );
 
+        // A close handler can finish publishing diagnostics after the newer edit.
+        backend.schedule_refresh(1);
         backend.flush_refresh().await;
         let hints = backend
             .inlay_hint(InlayHintParams {

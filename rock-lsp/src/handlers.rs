@@ -18,7 +18,13 @@ use crate::state::{analysis_config, source_in_scope, AnalysisResult, Document, S
 pub(crate) struct Backend {
     worker: Arc<RefreshWorker>,
     pub(crate) state: Arc<RwLock<State>>,
-    refresh_task: StdMutex<Option<JoinHandle<()>>>,
+    refresh_task: StdMutex<ScheduledRefresh>,
+}
+
+#[derive(Default)]
+struct ScheduledRefresh {
+    revision: u64,
+    task: Option<JoinHandle<()>>,
 }
 
 struct RefreshWorker {
@@ -44,7 +50,7 @@ impl Backend {
         Self {
             worker,
             state,
-            refresh_task: StdMutex::new(None),
+            refresh_task: StdMutex::default(),
         }
     }
 
@@ -53,23 +59,27 @@ impl Backend {
             .refresh_task
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let previous = guard.take();
+        let previous = guard.task.take();
         if let Some(handle) = &previous {
             handle.abort();
         }
         previous
     }
 
-    fn schedule_refresh(&self, revision: u64) {
+    pub(crate) fn schedule_refresh(&self, revision: u64) {
         let worker = Arc::clone(&self.worker);
         let mut guard = self
             .refresh_task
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Some(previous) = guard.take() {
+        if revision <= guard.revision {
+            return;
+        }
+        guard.revision = revision;
+        if let Some(previous) = guard.task.take() {
             previous.abort();
         }
-        *guard = Some(tokio::spawn(async move {
+        guard.task = Some(tokio::spawn(async move {
             worker.refresh(revision).await;
         }));
     }
@@ -80,6 +90,7 @@ impl Backend {
             .refresh_task
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .task
             .take();
         if let Some(handle) = handle {
             let _ = handle.await;
