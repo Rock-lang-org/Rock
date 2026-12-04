@@ -12,12 +12,12 @@ EXAMPLES=(examples/hello.rk examples/showcase.rk examples/string_utils.rk exampl
 mkdir -p "$OUT"
 export ROCK_TIME_PHASES=1
 cd "$REPO"
-"$ROCKC" --entry-file std/src/lib.rk --crate-name std --crate-type lib --no-std --no-prelude \
+"$ROCKC" --entry-file std/src/lib.rk --crate-name std --crate-type lib --no-prelude \
     --no-link --emit-llvm --output-dir "$OUT/std" --emit-object "$OUT/std/std.o" \
     --emit-artifact "$OUT/std/std.rkca" > "$OUT/std.time" 2>&1
 for ex in "${EXAMPLES[@]}"; do
     name=$(basename "$ex" .rk)
-    "$ROCKC" --entry-file "$ex" --no-std --extern-artifact std="$OUT/std/std.rkca" \
+    "$ROCKC" --entry-file "$ex" --extern-artifact std="$OUT/std/std.rkca" \
         --emit-llvm --output-dir "$OUT/$name" > "$OUT/$name.time" 2>&1
 done
 for f in "$OUT"/*.time; do echo "== $f"; cat "$f"; done
