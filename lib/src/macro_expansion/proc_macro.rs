@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, Diagnostics};
 use crate::lexer::{Span, Token};
 
-pub const PROC_MACRO_PROTOCOL_VERSION: u32 = 2;
+/// Version 3 uses length-prefixed frames over a persistent stdio connection.
+pub const PROC_MACRO_PROTOCOL_VERSION: u32 = 3;
 pub const MAX_PROC_MACRO_MESSAGE_BYTES: u64 = 1024 * 1024;
 const SHUTDOWN_GRACE_PERIOD: Duration = Duration::from_millis(50);
 
@@ -380,10 +381,12 @@ impl ProcMacroWorkerPool {
         request: &ProcMacroRequest,
         timeout: Duration,
     ) -> Result<ProcMacroResponse, String> {
-        if artifact.protocol_version != request.protocol_version {
+        if artifact.protocol_version != PROC_MACRO_PROTOCOL_VERSION
+            || request.protocol_version != PROC_MACRO_PROTOCOL_VERSION
+        {
             return Ok(ProcMacroResponse::Diagnostics {
                 messages: vec![format!(
-                    "protocol version mismatch: artifact={}, request={}",
+                    "protocol version mismatch: compiler={PROC_MACRO_PROTOCOL_VERSION}, artifact={}, request={}",
                     artifact.protocol_version, request.protocol_version
                 )],
             });

@@ -3,11 +3,6 @@ use super::*;
 const OVERSIZED_PAYLOAD_BYTES: usize = MAX_PROC_MACRO_MESSAGE_BYTES as usize + 1;
 
 #[test]
-fn proc_macro_protocol_version_tracks_enriched_request_shape() {
-    assert_eq!(PROC_MACRO_PROTOCOL_VERSION, 2);
-}
-
-#[test]
 fn proc_macro_protocol_roundtrips_request_and_response() {
     let request = ProcMacroRequest {
         protocol_version: PROC_MACRO_PROTOCOL_VERSION,
@@ -126,18 +121,18 @@ fn decode_response_rejects_oversized_payload() {
 }
 
 #[test]
-fn proc_macro_runner_rejects_protocol_version_mismatch() {
+fn proc_macro_runner_rejects_unframed_hosts_before_spawn() {
     let artifact = ProcMacroArtifact {
         artifact_format_version: crate::artifact::PRODUCT_ARTIFACT_FORMAT_VERSION,
         crate_identity: "macros".to_string(),
-        protocol_version: PROC_MACRO_PROTOCOL_VERSION,
+        protocol_version: 2,
         host_triple: "x86_64-unknown-linux-gnu".to_string(),
         executable: "/definitely/not/a/proc/macro".into(),
         capabilities: vec![ProcMacroCapability::Stdio],
         exports: Vec::new(),
     };
     let request = ProcMacroRequest {
-        protocol_version: PROC_MACRO_PROTOCOL_VERSION + 1,
+        protocol_version: PROC_MACRO_PROTOCOL_VERSION,
         compiler_version: env!("CARGO_PKG_VERSION").to_string(),
         macro_name: "make_main".to_string(),
         macro_identity: "macros::make_main".to_string(),
