@@ -231,6 +231,33 @@ fn inlay_type_hints_only_label_unannotated_bindings_in_range() {
 }
 
 #[test]
+fn aborted_refresh_holds_lock_until_blocking_work_finishes() {
+    use std::sync::{mpsc, Arc};
+    use tokio::sync::{oneshot, Mutex};
+
+    super::runtime().unwrap().block_on(async {
+        let lock = Arc::new(Mutex::new(()));
+        let guard = Arc::new(Arc::clone(&lock).lock_owned().await);
+        let (started, ready) = oneshot::channel();
+        let (release, wait) = mpsc::channel();
+        let refresh = tokio::spawn(async move {
+            super::handlers::blocking(&guard, move || {
+                started.send(()).unwrap();
+                wait.recv().unwrap();
+                Ok(())
+            })
+            .await
+        });
+        ready.await.unwrap();
+        refresh.abort();
+        assert!(refresh.await.unwrap_err().is_cancelled());
+        assert!(lock.try_lock().is_err());
+        release.send(()).unwrap();
+        drop(lock.lock().await);
+    });
+}
+
+#[test]
 fn editing_an_open_module_updates_hints_in_an_unchanged_buffer() {
     use tower_lsp::lsp_types::{
         DidChangeTextDocumentParams, DidOpenTextDocumentParams, InlayHintParams,

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 
 use rock_lib::diagnostic::{Diagnostic as RockDiagnostic, Diagnostics};
 use rock_lib::{ExternArtifactCache, SourceProvider};
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::{Mutex, OwnedMutexGuard, RwLock};
 use tokio::task::JoinHandle;
 use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
@@ -26,7 +26,7 @@ struct RefreshWorker {
     settings: Settings,
     state: Arc<RwLock<State>>,
     extern_cache: ExternArtifactCache,
-    refresh_lock: Mutex<()>,
+    refresh_lock: Arc<Mutex<()>>,
     inlay_hint_refresh: AtomicBool,
 }
 
@@ -38,7 +38,7 @@ impl Backend {
             settings,
             state: Arc::clone(&state),
             extern_cache: ExternArtifactCache::new(),
-            refresh_lock: Mutex::new(()),
+            refresh_lock: Arc::new(Mutex::new(())),
             inlay_hint_refresh: AtomicBool::new(false),
         });
         Self {
@@ -90,7 +90,7 @@ impl Backend {
 impl RefreshWorker {
     async fn refresh(&self, revision: u64) {
         tokio::time::sleep(std::time::Duration::from_millis(75)).await;
-        let lock = self.refresh_lock.lock().await;
+        let lock = Arc::new(Arc::clone(&self.refresh_lock).lock_owned().await);
         let (pending, providers) = {
             let state = self.state.read().await;
             if state.overlay_revision != revision {
@@ -113,7 +113,7 @@ impl RefreshWorker {
             if self.state.read().await.overlay_revision != revision {
                 break;
             }
-            self.refresh_document(uri, dirty_revision, &providers, &mut analyses)
+            self.refresh_document(uri, dirty_revision, &providers, &mut analyses, &lock)
                 .await;
         }
         drop(lock);
@@ -130,6 +130,7 @@ impl RefreshWorker {
         revision: u64,
         providers: &[SourceProvider],
         analyses: &mut Vec<(rock_workspace::project::AnalysisProject, AnalysisResult)>,
+        lock: &Arc<OwnedMutexGuard<()>>,
     ) {
         let Ok(path) = uri.to_file_path() else {
             return;
@@ -153,7 +154,7 @@ impl RefreshWorker {
             (None, Some(root)) => {
                 let path = path.clone();
                 let target = self.settings.target.clone();
-                blocking(move || {
+                blocking(lock, move || {
                     rock_workspace::project::resolve_analysis_project_for_source(
                         &root,
                         &path,
@@ -175,6 +176,7 @@ impl RefreshWorker {
                     &self.extern_cache,
                     project.as_ref(),
                     analyses,
+                    lock,
                 )
                 .await,
                 project,
@@ -222,10 +224,18 @@ impl RefreshWorker {
     }
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
+    lock: &Arc<OwnedMutexGuard<()>>,
     work: impl FnOnce() -> std::result::Result<T, Diagnostics> + Send + 'static,
 ) -> std::result::Result<T, Diagnostics> {
-    tokio::task::spawn_blocking(work).await.map_err(|error| {
+    // Aborting the async refresh does not cancel a running blocking closure.
+    let guard = Arc::clone(lock);
+    tokio::task::spawn_blocking(move || {
+        let _guard = guard;
+        work()
+    })
+    .await
+    .map_err(|error| {
         Diagnostics(vec![RockDiagnostic::for_internal(format!(
             "language analysis task failed: {error}"
         ))])
@@ -239,6 +249,7 @@ async fn analyze_target(
     extern_cache: &ExternArtifactCache,
     project: Option<&rock_workspace::project::AnalysisProject>,
     analyses: &mut Vec<(rock_workspace::project::AnalysisProject, AnalysisResult)>,
+    lock: &Arc<OwnedMutexGuard<()>>,
 ) -> AnalysisResult {
     if let Some(project) = project {
         if let Some((_, analysis)) = analyses.iter().find(|(target, _)| target == project) {
@@ -260,9 +271,10 @@ async fn analyze_target(
         .collect();
     let config = analysis_config(path, providers, settings, project);
     let extern_cache = extern_cache.clone();
-    let analysis =
-        blocking(move || rock_lib::analyze_with_extern_cache(&config, &extern_cache).map(Arc::new))
-            .await;
+    let analysis = blocking(lock, move || {
+        rock_lib::analyze_with_extern_cache(&config, &extern_cache).map(Arc::new)
+    })
+    .await;
     if let Some(project) = project {
         analyses.push((project.clone(), analysis.clone()));
     }
