@@ -757,7 +757,7 @@ main = !->
     map.insert 15, 150
     map.insert 23, 230
     map.insert (-1), 10
-    map.grow (sizeof &0), (sizeof &0)
+    map.reserve 100
     map.len!.println!
     show_entry &map, 7
     show_entry &map, 15

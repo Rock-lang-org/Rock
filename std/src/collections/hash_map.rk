@@ -1,279 +1,541 @@
-// HashMap[K, V] - open-addressed hash table with linear probing.
+// HashMap K, V - a hash map in the style of Rust's SwissTable (hashbrown).
+//
+// `HashMap` is the public API. The slots live in the private `RawTable`, held
+// in a private field so that its slot-level methods stay out of the map's
+// interface.
+//
+// The table is a power-of-two array of slots. Every slot has a one-byte
+// control tag and room for one `(key, value)` entry:
+//
+//   EMPTY    (255) holds nothing; a probe for a key stops here
+//   DELETED  (128) tombstone left by a removal; probes continue past it
+//   0..=127        holds an entry; the tag is the top 7 bits of its hash
+//
+// Probing is linear from the slot picked by the low bits of the hash.
+// Lookups compare tags first and only read the keys whose tag matches, so a
+// miss almost never touches a key. The table grows before EMPTY slots drop
+// under a quarter of it, which keeps probe runs short and guarantees that
+// every probe ends.
 
 > std::control::option::Option
-> std::mem::alloc::require_non_zero_size
+> std::control::control_flow::ControlFlow
+> std::cmp::eq::Eq
+> std::hash::Hash
+> std::clone::Clone
+> std::show::Show
+> std::string::owned::String
 > std::mem::alloc::checked_add_i64
 > std::mem::alloc::checked_mul_i64
-> std::mem::utils::sizeof
-> std::hash::Hash
-> std::cmp::eq::Eq
 > std::mem::drop::Drop
 > std::mem::drop::drop_in_place
 > std::mem::raw_buffer::RawBuffer
-
-hash_map_bucket_index: I64 -> I64 -> I64
-hash_map_bucket_index = hash, cap ->
-    idx = hash % cap
-    if idx < 0
-        idx + cap
-    else
-        idx
+> std::mem::utils::sizeof_pointee
+> std::functional::callable::FnMut
+> std::functional::callable::FnOnce
+> std::functional::foldable::FoldableValue
 
 < struct HashMap K, V
-    hashes: RawBuffer I64
-    occupied: RawBuffer Bool
-    keys: RawBuffer K
-    values: RawBuffer V
-    raw_len: I64
-    raw_cap: I64
+    table: RawTable K, V
+
+impl HashMap K, V
+    new: () -> HashMap K, V
+    new = -> HashMap::with_capacity 0
+
+    // A map that holds `capacity` entries before it reallocates.
+    with_capacity: I64 -> HashMap K, V
+    with_capacity = capacity -> HashMap
+        table: RawTable::with_buckets (buckets_for capacity)
+
+    @len: I64
+    @len = -> self.table.len!
+
+    @is_empty: Bool
+    @is_empty = -> self.len! == 0
+
+    // Entries the map holds without reallocating.
+    @capacity: I64
+    @capacity = -> self.table.capacity!
+
+    // Borrows every entry, in unspecified order.
+    @iter: Iter K, V
+    @iter = -> Iter::of &self.table
+
+    @keys: Keys K, V
+    @keys = -> Keys::of self.iter!
+
+    @values: Values K, V
+    @values = -> Values::of self.iter!
+
+    // Drops every entry and keeps the allocation.
+    ^@clear: ()
+    ^@clear = -> self.table.clear!
 
 impl HashMap K, V where K: Hash, K: Eq
-    @len = -> self.raw_len
-
-    ^@grow: I64 -> I64 -> ()
-    ^@grow = key_size, value_size ->
-        require_non_zero_size key_size
-        require_non_zero_size value_size
-
-        old_hashes = self.hashes.ptr!
-        old_occupied = self.occupied.ptr!
-        old_keys = self.keys.ptr!
-        old_values = self.values.ptr!
-        old_cap = self.raw_cap
-
-        new_cap = if old_cap == 0
-            8
-        else
-            checked_mul_i64 old_cap, 2
-
-        new_hashes: RawBuffer I64 = unsafe RawBuffer::with_capacity (sizeof &0), new_cap
-        new_occupied: RawBuffer Bool = unsafe RawBuffer::with_capacity (sizeof &true), new_cap
-        new_keys: RawBuffer K = unsafe RawBuffer::with_capacity key_size, new_cap
-        new_values: RawBuffer V = unsafe RawBuffer::with_capacity value_size, new_cap
-        mut new_hashes_ptr = new_hashes.ptr!
-        mut new_occupied_ptr = new_occupied.ptr!
-        new_keys_ptr = new_keys.ptr!
-        new_values_ptr = new_values.ptr!
-
-        i = 0 as I64
-        while i < new_cap
-            unsafe new_occupied_ptr[i] = false
-            i = i + 1
-
-        new_len = 0 as I64
-
-        i = 0 as I64
-        while i < old_cap
-            if unsafe old_occupied[i]
-                old_hash = unsafe old_hashes[i]
-                old_key = unsafe *(old_keys + i)
-                old_value = unsafe *(old_values + i)
-                start = hash_map_bucket_index old_hash, new_cap
-                j = 0 as I64
-                done = false
-                target_idx = 0 as I64
-                while !done && j < new_cap
-                    idx = (start + j) % new_cap
-                    if unsafe new_occupied_ptr[idx]
-                        j = j + 1
-                    else
-                        target_idx = idx
-                        done = true
-                unsafe new_hashes_ptr[target_idx] = old_hash
-                unsafe new_occupied_ptr[target_idx] = true
-                unsafe *(new_keys_ptr + target_idx) = old_key
-                unsafe *(new_values_ptr + target_idx) = old_value
-                new_len = new_len + 1
-            i = i + 1
-
-        self.hashes = new_hashes
-        self.occupied = new_occupied
-        self.keys = new_keys
-        self.values = new_values
-        self.raw_len = new_len
-        self.raw_cap = new_cap
-
-    ^@insert: K -> V -> ()
-    ^@insert = key, value ->
-        next_len = checked_add_i64 self.raw_len, 1
-        if self.raw_cap == 0 || (checked_mul_i64 next_len, 4) > (checked_mul_i64 self.raw_cap, 3)
-            key_size = sizeof &key
-            value_size = sizeof &value
-            require_non_zero_size key_size
-            require_non_zero_size value_size
-
-            old_hashes = self.hashes.ptr!
-            old_occupied = self.occupied.ptr!
-            old_keys = self.keys.ptr!
-            old_values = self.values.ptr!
-            old_cap = self.raw_cap
-
-            new_cap = if old_cap == 0
-                8
-            else
-                checked_mul_i64 old_cap, 2
-
-            new_hashes: RawBuffer I64 = unsafe RawBuffer::with_capacity (sizeof &0), new_cap
-            new_occupied: RawBuffer Bool = unsafe RawBuffer::with_capacity (sizeof &true), new_cap
-            new_keys: RawBuffer K = unsafe RawBuffer::with_capacity key_size, new_cap
-            new_values: RawBuffer V = unsafe RawBuffer::with_capacity value_size, new_cap
-            mut new_hashes_ptr = new_hashes.ptr!
-            mut new_occupied_ptr = new_occupied.ptr!
-            new_keys_ptr = new_keys.ptr!
-            new_values_ptr = new_values.ptr!
-
-            grow_i = 0 as I64
-            while grow_i < new_cap
-                unsafe new_occupied_ptr[grow_i] = false
-                grow_i = grow_i + 1
-
-            new_len = 0 as I64
-            grow_i = 0 as I64
-            while grow_i < old_cap
-                if unsafe old_occupied[grow_i]
-                    old_hash = unsafe old_hashes[grow_i]
-                    old_key = unsafe *(old_keys + grow_i)
-                    old_value = unsafe *(old_values + grow_i)
-                    start = hash_map_bucket_index old_hash, new_cap
-                    j = 0 as I64
-                    grow_done = false
-                    target_idx = 0 as I64
-                    while !grow_done && j < new_cap
-                        idx = (start + j) % new_cap
-                        if unsafe new_occupied_ptr[idx]
-                            j = j + 1
-                        else
-                            target_idx = idx
-                            grow_done = true
-                    unsafe new_hashes_ptr[target_idx] = old_hash
-                    unsafe new_occupied_ptr[target_idx] = true
-                    unsafe *(new_keys_ptr + target_idx) = old_key
-                    unsafe *(new_values_ptr + target_idx) = old_value
-                    new_len = new_len + 1
-                grow_i = grow_i + 1
-
-            self.hashes = new_hashes
-            self.occupied = new_occupied
-            self.keys = new_keys
-            self.values = new_values
-            self.raw_len = new_len
-            self.raw_cap = new_cap
-
-        mut hashes_ptr = self.hashes.ptr!
-        mut occupied_ptr = self.occupied.ptr!
-        keys_ptr = self.keys.ptr!
-        values_ptr = self.values.ptr!
-        hash = key.hash!
-        cap: I64 = self.raw_cap
-        start = hash_map_bucket_index hash, cap
-        i = 0 as I64
-        done = false
-        target_idx = 0 as I64
-        found_existing = false
-
-        while !done && i < cap
-            idx = (start + i) % cap
-            if unsafe occupied_ptr[idx]
-                if (unsafe hashes_ptr[idx]) == hash
-                    stored_key = unsafe &keys_ptr[idx]
-                    if *stored_key == key
-                        target_idx = idx
-                        found_existing = true
-                        done = true
-            else
-                target_idx = idx
-                done = true
-            i = i + 1
-
-        if found_existing
-            unsafe drop_in_place (values_ptr + target_idx)
-            unsafe *(values_ptr + target_idx) = value
-        else
-            unsafe hashes_ptr[target_idx] = hash
-            unsafe occupied_ptr[target_idx] = true
-            unsafe *(keys_ptr + target_idx) = key
-            unsafe *(values_ptr + target_idx) = value
-            self.raw_len = next_len
-
     @get: &K -> Option &V
-    @get = key ->
-        if self.raw_cap == 0
-            Option::None
-        else
-            hashes_ptr = self.hashes.ptr!
-            occupied_ptr = self.occupied.ptr!
-            keys_ptr = self.keys.ptr!
-            values_ptr = self.values.ptr!
-            hash = key.hash!
-            start = hash_map_bucket_index hash, self.raw_cap
-            i = 0 as I64
-            found = false
-            result = Option::None
+    @get = key -> self.get_key_value key .map (entry -> entry.1)
 
-            while !found && i < self.raw_cap
-                idx = (start + i) % self.raw_cap
-                if unsafe occupied_ptr[idx]
-                    if (unsafe hashes_ptr[idx]) == hash
-                        stored_key = unsafe &keys_ptr[idx]
-                        if *stored_key == *key
-                            result = Option::Some (unsafe &values_ptr[idx])
-                            found = true
-                else
-                    found = true
-                i = i + 1
+    @get_key_value: &K -> Option (&K, &V)
+    @get_key_value = key ->
+        match self.table.find key
+            Option::Some slot => Option::Some (self.table.entry_at slot)
+            Option::None => Option::None
 
-            result
+    ^@get_mut: &K -> Option &mut V
+    ^@get_mut = key ->
+        match self.table.find key
+            Option::Some slot => Option::Some (self.table.value_at_mut slot)
+            Option::None => Option::None
 
     @contains_key: &K -> Bool
-    @contains_key = key ->
-        if self.raw_cap == 0
-            false
+    @contains_key = key -> self.table.find key .is_some!
+
+    // Inserts the entry. When the key is already present its value is
+    // replaced and returned; the stored key is kept and `key` is dropped.
+    ^@insert: K -> V -> Option V
+    ^@insert = key, value ->
+        match self.table.locate &key
+            Probe::Found slot => Option::Some (self.table.replace_value slot, value)
+            Probe::Vacant slot, hash =>
+                self.table.occupy slot, hash, (key, value)
+                Option::None
+
+    // The value under `key`, inserting `make!` first when the key is absent.
+    ^@get_or_insert_with: K -> F -> &mut V where F: FnOnce (), V
+    ^@get_or_insert_with = key, make ->
+        slot = match self.table.locate &key
+            Probe::Found found => found
+            Probe::Vacant vacant, hash =>
+                self.table.occupy vacant, hash, (key, make!)
+                vacant
+        self.table.value_at_mut slot
+
+    ^@get_or_insert: K -> V -> &mut V
+    ^@get_or_insert = key, default -> self.get_or_insert_with key, (-> default)
+
+    ^@remove: &K -> Option V
+    ^@remove = key -> self.remove_entry key .map (entry -> entry.1)
+
+    ^@remove_entry: &K -> Option (K, V)
+    ^@remove_entry = key ->
+        match self.table.find key
+            Option::Some slot => Option::Some (self.table.take slot)
+            Option::None => Option::None
+
+    // Keeps only the entries for which `keep` returns true.
+    ^@retain: P -> () where P: FnMut (&K, &mut V), Bool
+    ^@retain = keep -> self.table.retain keep
+
+    // Makes room for `additional` more entries without reallocating.
+    ^@reserve: I64 -> ()
+    ^@reserve = additional -> self.table.reserve additional
+
+    // Releases the capacity the entries do not need.
+    ^@shrink_to_fit: ()
+    ^@shrink_to_fit = ->
+        buckets = buckets_for self.len!
+        if buckets < self.table.slot_count!
+            self.table.resize buckets
+
+impl Clone for HashMap K, V where K: Clone, V: Clone
+    @clone = -> HashMap
+        table: self.table.clone!
+
+// `{key: value, ...}` in iteration order.
+impl Show for HashMap K, V where K: Show, V: Show
+    @show = ->
+        mut out = String::from "{"
+        for (key, value) in self.iter!
+            if out.len! > 1
+                out.push_str ", "
+            shown_key = key.show!
+            shown_value = value.show!
+            out.push_str shown_key.as_str!
+            out.push_str ": "
+            out.push_str shown_value.as_str!
+        out.push_str "}"
+        out
+
+// `for (key, value) in &map` borrows each entry.
+impl FoldableValue (&K, &V) for &HashMap K, V
+    ~@try_fold = step, initial -> self.iter!.try_fold step, initial
+
+// `for (key, value) in map` moves each entry out. Entries left behind by a
+// `break` are dropped with the map.
+impl FoldableValue (K, V) for HashMap K, V
+    ~@try_fold = step, initial -> self.table.try_fold step, initial
+
+// Entries a table of `buckets` slots holds before it grows: 3/4 of it.
+max_load: I64 -> I64
+max_load = buckets -> buckets - buckets / 4
+
+// Smallest slot count that holds `capacity` entries: 0 for none, otherwise a
+// power of two of at least 4.
+buckets_for: I64 -> I64
+buckets_for = capacity -> if capacity <= 0 then 0 else buckets_from 4, capacity
+
+buckets_from: I64 -> I64 -> I64
+buckets_from = buckets, capacity ->
+    if max_load buckets >= capacity
+        buckets
+    else
+        buckets_from (checked_mul_i64 buckets, 2), capacity
+
+// Where the probe for a key ended: on the slot holding it, or on the slot
+// where it belongs, together with its hash.
+enum Probe
+    Found I64
+    Vacant I64, U64
+
+// The slot table behind `HashMap`, after hashbrown's RawTable.
+//
+// Entries are only initialized under full tags; `occupy`, `take`, `resize`
+// and `try_fold` are the only methods that move entries in or out.
+struct RawTable K, V
+    ctrl: RawBuffer U8
+    slots: RawBuffer (K, V)
+    buckets: I64
+    items: I64
+    // Inserts into EMPTY slots left before the table must grow. Tombstones
+    // count against it: reusing one does not consume growth.
+    growth_left: I64
+
+impl RawTable K, V
+    // A table of `buckets` EMPTY slots; `buckets` is 0 or a power of two.
+    with_buckets: I64 -> RawTable K, V
+    with_buckets = buckets ->
+        entry_size = sizeof_pointee (0 as *(K, V))
+        mut table: RawTable K, V = RawTable K, V
+            ctrl: unsafe RawBuffer::with_capacity 1, buckets
+            slots: unsafe RawBuffer::with_capacity entry_size, buckets
+            buckets: buckets
+            items: 0
+            growth_left: 0
+        table.forget_entries!
+        table
+
+    @len: I64
+    @len = -> self.items
+
+    @slot_count: I64
+    @slot_count = -> self.buckets
+
+    @capacity: I64
+    @capacity = -> self.items + self.growth_left
+
+    ^@clear: ()
+    ^@clear = ->
+        unsafe self.drop_entries!
+        self.forget_entries!
+
+    // Marks every slot EMPTY without dropping the entries.
+    ^@forget_entries: ()
+    ^@forget_entries = ->
+        mut slot = 0
+        while slot < self.buckets
+            self.mark_empty slot
+            slot = slot + 1
+        self.items = 0
+        self.growth_left = max_load self.buckets
+
+    // Drops the entries in place and leaves their tags full: the caller
+    // must retag or free the table afterwards.
+    unsafe @drop_entries: ()
+    unsafe @drop_entries = ->
+        mut slot = 0
+        while self.items > 0 && slot < self.buckets
+            if self.is_full slot
+                unsafe drop_in_place (self.slots.ptr! + slot)
+            slot = slot + 1
+
+    // Control tags
+
+    @tag_at: I64 -> U8
+    @tag_at = slot ->
+        ctrl = self.ctrl.ptr!
+        unsafe ctrl[slot]
+
+    ^@set_tag: I64 -> U8 -> ()
+    ^@set_tag = slot, tag ->
+        mut ctrl = self.ctrl.ptr!
+        unsafe ctrl[slot] = tag
+
+    @is_full: I64 -> Bool
+    @is_full = slot -> (self.tag_at slot) < 128
+
+    @is_empty_at: I64 -> Bool
+    @is_empty_at = slot -> (self.tag_at slot) == 255
+
+    @is_deleted: I64 -> Bool
+    @is_deleted = slot -> (self.tag_at slot) == 128
+
+    ^@mark_empty: I64 -> ()
+    ^@mark_empty = slot -> self.set_tag slot, 255
+
+    ^@mark_deleted: I64 -> ()
+    ^@mark_deleted = slot -> self.set_tag slot, 128
+
+    // Entries
+
+    @entry_ptr: I64 -> *(K, V)
+    @entry_ptr = slot -> unsafe self.slots.ptr! + slot
+
+    @entry_at: I64 -> (&K, &V)
+    @entry_at = slot ->
+        slots = self.slots.ptr!
+        entry = unsafe &slots[slot]
+        (&(*entry).0, &(*entry).1)
+
+    ^@value_at_mut: I64 -> &mut V
+    ^@value_at_mut = slot ->
+        mut slots = self.slots.ptr!
+        entry = unsafe &mut slots[slot]
+        &mut (*entry).1
+
+    // The first full slot at or after `slot`.
+    @next_full: I64 -> Option I64
+    @next_full = slot ->
+        mut current = slot
+        while current < self.buckets && !(self.is_full current)
+            current = current + 1
+        if current < self.buckets then Option::Some current else Option::None
+
+// Moves each entry out, in table order.
+impl FoldableValue (K, V) for RawTable K, V
+    ~@try_fold = mut step, initial ->
+        mut table = self
+        mut state = initial
+        mut slot = 0
+        loop
+            match table.next_full slot
+                Option::Some full =>
+                    // Retag first so that dropping the table skips the entry.
+                    table.mark_empty full
+                    table.items = table.items - 1
+                    entry = unsafe *(table.entry_ptr full)
+                    match step (state, entry)
+                        ControlFlow::Continue next => state = next
+                        ControlFlow::Break result =>
+                            stopped: ControlFlow R, B = ControlFlow::Break result
+                            return stopped
+                    slot = full + 1
+                Option::None => break
+        ControlFlow::Continue state
+
+impl RawTable K, V where K: Hash, K: Eq
+    // The key's hash run through splitmix64's finalizer, which mixes every
+    // bit into both the low bits that pick the slot and the high bits of the
+    // tag. Weak hashes, like the identity hash of integers, still spread out.
+    @hash_of: &K -> U64
+    @hash_of = key ->
+        x = key.hash! as U64
+        y = (x ^ (x >> 30)).wrapping_mul (-4658895280553007687 as U64)
+        z = (y ^ (y >> 27)).wrapping_mul (-7723592293110705685 as U64)
+        z ^ (z >> 31)
+
+    @tag_for: U64 -> U8
+    @tag_for = hash -> (hash >> 57) as U8
+
+    @home: U64 -> I64
+    @home = hash -> (hash as I64) & (self.buckets - 1)
+
+    @next: I64 -> I64
+    @next = slot -> (slot + 1) & (self.buckets - 1)
+
+    @find: &K -> Option I64
+    @find = key ->
+        if self.items == 0
+            Option::None
         else
-            hashes_ptr = self.hashes.ptr!
-            occupied_ptr = self.occupied.ptr!
-            keys_ptr = self.keys.ptr!
-            hash = key.hash!
-            start = hash_map_bucket_index hash, self.raw_cap
-            i = 0 as I64
-            found = false
-            result = false
+            match self.probe (self.hash_of key), key
+                Probe::Found slot => Option::Some slot
+                Probe::Vacant _, _ => Option::None
 
-            while !found && i < self.raw_cap
-                idx = (start + i) % self.raw_cap
-                if unsafe occupied_ptr[idx]
-                    if (unsafe hashes_ptr[idx]) == hash
-                        stored_key = unsafe &keys_ptr[idx]
-                        if *stored_key == *key
-                            result = true
-                            found = true
-                else
-                    found = true
-                i = i + 1
+    // Like `find`, but first makes room for one more entry so that a vacant
+    // result can be occupied right away.
+    ^@locate: &K -> Probe
+    ^@locate = key ->
+        self.reserve 1
+        self.probe (self.hash_of key), key
 
-            result
+    // Follows the probe sequence of `hash` until it meets `key` or an EMPTY
+    // slot; a vacant result prefers the first tombstone seen on the way.
+    // The table must be allocated.
+    @probe: U64 -> &K -> Probe
+    @probe = hash, key ->
+        tag = self.tag_for hash
+        mut slot = self.home hash
+        mut tombstone = -1
+        while !(self.is_empty_at slot) && !(self.holds slot, tag, key)
+            if tombstone < 0 && self.is_deleted slot
+                tombstone = slot
+            slot = self.next slot
+        if !(self.is_empty_at slot)
+            Probe::Found slot
+        else if tombstone < 0
+            Probe::Vacant slot, hash
+        else
+            Probe::Vacant tombstone, hash
 
-    new = ->
-        hashes: RawBuffer I64 = RawBuffer::new!
-        occupied: RawBuffer Bool = RawBuffer::new!
-        keys: RawBuffer K = RawBuffer::new!
-        values: RawBuffer V = RawBuffer::new!
-        HashMap K, V
-            hashes: hashes
-            occupied: occupied
-            keys: keys
-            values: values
-            raw_len: 0
-            raw_cap: 0
+    @holds: I64 -> U8 -> &K -> Bool
+    @holds = slot, tag, key -> (self.tag_at slot) == tag && *key == *(self.entry_at slot).0
 
-impl Drop for HashMap K, V
+    // First slot without an entry on the probe sequence of `hash`. Only for
+    // keys known to be absent, such as while rehashing.
+    @vacant_slot: U64 -> I64
+    @vacant_slot = hash ->
+        mut slot = self.home hash
+        while self.is_full slot
+            slot = self.next slot
+        slot
+
+    // Stores a new entry in a vacant `slot`.
+    ^@occupy: I64 -> U64 -> (K, V) -> ()
+    ^@occupy = slot, hash, entry ->
+        if self.is_empty_at slot
+            self.growth_left = self.growth_left - 1
+        tag = self.tag_for hash
+        self.set_tag slot, tag
+        unsafe *(self.entry_ptr slot) = entry
+        self.items = self.items + 1
+
+    // Moves the entry out of a full `slot`.
+    ^@take: I64 -> (K, V)
+    ^@take = slot ->
+        // A probe only passes a slot to reach the next one. When the next one
+        // is EMPTY no probe goes further, so no tombstone is needed.
+        if self.is_empty_at (self.next slot)
+            self.mark_empty slot
+            self.growth_left = self.growth_left + 1
+        else
+            self.mark_deleted slot
+        self.items = self.items - 1
+        unsafe *(self.entry_ptr slot)
+
+    ^@replace_value: I64 -> V -> V
+    ^@replace_value = slot, value ->
+        entry = self.entry_ptr slot
+        (key, old) = unsafe *entry
+        unsafe *entry = (key, value)
+        old
+
+    ^@retain: P -> () where P: FnMut (&K, &mut V), Bool
+    ^@retain = mut keep ->
+        for slot in 0..self.buckets
+            if self.is_full slot
+                entry = self.entry_ptr slot
+                if !(keep (unsafe &(*entry).0, unsafe &mut (*entry).1))
+                    // Bound so that it drops here: a discarded `if` value
+                    // would be leaked.
+                    _removed = self.take slot
+
+    ^@reserve: I64 -> ()
+    ^@reserve = additional ->
+        if additional > self.growth_left
+            needed = checked_add_i64 self.items, additional
+            load = max_load self.buckets
+            // Grow to at least the next size, unless tombstones rather than
+            // entries filled the table: then rehash in place.
+            target = if needed > load then needed else load + 1
+            buckets = if needed <= load / 2 then self.buckets else buckets_for target
+            self.resize buckets
+
+    // Moves every entry into a fresh table of `buckets` slots, which also
+    // clears the tombstones.
+    ^@resize: I64 -> ()
+    ^@resize = buckets ->
+        mut table: RawTable K, V = RawTable::with_buckets buckets
+        mut slot = 0
+        while slot < self.buckets
+            if self.is_full slot
+                // Retag first so that dropping the old table skips the entry.
+                self.mark_empty slot
+                entry = unsafe *(self.entry_ptr slot)
+                hash = self.hash_of &entry.0
+                vacant = table.vacant_slot hash
+                table.occupy vacant, hash, entry
+            slot = slot + 1
+        *self = table
+
+impl Drop for RawTable K, V
     ~@drop = ->
-        occupied_ptr = self.occupied.ptr!
-        values_ptr = self.values.ptr!
-        keys_ptr = self.keys.ptr!
-        i = 0 as I64
-        while i < self.raw_cap
-            if unsafe occupied_ptr[i]
-                unsafe drop_in_place (values_ptr + i)
-                unsafe drop_in_place (keys_ptr + i)
-            i = i + 1
+        unsafe self.drop_entries!
         return
+
+// Clones every entry into the same slot: no rehashing.
+impl Clone for RawTable K, V where K: Clone, V: Clone
+    @clone = ->
+        mut copy: RawTable K, V = RawTable::with_buckets self.buckets
+        for slot in 0..self.buckets
+            copy.set_tag slot, (self.tag_at slot)
+            if self.is_full slot
+                entry = self.entry_at slot
+                unsafe *(copy.entry_ptr slot) = (entry.0.clone!, entry.1.clone!)
+        copy.items = self.items
+        copy.growth_left = self.growth_left
+        copy
+
+// Borrowing iterator over a map's entries.
+< struct Iter K, V
+    table: &RawTable K, V
+    slot: I64
+
+impl Iter K, V
+    of: &RawTable K, V -> Iter K, V
+    of = table -> Iter
+        table: table
+        slot: 0
+
+    ^@next: Option (&K, &V)
+    ^@next = ->
+        match self.table.next_full self.slot
+            Option::Some slot =>
+                self.slot = slot + 1
+                Option::Some (self.table.entry_at slot)
+            Option::None => Option::None
+
+impl FoldableValue (&K, &V) for Iter K, V
+    ~@try_fold = mut step, initial ->
+        mut entries = self
+        mut state = initial
+        loop
+            match entries.next!
+                Option::Some entry =>
+                    match step (state, entry)
+                        ControlFlow::Continue next => state = next
+                        ControlFlow::Break result =>
+                            stopped: ControlFlow R, B = ControlFlow::Break result
+                            return stopped
+                Option::None => break
+        ControlFlow::Continue state
+
+// Borrowing iterator over a map's keys.
+< struct Keys K, V
+    entries: Iter K, V
+
+impl Keys K, V
+    of: Iter K, V -> Keys K, V
+    of = entries -> Keys
+        entries: entries
+
+    ^@next: Option &K
+    ^@next = -> self.entries.next! .map (entry -> entry.0)
+
+impl FoldableValue &K for Keys K, V
+    ~@try_fold = mut step, initial ->
+        self.entries.try_fold (pair -> step (pair.0, (pair.1).0)), initial
+
+// Borrowing iterator over a map's values.
+< struct Values K, V
+    entries: Iter K, V
+
+impl Values K, V
+    of: Iter K, V -> Values K, V
+    of = entries -> Values
+        entries: entries
+
+    ^@next: Option &V
+    ^@next = -> self.entries.next! .map (entry -> entry.1)
+
+impl FoldableValue &V for Values K, V
+    ~@try_fold = mut step, initial ->
+        self.entries.try_fold (pair -> step (pair.0, (pair.1).1)), initial

@@ -291,7 +291,7 @@ The concrete methods above are the supported everyday `Vec` surface. Higher-kind
 
 ## `HashMap K, V`
 
-`HashMap K, V` requires `Hash` and `Eq` for keys. The current map supports construction, length, insertion, checked lookup, and key containment.
+`HashMap K, V` requires `Hash` and `Eq` for keys. Lookups borrow the probe key, so the caller keeps it.
 
 ```rock
 main = !->
@@ -312,7 +312,43 @@ main = !->
     scores.len!.println!
 ```
 
-The output is `true`, `false`, `100`, `200`, and `2`. `ten`, `twenty`, and `thirty` are borrowed as probe keys, so the caller retains ownership. The implementation uses open addressing and grows near a 75 percent load factor. Removal, iteration, entry APIs, and configurable hashers are not currently public.
+The output is `true`, `false`, `100`, `200`, and `2`.
+
+`insert` returns the value it replaced, if any; the map keeps the key it already stores. `remove` hands the value back, `get_mut` lends it mutably, and `get_or_insert` returns the value under a key after inserting a default for a missing one:
+
+```rock
+main = !->
+    mut counts = HashMap::new!
+    for word in ["red", "blue", "red"]
+        count = counts.get_or_insert word, 0
+        *count = *count + 1
+    red = "red"
+    blue = "blue"
+    counts.insert "blue", 5 .println!
+    counts.remove &red .println!
+    counts.get &blue .map (count -> *count) .println!
+    counts.len!.println!
+```
+
+The output is `Some(1)`, `Some(2)`, `Some(5)`, and `1` on separate lines. `get_or_insert_with` takes a function instead of a value and only calls it when the key is missing.
+
+Other methods: `get_key_value`, `remove_entry`, `is_empty`, `clear`, and `retain`, which keeps the entries for which a callback on `(&key, &mut value)` returns true. `with_capacity`, `capacity`, `reserve`, and `shrink_to_fit` control the allocation. `clone!` and `show!` are available when the keys and values implement `Clone` or `Show`.
+
+`for (key, value) in &map` borrows every entry, and `map.keys!` and `map.values!` borrow one side. `for (key, value) in map` consumes the map and moves the entries out. The order is unspecified and may change when the map grows. `iter!`, `keys!`, and `values!` also return cursors with a `next!` method.
+
+```rock
+main = !->
+    mut squares = HashMap::new!
+    for n in 1..=4
+        squares.insert n, n * n
+    squares.retain (entry -> *entry.0 % 2 == 0)
+    mut total = 0
+    for (n, square) in &squares
+        total = total + *n * *square
+    total.println!
+```
+
+The output is `72`: only `2` and `4` remain, and `2 * 4 + 4 * 16` is `72`. The map is a SwissTable in the style of Rust's: a power-of-two table with one control byte per slot, linear probing, and growth at 3/4 load. The map mixes the key's `Hash` value before use, so a plain hash such as the identity of an integer is fine. `HashMap K, ()` works as a set. Configurable hashers are not currently available.
 
 ## `Box T`
 
@@ -386,4 +422,4 @@ The output is `shared` twice. Both `Arc` values point at the same owned string; 
 
 ## Current resource limits
 
-Regression tests cover `Vec` and `HashMap` element cleanup during destruction, replacement, and growth. Zero-sized `Vec` elements and `HashMap` keys or values are still rejected on insertion. Treat the prototype's resource behavior as an explicit current limit, not as a production boundary for long-running memory-heavy programs.
+Regression tests cover `Vec` element cleanup during destruction, replacement, and growth, and `HashMap` cleanup during destruction, replacement, removal, growth, and consuming iteration. Zero-sized `Vec` elements are still rejected on insertion; `HashMap` accepts zero-sized keys and values. Treat the prototype's resource behavior as an explicit current limit, not as a production boundary for long-running memory-heavy programs.

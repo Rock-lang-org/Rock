@@ -78,6 +78,15 @@ impl Traversable for Option
                 G::pure none
 
 impl Option T
+    @is_some: Bool
+    @is_some = ->
+        match self
+            Option::Some _ => true
+            Option::None => false
+
+    @is_none: Bool
+    @is_none = -> !self.is_some!
+
     ~@and_then: (T -> Option U) -> Option U
     ~@map: (T -> U) -> Option U
     ~@inspect: (&T -> U) -> Option T
