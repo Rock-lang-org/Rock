@@ -1,5 +1,6 @@
 /target
 /build
+/benches/*/build/
 /docs/book/
 /docs/.deps/
 /docs/plans/
