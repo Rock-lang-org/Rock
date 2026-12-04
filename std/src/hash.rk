@@ -1,4 +1,7 @@
 // Hash trait - provides stable integer hashes for hash-table keys.
+//
+// A hash only has to be equal for equal values: `HashMap` mixes it before use,
+// so cheap hashes such as the identity of an integer are fine.
 
 < trait Hash
     @hash: I64
@@ -9,25 +12,37 @@ impl Hash for I64
 impl Hash for I32
     @hash = -> *self as I64
 
+impl Hash for I16
+    @hash = -> *self as I64
+
+impl Hash for I8
+    @hash = -> *self as I64
+
+impl Hash for U64
+    @hash = -> *self as I64
+
+impl Hash for U32
+    @hash = -> *self as I64
+
+impl Hash for U16
+    @hash = -> *self as I64
+
+impl Hash for U8
+    @hash = -> *self as I64
+
 impl Hash for Bool
-    @hash = ->
-        if *self
-            1
-        else
-            0
+    @hash = -> if *self then 1 else 0
 
 impl Hash for Char
     @hash = -> *self as I64
 
+impl Hash for ()
+    @hash = -> 0
+
+// 64-bit FNV-1a over the UTF-8 bytes.
 impl Hash for &Str
     @hash = ->
-        value = *self
-        ptr = value.as_ptr!
-        len = value.len!
-        h = 5381
-        i = 0
-        while i < len
-            byte = unsafe ptr[i]
-            h = ((h * 33) + (byte as I64)) % 2147483647
-            i = i + 1
-        h
+        mut hash = -3750763034362895579 as U64
+        for byte in self.as_bytes!
+            hash = (hash ^ (*byte as U64)).wrapping_mul 1099511628211
+        hash as I64
