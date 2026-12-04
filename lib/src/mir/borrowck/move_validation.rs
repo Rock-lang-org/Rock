@@ -26,7 +26,12 @@ impl<'a> MoveValidationContext<'a> {
             type_context,
             backend_contract,
             type_names,
-            direct_drop_types: backend_contract.drop_glue.keys().copied().collect(),
+            direct_drop_types: backend_contract
+                .drop_glue
+                .keys()
+                .chain(&backend_contract.polymorphic_direct_drop_types)
+                .copied()
+                .collect(),
             cleanup_cache: HashMap::new(),
         }
     }

@@ -262,6 +262,29 @@ impl<'a> MirBuilder<'a> {
             &functions,
             &mut type_context.borrow_mut(),
         );
+        if let Some(drop_id) = drop_trait_id {
+            let drop_impls: Vec<_> = program
+                .impls
+                .values()
+                .filter(|imp| imp.trait_id == Some(drop_id))
+                .collect();
+            let context = type_context.borrow();
+            for id in context.type_ids() {
+                let ty = context.type_for(id);
+                if matches!(ty, Type::Struct { .. } | Type::Enum { .. })
+                    && drop_impls.iter().any(|imp| {
+                        crate::selection::impl_receiver_pattern_substitution(
+                            imp,
+                            &ty,
+                            program.impls.values(),
+                        )
+                        .is_some()
+                    })
+                {
+                    backend_contract.polymorphic_direct_drop_types.insert(id);
+                }
+            }
+        }
 
         Ok(MirProgram {
             functions,

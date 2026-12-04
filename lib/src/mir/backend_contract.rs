@@ -169,6 +169,7 @@ pub struct MirBackendContract {
     pub projection_outputs: BTreeMap<MirProjectionKey, TypeId>,
     pub projection_traits: BTreeSet<DefId>,
     pub drop_glue: BTreeMap<TypeId, MirCallableKey>,
+    pub polymorphic_direct_drop_types: BTreeSet<TypeId>,
     pub copy_types: BTreeSet<TypeId>,
     pub polymorphic_copy_generics: BTreeMap<MirFunctionId, BTreeSet<GenericParamId>>,
     pub polymorphic_copy_types: BTreeMap<MirFunctionId, BTreeSet<TypeId>>,

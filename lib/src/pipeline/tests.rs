@@ -118,6 +118,17 @@ fn polymorphic_borrowck_inherits_copy_from_supertraits_and_trait_headers() {
 }
 
 #[test]
+fn polymorphic_borrowck_rejects_partial_move_from_generic_drop_type() {
+    let result = check_virtual_lib(
+        "lang drop\n< trait Drop\n    lang method\n    ~@drop: ()\n\
+         \n< struct Owner T\n    < value: T\n\
+         \nimpl Drop for Owner T\n    ~@drop = -> return\n\
+         \ntake_value: Owner T -> T\n< take_value = owner -> owner.value\n",
+    );
+    assert!(result.err().unwrap().to_string().contains("implements Drop"));
+}
+
+#[test]
 fn polymorphic_borrowck_checks_uninstantiated_generic_impl_methods() {
     let bad = check_virtual_lib(
         "< struct Holder T\n    < value: T\n\nimpl Holder T\n    @pair_other: U -> (U, U)\n    @pair_other = x -> (x, x)\n",
