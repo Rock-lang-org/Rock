@@ -164,6 +164,16 @@ impl FoldableValue (&K, &V) for &HashMap K, V
 impl FoldableValue (K, V) for HashMap K, V
     ~@try_fold = step, initial -> self.table.try_fold step, initial
 
+// The two multipliers of the splitmix64 finalizer (Steele, Lea and Flood,
+// 2014; the constants are Stafford's "Mix13"). Written as their I64 bit
+// patterns until U64 literals above I64::MAX compile (#342):
+// 0xbf58476d1ce4e5b9 and 0x94d049bb133111eb.
+splitmix_first: U64
+splitmix_first = -> -4658895280553007687 as U64
+
+splitmix_second: U64
+splitmix_second = -> -7723592293110705685 as U64
+
 // Entries a table of `buckets` slots holds before it grows: 3/4 of it.
 max_load: I64 -> I64
 max_load = buckets -> buckets - buckets / 4
@@ -328,8 +338,8 @@ impl RawTable K, V where K: Hash, K: Eq
     @hash_of: &K -> U64
     @hash_of = key ->
         x = key.hash! as U64
-        y = (x ^ (x >> 30)).wrapping_mul (-4658895280553007687 as U64)
-        z = (y ^ (y >> 27)).wrapping_mul (-7723592293110705685 as U64)
+        y = (x ^ (x >> 30)).wrapping_mul splitmix_first!
+        z = (y ^ (y >> 27)).wrapping_mul splitmix_second!
         z ^ (z >> 31)
 
     @tag_for: U64 -> U8
