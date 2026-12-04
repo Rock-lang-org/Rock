@@ -14,7 +14,7 @@ use crate::mir::{
 };
 use crate::type_context::{TypeContext, TypeView};
 use crate::types::{GenericParamId, Type};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 fn test_type_id(type_context: &mut TypeContext, ty: Type) -> crate::ids::TypeId {
     type_context.intern_type(&ty)
