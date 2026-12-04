@@ -108,6 +108,16 @@ fn polymorphic_borrowck_accepts_uninstantiated_generic_lib_with_copy_bound() {
 }
 
 #[test]
+fn polymorphic_borrowck_inherits_copy_from_supertraits_and_trait_headers() {
+    let result = check_virtual_lib(
+        "lang copy\n< trait Copy\n\n< trait Plain where Self: Copy\n\
+         \n< trait Pair T where T: Copy\n    @pair: T -> (T, T)\n    @pair = x -> (x, x)\n\
+         \ndup: T -> (T, T) where T: Plain\n< dup = x -> (x, x)\n",
+    );
+    assert!(result.is_ok(), "{:?}", result.err());
+}
+
+#[test]
 fn polymorphic_borrowck_checks_uninstantiated_generic_impl_methods() {
     let bad = check_virtual_lib(
         "< struct Holder T\n    < value: T\n\nimpl Holder T\n    @pair_other: U -> (U, U)\n    @pair_other = x -> (x, x)\n",
