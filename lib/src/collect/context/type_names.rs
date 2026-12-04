@@ -99,6 +99,16 @@ pub(crate) fn is_known_nominal_type_name(context: &CollectContext, name: &str) -
         return true;
     }
 
+    // A submodule registers its private types only under their qualified
+    // names, so `Hidden` in `impl Bye for Hidden T` is looked up there too
+    // rather than taken for an implicit generic parameter.
+    if let Some(prefix) = context.current_module_prefix() {
+        let qualified = format!("{prefix}::{name}");
+        if context.structs.contains_key(&qualified) || context.enums.contains_key(&qualified) {
+            return true;
+        }
+    }
+
     if let Some(qualified) = context.names.import_alias(name) {
         if context.structs.contains_key(qualified) || context.enums.contains_key(qualified) {
             return true;

@@ -429,6 +429,50 @@ fn collect_resolves_source_backed_forward_sibling_trait_imports_in_impls() {
     let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
+/// Issue #339: a private struct is registered only under its qualified name,
+/// and its short name in an impl header used to become an implicit generic.
+#[test]
+fn collect_resolves_private_generic_struct_in_submodule_impl_headers() {
+    let temp_dir = canonical_temp_dir().join(format!(
+        "rock_collect_private_generic_impl_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    std::fs::create_dir_all(&temp_dir).unwrap();
+
+    let root_path = temp_dir.join("main.rk");
+    std::fs::write(
+        temp_dir.join("hm.rk"),
+        "< trait Bye\n    ~@bye: ()\n\nstruct Hidden T\n    value: T\n\nimpl Bye for Hidden T\n    ~@bye = ->\n        return\n",
+    )
+    .unwrap();
+
+    let (program, graph) = load_source_program(root_path, "< mod hm\n< hm::Bye\n", Some("demo"));
+
+    let decls =
+        collect_with_source_graph(&program, &graph, &CrateContext::new(), false, Some("demo"))
+            .expect("collection should accept a private generic struct in an impl header");
+    let bye_impl = decls
+        .items
+        .impls()
+        .values()
+        .find(|imp| imp.trait_name.as_deref() == Some("Bye"))
+        .expect("Bye impl for Hidden should be collected");
+
+    let generic_names = bye_impl
+        .type_generics
+        .iter()
+        .map(|param| param.name.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(generic_names, vec!["T"]);
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
 #[test]
 fn collect_preserves_source_backed_parent_export_references_for_nested_modules() {
     let temp_dir = canonical_temp_dir().join(format!(
