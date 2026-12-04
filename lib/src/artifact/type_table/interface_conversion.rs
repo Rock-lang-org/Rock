@@ -40,7 +40,7 @@ impl SerializedProductFunctionInterface {
             is_method: value.is_method,
             self_receiver: value.self_receiver,
             is_unsafe: value.is_unsafe,
-            reads_overflow_policy: value.reads_overflow_policy,
+            compiled_downstream: value.compiled_downstream,
             constant_arithmetic: value.constant_arithmetic.clone(),
         })
     }
@@ -63,7 +63,7 @@ impl SerializedProductFunctionInterface {
             is_method: self.is_method,
             self_receiver: self.self_receiver,
             is_unsafe: self.is_unsafe,
-            reads_overflow_policy: self.reads_overflow_policy,
+            compiled_downstream: self.compiled_downstream,
             constant_arithmetic: self.constant_arithmetic,
         })
     }

@@ -75,12 +75,17 @@ impl Monomorphizer {
             .copied()
             .filter(|id| {
                 id.crate_id == self.env.root_crate_id
-                    && (self.env.crate_kind == CrateKind::Lib
-                        || self
+                    && match self.env.crate_kind {
+                        // Shipped bodies are compiled by the crates calling them.
+                        CrateKind::Lib => !crate::hir::function_compiles_downstream(
+                            &self.env.concrete_functions[id],
+                        ),
+                        _ => self
                             .env
                             .function_names_by_id
                             .get(id)
-                            .is_some_and(|name| name == "main"))
+                            .is_some_and(|name| name == "main"),
+                    }
             })
             .collect::<Vec<_>>();
         roots.sort();
@@ -122,8 +127,12 @@ impl Monomorphizer {
             } else {
                 method.clone()
             };
-            if Self::should_register_method_instance(&resolved) {
-                self.register_impl_method_instance(imp, name, &resolved);
+            // The declared method decides whether the body ships, as it does
+            // for the artifact interface; the resolved body must be concrete.
+            if !crate::hir::function_requires_downstream_specialization(method)
+                && super::hir_types::hir_function_is_codegen_concrete(&resolved)
+            {
+                self.register_impl_method_instance(imp, name, method);
             }
         }
         let mut defaults = program

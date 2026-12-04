@@ -73,7 +73,14 @@ fn generic_params(owner: DefId, names: &[&str]) -> Vec<GenericParamDecl> {
     GenericParamDecl::type_params(owner, names.iter().copied())
 }
 
+/// Returns 5 from a loop, which keeps concrete fixtures linked from the
+/// producer's object instead of shipping as inline candidates.
 fn test_function(id: DefId, name: &str) -> HirFunction {
+    let five = HirExpr {
+        kind: HirExprKindFor::IntLiteral(5),
+        ty: Type::I64,
+        span: Span::test(),
+    };
     HirFunction {
         id,
         name: name.to_string(),
@@ -83,7 +90,10 @@ fn test_function(id: DefId, name: &str) -> HirFunction {
         ret_type: Type::I64,
         body: HirBlock {
             stmts: vec![HirStmt::Expr(HirExpr {
-                kind: HirExprKindFor::IntLiteral(5),
+                kind: HirExprKindFor::Loop(HirBlock {
+                    stmts: vec![HirStmt::Break(Some(five))],
+                    ty: Type::Unit,
+                }),
                 ty: Type::I64,
                 span: Span::test(),
             })],

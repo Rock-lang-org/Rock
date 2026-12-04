@@ -219,9 +219,11 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
         let entry_file = base.join("main.rk");
+        // The loop keeps `helper` in this object rather than shipping it as
+        // an inline candidate.
         fs::write(
             &entry_file,
-            "helper = ->\n    1\n\nmain = ->\n    helper!\n",
+            "helper = ->\n    while false\n        break\n    1\n\nmain = ->\n    helper!\n",
         )
         .unwrap();
 

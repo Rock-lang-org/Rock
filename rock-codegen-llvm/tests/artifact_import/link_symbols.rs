@@ -1,5 +1,11 @@
 use super::*;
 
+/// An exported function whose loop keeps it in its crate's object instead of
+/// shipping as an inline candidate.
+fn object_linked_function(name: &str, value: i64) -> String {
+    format!("< {name} = ->\n    while false\n        break\n    {value}\n< {name}\n")
+}
+
 #[test]
 fn test_product_artifacts_mangle_duplicate_exported_backend_symbols_by_crate() {
     let temp_dir = temp_test_dir("duplicate_exported_backend_symbols");
@@ -8,8 +14,8 @@ fn test_product_artifacts_mangle_duplicate_exported_backend_symbols_by_crate() {
     let first_artifact = temp_dir.join("first.rkca");
     let second_artifact = temp_dir.join("second.rkca");
 
-    write_crate(&first_dir, "first", "", "< helper = -> 11\n< helper\n");
-    write_crate(&second_dir, "second", "", "< helper = -> 22\n< helper\n");
+    write_crate(&first_dir, "first", "", &object_linked_function("helper", 11));
+    write_crate(&second_dir, "second", "", &object_linked_function("helper", 22));
 
     build_product_artifact(&first_dir, "first", &first_artifact, true, true);
     build_product_artifact(&second_dir, "second", &second_artifact, true, true);
@@ -61,8 +67,8 @@ fn test_product_artifacts_distinguish_separator_underscore_exported_backend_symb
     let first_artifact = temp_dir.join("foo.rkca");
     let second_artifact = temp_dir.join("foo__bar.rkca");
 
-    write_crate(&first_dir, "foo", "", "< bar__baz = -> 11\n< bar__baz\n");
-    write_crate(&second_dir, "foo__bar", "", "< baz = -> 22\n< baz\n");
+    write_crate(&first_dir, "foo", "", &object_linked_function("bar__baz", 11));
+    write_crate(&second_dir, "foo__bar", "", &object_linked_function("baz", 22));
 
     build_product_artifact(&first_dir, "foo", &first_artifact, true, true);
     build_product_artifact(&second_dir, "foo__bar", &second_artifact, true, true);

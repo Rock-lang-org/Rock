@@ -97,7 +97,7 @@ fn product_language_item_validation_rejects_missing_and_wrong_kind_roots() {
             is_method: false,
             self_receiver: None,
             is_unsafe: false,
-            reads_overflow_policy: false,
+            compiled_downstream: false,
             constant_arithmetic: None,
         },
     );

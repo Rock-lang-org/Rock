@@ -91,10 +91,20 @@ pub(super) fn mutate_program(
         .expect("mutated product fixture must satisfy accepted HIR invariants");
 }
 
+/// Returns 1 from a loop, which keeps concrete fixtures linked from the
+/// producer's object instead of shipping as inline candidates.
 pub(super) fn int_body() -> HirBlock {
+    let one = HirExpr {
+        kind: crate::hir::HirExprKindFor::IntLiteral(1),
+        ty: Type::I64,
+        span: Span::test(),
+    };
     HirBlock {
         stmts: vec![crate::hir::HirStmtFor::Expr(HirExpr {
-            kind: crate::hir::HirExprKindFor::IntLiteral(1),
+            kind: crate::hir::HirExprKindFor::Loop(HirBlock {
+                stmts: vec![crate::hir::HirStmtFor::Break(Some(one))],
+                ty: Type::Unit,
+            }),
             ty: Type::I64,
             span: Span::test(),
         })],
