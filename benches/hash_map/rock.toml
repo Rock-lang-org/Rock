@@ -1,0 +1,7 @@
+[crate]
+name = "hash_map_bench"
+version = "0.1.0"
+
+[[bin]]
+name = "hash_map_bench"
+path = "src/main.rk"

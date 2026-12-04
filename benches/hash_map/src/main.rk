@@ -1,0 +1,74 @@
+// HashMap throughput benchmark. Run from this directory:
+//
+//   rock run --release
+//
+// Each line reports CPU time and a checksum that keeps the work observable.
+
+// CPU time in microseconds (CLOCKS_PER_SEC is 1_000_000 on POSIX).
+extern clock: () -> I64
+
+report = name, start, checksum !->
+    %println name, ": ", (clock! - start) / 1000, " ms (checksum ", checksum, ")"
+
+// Inserts `n` keys spaced `stride` apart, then looks up every key and a miss
+// next to it.
+int_keys = name, n, stride !->
+    start = clock!
+    mut map = HashMap::new!
+    for i in 0..n
+        map.insert i * stride, i
+    mut sum = 0
+    for i in 0..n
+        key = i * stride
+        sum = sum + (map.get &key .map (value -> *value) .unwrap_or 0)
+        miss = key + 1
+        if map.contains_key &miss
+            sum = sum + 1
+    report name, start, sum
+
+// Many short-lived small maps: allocation, growth and lookups in cache.
+small_maps = n, rounds !->
+    start = clock!
+    mut sum = 0
+    for _ in 0..rounds
+        mut map = HashMap::new!
+        for i in 0..n
+            map.insert i * 7, i
+        for i in 0..n
+            key = i * 7
+            sum = sum + (map.get &key .map (value -> *value) .unwrap_or 0)
+    report "1k-entry maps x 1000", start, sum
+
+// A sliding window: every insert past the window removes the oldest key, so
+// the table churns through tombstones at a constant size.
+churn = n, window !->
+    start = clock!
+    mut map = HashMap::new!
+    mut sum = 0
+    for i in 0..n
+        map.insert i, i
+        if i >= window
+            old = i - window
+            sum = sum + (map.remove &old .unwrap_or 0)
+    report "sliding window 1M / 1k", start, sum
+
+string_keys = n !->
+    mut keys: Vec String = Vec::new!
+    for i in 0..n
+        keys.push (%format "key-", i)
+    start = clock!
+    mut map = HashMap::new!
+    for i in 0..n
+        map.insert keys[i].as_str!, i
+    mut sum = 0
+    for i in 0..n
+        text = keys[i].as_str!
+        sum = sum + (map.get &text .map (value -> *value) .unwrap_or 0)
+    report "200k string keys", start, sum
+
+main = !->
+    small_maps 1000, 1000
+    int_keys "1M sequential ints", 1000000, 1
+    int_keys "200k ints, stride 1024", 200000, 1024
+    churn 1000000, 1000
+    string_keys 200000
