@@ -193,7 +193,7 @@ fn product_artifact_roundtrip_preserves_complete_language_item_registry() {
                 is_method: receiver.is_some(),
                 self_receiver: receiver,
                 is_unsafe: false,
-                reads_overflow_policy: false,
+                compiled_downstream: false,
                 constant_arithmetic: None,
             },
         );

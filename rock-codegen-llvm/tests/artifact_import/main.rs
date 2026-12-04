@@ -24,6 +24,7 @@ use std_cache_key::{std_cache_compiler_stamp, std_cache_key};
 
 mod generic_bodies;
 mod harness;
+mod inline_bodies;
 mod language_items;
 mod link_symbols;
 mod providers;

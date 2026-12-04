@@ -349,6 +349,23 @@ fn process_with_crates_processes_concrete_trait_default_body_before_registration
     let trait_id = DefId::new(CrateId(0), LocalDefId(61));
     let method_id = DefId::new(CrateId(0), LocalDefId(62));
     let mut default_method = concrete_function(method_id, "default_value", Type::I32);
+    // The trailing loop keeps the default a library root instead of an
+    // inline candidate that only ships to consumers.
+    let idle_loop = HirStmt::Expr(HirExpr {
+        kind: HirExprKind::While {
+            condition: Box::new(HirExpr {
+                kind: HirExprKind::BoolLiteral(false),
+                ty: Type::Bool,
+                span: Span::test(),
+            }),
+            body: HirBlock {
+                stmts: Vec::new(),
+                ty: Type::Unit,
+            },
+        },
+        ty: Type::Unit,
+        span: Span::test(),
+    });
     default_method.body = HirBlock {
         stmts: vec![HirStmt::Return(Some(HirExpr {
             kind: HirExprKind::Call(
@@ -369,7 +386,7 @@ fn process_with_crates_processes_concrete_trait_default_body_before_registration
             ),
             ty: Type::I32,
             span: Span::test(),
-        }))],
+        })), idle_loop],
         ty: Type::I32,
     };
     let trait_def = crate::hir::HirTraitFor::<crate::hir::AcceptedHir> {

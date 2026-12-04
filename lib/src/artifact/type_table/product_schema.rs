@@ -125,7 +125,7 @@ pub(in crate::artifact) struct SerializedProductFunctionInterface {
     pub is_method: bool,
     pub self_receiver: Option<crate::types::ReceiverMode>,
     pub is_unsafe: bool,
-    pub reads_overflow_policy: bool,
+    pub compiled_downstream: bool,
     pub constant_arithmetic: Option<crate::artifact::ArithmeticSummary>,
 }
 

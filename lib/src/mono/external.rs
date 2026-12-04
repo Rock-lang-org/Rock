@@ -192,7 +192,7 @@ impl Monomorphizer {
                     let Some(raw_func) = dep.metadata().interface().functions.get(&id) else {
                         continue;
                     };
-                    if raw_func.reads_overflow_policy
+                    if raw_func.compiled_downstream
                         || dep.bodies().providers().generic_function(id).is_some()
                     {
                         return None;
@@ -240,7 +240,7 @@ impl Monomorphizer {
                     else {
                         continue;
                     };
-                    if raw_method.reads_overflow_policy {
+                    if raw_method.compiled_downstream {
                         return None;
                     }
                     let Some(hir_imp) = dep.metadata().interface().impl_item(raw_imp.id) else {
@@ -284,7 +284,7 @@ impl Monomorphizer {
                 .functions
                 .get(&func.id)
                 .is_some_and(|raw| {
-                    !raw.reads_overflow_policy && dep.imported_function_symbol(name, func).is_some()
+                    !raw.compiled_downstream && dep.imported_function_symbol(name, func).is_some()
                 })
         })
     }
@@ -426,7 +426,7 @@ impl Monomorphizer {
                     .unwrap_or(&func.name)
                     .to_string();
                 if func.generic_params.is_empty() && hir_function_is_codegen_concrete(func) {
-                    // Shipped only for its overflow policy: compile it here.
+                    // Shipped for its overflow policy or for inlining: compile it here.
                     self.register_concrete_function(provider_name, func.clone());
                 } else {
                     self.register_external_generic_function(provider_name, func.clone());

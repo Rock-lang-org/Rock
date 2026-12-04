@@ -15,12 +15,13 @@ pub(crate) fn hir_function_signature_is_codegen_concrete<P: HirPhase>(
         && hir_type_is_codegen_concrete(&function.ret_type)
 }
 
-/// Generic bodies and bodies reading `~OverflowChecks!` are compiled by each
-/// consumer instead of being linked from the producer's object.
+/// Generic bodies, bodies reading `~OverflowChecks!` and small bodies worth
+/// inlining are compiled by each consumer instead of being linked from the
+/// producer's object.
 pub(crate) fn function_requires_downstream_specialization<P: HirPhase>(
     function: &HirFunctionFor<P>,
 ) -> bool {
-    !function.generic_params.is_empty() || super::function_reads_overflow_policy(function)
+    !function.generic_params.is_empty() || super::function_compiles_downstream(function)
 }
 
 pub(crate) fn function_is_object_provided_candidate<P: HirPhase>(

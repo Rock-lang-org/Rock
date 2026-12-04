@@ -27,6 +27,23 @@ impl Monomorphizer {
         self.env.concrete_functions.get(&id).cloned()
     }
 
+    /// A dependency shipped this body for every consumer to compile, so this
+    /// compilation's copy stays internal even when its own size check would
+    /// not ship it: an impl ships whole when any one of its methods does.
+    fn dependency_ships_function(&self, id: DefId) -> bool {
+        self.env
+            .dependency_crates
+            .iter()
+            .any(|dep| dep.bodies().providers().generic_function(id).is_some())
+    }
+
+    fn dependency_ships_impl(&self, imp: &HirImpl) -> bool {
+        self.env
+            .dependency_crates
+            .iter()
+            .any(|dep| dep.bodies().providers().generic_impls().contains_key(&imp.id))
+    }
+
     pub(super) fn register_generic_function(&mut self, name: String, func: HirFunction) {
         self.env.function_names_by_id.entry(func.id).or_insert(name);
         self.env.generic_functions.insert(func.id, func);
@@ -116,7 +133,8 @@ impl Monomorphizer {
             return id;
         }
         let body = func.clone();
-        let is_specialization = hir::function_reads_overflow_policy(func);
+        let is_specialization =
+            hir::function_compiles_downstream(func) || self.dependency_ships_function(func.id);
 
         let instance_id = self.state.instances.intern(key, |id| InstanceRecord {
             id,
@@ -152,7 +170,10 @@ impl Monomorphizer {
         };
         let backend_symbol = String::new();
         // Every compilation keeps its own copy, resolved with its own policy.
-        let is_specialization = hir::function_reads_overflow_policy(&body);
+        // The declared method decides, as it does for the artifact interface:
+        // an inherited trait default links from the impl's object.
+        let is_specialization =
+            hir::function_compiles_downstream(method) || self.dependency_ships_impl(imp);
 
         let instance_id = self.state.instances.intern(key, |id| InstanceRecord {
             id,
@@ -192,7 +213,7 @@ impl Monomorphizer {
         }
         let backend_symbol = String::new();
         let body = method.clone();
-        let is_specialization = hir::function_reads_overflow_policy(method);
+        let is_specialization = hir::function_compiles_downstream(method);
 
         let instance_id = self.state.instances.intern(key, |id| InstanceRecord {
             id,

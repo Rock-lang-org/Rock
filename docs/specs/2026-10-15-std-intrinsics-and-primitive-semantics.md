@@ -229,6 +229,11 @@ artifact checks in development programs and wraps in release programs (issue
 the intrinsic keeps its producer's compiled behaviour: optimizing or linking a
 consumer never reinterprets it. Explicit wrapping operations used inside
 pointer arithmetic must never become profile-dependent checks.
+Since artifact format 62 (issue #194), small non-generic bodies without loops
+or closures (at most 32 expressions, `main` excluded) ship the same way, so
+that each consumer keeps an internal copy LLVM can inline, such as the integer
+operator impls of std. They read no policy, so compiling them downstream does
+not change what they do.
 Arithmetic failure uses LLVM's trap/unreachable path, with no unwinding.
 
 ## Artifacts, migration, and validation

@@ -100,6 +100,7 @@ mod definition_indexes;
 mod definitions;
 mod expr;
 mod generic_bounds;
+pub(crate) mod inline_candidates;
 pub(crate) mod language_items;
 mod method_target;
 mod overflow_policy;
@@ -139,6 +140,7 @@ pub use method_target::{
     HirMethodCallTarget, HirSelectedMethodTarget, HirSelectedTraitMember, HirStaticMethodTarget,
     HirTraitDispatchKind, HirTypeBinding,
 };
+pub(crate) use inline_candidates::function_compiles_downstream;
 pub(crate) use overflow_policy::{function_reads_overflow_policy, OVERFLOW_CHECKS_INTRINSIC};
 pub(crate) use receiver_shape::{
     function_has_receiver, validate_effective_trait_member_receiver_shape,
