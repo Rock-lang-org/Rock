@@ -107,6 +107,9 @@ fn main() {
     let behavior_path = exe.with_extension("behavior");
     let mut stdin = std::io::stdin().lock();
     let mut stdout = std::io::stdout().lock();
+    if matches!(fs::read_to_string(&behavior_path).as_deref(), Ok("stall_before_read")) {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+    }
 
     loop {
         let mut len_buf = [0u8; 4];

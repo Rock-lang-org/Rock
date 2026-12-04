@@ -166,6 +166,31 @@ fn persistent_proc_macro_worker_reuses_one_pid_across_invocations_and_cleans_up(
 }
 
 #[test]
+fn persistent_proc_macro_deadline_includes_blocked_request_write() {
+    let response = proc_macro::ProcMacroResponse::Expand { output: Vec::new() };
+    let (artifact, dir) = proc_macro_artifact_with_response("stalled", response);
+    fs::write(artifact.executable.with_extension("behavior"), "stall_before_read").unwrap();
+    let request = proc_macro::ProcMacroRequest {
+        protocol_version: proc_macro::PROC_MACRO_PROTOCOL_VERSION,
+        compiler_version: env!("CARGO_PKG_VERSION").into(),
+        macro_name: "stalled".into(),
+        macro_identity: "stalled".into(),
+        source_module: None,
+        expansion_id: None,
+        input: vec![0; 900_000],
+    };
+    let response = proc_macro::run_proc_macro_process(
+        &artifact,
+        &request,
+        std::time::Duration::from_millis(100),
+    )
+    .unwrap();
+    assert!(matches!(response, proc_macro::ProcMacroResponse::Diagnostics { messages }
+        if messages.iter().any(|message| message.contains("timed out"))));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn persistent_proc_macro_worker_recovers_after_timeout_and_crash() {
     let generated_tokens = vec![
         Token::from(TokenType::Indent(0)),

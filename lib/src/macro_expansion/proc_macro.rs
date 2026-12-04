@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use bincode::Options;
@@ -215,10 +214,8 @@ enum WorkerOutcome {
 
 struct ProcMacroWorker {
     child: Child,
-    stdin: Option<ChildStdin>,
+    requests: Option<mpsc::Sender<Vec<u8>>>,
     responses: Receiver<Result<Option<Vec<u8>>, String>>,
-    stdout_thread: Option<JoinHandle<()>>,
-    stderr_thread: Option<JoinHandle<()>>,
 }
 
 impl std::fmt::Debug for ProcMacroWorker {
@@ -238,7 +235,7 @@ impl ProcMacroWorker {
             .spawn()
             .map_err(|err| format!("failed to start proc macro: {}", err))?;
 
-        let Some(stdin) = child.stdin.take() else {
+        let Some(mut stdin) = child.stdin.take() else {
             kill_and_wait(&mut child);
             return Err("proc macro stdin unavailable".to_string());
         };
@@ -252,25 +249,21 @@ impl ProcMacroWorker {
         };
 
         let (tx, rx) = mpsc::channel();
-        let stdout_thread = std::thread::spawn(move || loop {
-            match read_framed_message(&mut stdout, MAX_PROC_MACRO_MESSAGE_BYTES) {
-                Ok(Some(frame)) => {
-                    if tx.send(Ok(Some(frame))).is_err() {
-                        break;
-                    }
-                }
-                Ok(None) => {
-                    let _ = tx.send(Ok(None));
-                    break;
-                }
-                Err(err) => {
-                    let _ = tx.send(Err(err));
+        let (requests, incoming) = mpsc::channel::<Vec<u8>>();
+        // The threads own only pipes and channels. Do not join them on timeout:
+        // a descendant may keep a pipe open after the worker has been reaped.
+        std::thread::spawn(move || {
+            for request in incoming {
+                let result = write_framed_message(&mut stdin, &request)
+                    .and_then(|()| read_framed_message(&mut stdout, MAX_PROC_MACRO_MESSAGE_BYTES));
+                let finished = !matches!(result, Ok(Some(_)));
+                if tx.send(result).is_err() || finished {
                     break;
                 }
             }
         });
 
-        let stderr_thread = std::thread::spawn(move || {
+        std::thread::spawn(move || {
             let mut buffer = [0u8; 4096];
             while let Ok(read) = stderr.read(&mut buffer) {
                 if read == 0 {
@@ -281,10 +274,8 @@ impl ProcMacroWorker {
 
         Ok(Self {
             child,
-            stdin: Some(stdin),
+            requests: Some(requests),
             responses: rx,
-            stdout_thread: Some(stdout_thread),
-            stderr_thread: Some(stderr_thread),
         })
     }
 
@@ -292,14 +283,13 @@ impl ProcMacroWorker {
         matches!(self.child.try_wait(), Ok(None))
     }
 
-    fn call(&mut self, request_bytes: &[u8], timeout: Duration) -> WorkerOutcome {
-        let write_result = match self.stdin.as_mut() {
-            Some(stdin) => write_framed_message(stdin, request_bytes),
-            None => Err("proc macro worker stdin closed".to_string()),
-        };
-
-        if let Err(write_err) = write_result {
-            return self.exit_diagnostic_or(write_err);
+    fn call(&mut self, request_bytes: Vec<u8>, timeout: Duration) -> WorkerOutcome {
+        if !self
+            .requests
+            .as_ref()
+            .is_some_and(|tx| tx.send(request_bytes).is_ok())
+        {
+            return self.exit_diagnostic_or("proc macro worker stdin closed".to_string());
         }
 
         match self.responses.recv_timeout(timeout) {
@@ -310,7 +300,7 @@ impl ProcMacroWorker {
             Ok(Ok(None)) | Err(RecvTimeoutError::Disconnected) => self.exit_diagnostic_or(
                 "proc macro worker exited before sending a response".to_string(),
             ),
-            Ok(Err(err)) => WorkerOutcome::ProtocolError(err),
+            Ok(Err(err)) => self.exit_diagnostic_or(err),
             Err(RecvTimeoutError::Timeout) => {
                 self.kill_now();
                 WorkerOutcome::Response(ProcMacroResponse::Diagnostics {
@@ -321,7 +311,7 @@ impl ProcMacroWorker {
     }
 
     fn exit_diagnostic_or(&mut self, fallback: String) -> WorkerOutcome {
-        drop(self.stdin.take());
+        drop(self.requests.take());
         let deadline = Instant::now() + SHUTDOWN_GRACE_PERIOD;
         loop {
             match self.child.try_wait() {
@@ -343,20 +333,14 @@ impl ProcMacroWorker {
     }
 
     fn kill_now(&mut self) {
-        drop(self.stdin.take());
+        drop(self.requests.take());
         kill_and_wait(&mut self.child);
-        if let Some(handle) = self.stdout_thread.take() {
-            let _ = handle.join();
-        }
-        if let Some(handle) = self.stderr_thread.take() {
-            let _ = handle.join();
-        }
     }
 }
 
 impl Drop for ProcMacroWorker {
     fn drop(&mut self) {
-        drop(self.stdin.take());
+        drop(self.requests.take());
         let deadline = Instant::now() + SHUTDOWN_GRACE_PERIOD;
         loop {
             match self.child.try_wait() {
@@ -369,12 +353,6 @@ impl Drop for ProcMacroWorker {
                     break;
                 }
             }
-        }
-        if let Some(handle) = self.stdout_thread.take() {
-            let _ = handle.join();
-        }
-        if let Some(handle) = self.stderr_thread.take() {
-            let _ = handle.join();
         }
     }
 }
@@ -438,7 +416,7 @@ impl ProcMacroWorkerPool {
             .workers
             .get_mut(&artifact.executable)
             .expect("worker must exist after insertion")
-            .call(&request_bytes, timeout);
+            .call(request_bytes, timeout);
 
         match outcome {
             WorkerOutcome::Response(response) => {
