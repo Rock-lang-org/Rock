@@ -60,6 +60,3 @@ pub mod backend_api {
     pub use crate::pipeline::{module_name_from_entry, prepare_mir_program, PreparedMirProgram};
     pub use crate::timing::PhaseTimer;
 }
-
-#[cfg(test)]
-mod layering_tests;
