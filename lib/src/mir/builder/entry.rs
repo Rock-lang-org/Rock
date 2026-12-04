@@ -236,8 +236,10 @@ impl<'a> MirBuilder<'a> {
             if trt.id.crate_id != root_crate_id {
                 continue;
             }
+            let mut trait_bounds = crate::hir::HirGenericBounds::new();
+            trait_bounds.predicates.clone_from(&trt.predicates);
             for method in trt.methods.values() {
-                build_item(method.id, &method.name, method, None, false)?;
+                build_item(method.id, &method.name, method, Some(&trait_bounds), false)?;
             }
         }
 

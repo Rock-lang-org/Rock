@@ -1,9 +1,8 @@
 //! Copy semantics for programs with an explicit `copy` language item.
 //!
 //! Tuples and arrays are Copy structurally, structs and enums only through a
-//! validated `impl Copy`. MIR is built only for monomorphized instances, so
-//! the oracle never needs in-scope `T: Copy` assumptions; a stray
-//! `Type::Generic` conservatively answers "not Copy" (a move).
+//! validated `impl Copy`. Polymorphic MIR also uses the enclosing declaration's
+//! bounds to prove generic values can be copied.
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -158,12 +157,18 @@ pub(crate) fn collect_copy_generic_params<P: HirPhase>(
     let Some(copy_trait) = program.language_items.copy else {
         return copy_generics;
     };
+    let implies_copy = |param, bound: &crate::types::TraitBound| {
+        super::trait_bounds::trait_bounds_with_supertraits(
+            &Type::Generic(param),
+            bound,
+            &program.traits,
+        )
+        .iter()
+        .any(|bound| bound.trait_id == copy_trait && bound.type_args.is_empty())
+    };
     for bounds in impl_bounds.into_iter().chain(std::iter::once(fn_bounds)) {
         for (param, trait_bounds) in bounds {
-            if trait_bounds
-                .iter()
-                .any(|bound| bound.trait_id == copy_trait && bound.type_args.is_empty())
-            {
+            if trait_bounds.iter().any(|bound| implies_copy(*param, bound)) {
                 copy_generics.insert(*param);
             }
         }
@@ -174,7 +179,11 @@ pub(crate) fn collect_copy_generic_params<P: HirPhase>(
                 args,
             } = predicate
             {
-                if *trait_id == copy_trait && args.is_empty() {
+                let bound = crate::types::TraitBound {
+                    trait_id: *trait_id,
+                    type_args: args.clone(),
+                };
+                if implies_copy(*param, &bound) {
                     copy_generics.insert(*param);
                 }
             }

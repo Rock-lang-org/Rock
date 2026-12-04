@@ -3,15 +3,15 @@ use std::collections::HashMap;
 use crate::ids::DefId;
 use crate::types::{TraitBound, Type};
 
-pub(super) fn trait_bounds_with_supertraits(
+pub(super) fn trait_bounds_with_supertraits<P: crate::hir::HirPhase>(
     subject: &Type,
     initial: &TraitBound,
-    traits: &HashMap<DefId, crate::hir::HirTrait>,
+    traits: &HashMap<DefId, crate::hir::HirTraitFor<P>>,
 ) -> Vec<TraitBound> {
-    fn expand(
+    fn expand<P: crate::hir::HirPhase>(
         subject: &Type,
         bound: TraitBound,
-        traits: &HashMap<DefId, crate::hir::HirTrait>,
+        traits: &HashMap<DefId, crate::hir::HirTraitFor<P>>,
         visiting: &mut std::collections::HashSet<crate::types::Predicate>,
         output: &mut Vec<TraitBound>,
     ) {
