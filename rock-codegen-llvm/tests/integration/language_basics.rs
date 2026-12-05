@@ -202,6 +202,119 @@ main = !->
     assert_eq!(output.trim().lines().collect::<Vec<_>>(), ["41", "3"]);
 }
 
+/// Compiles `source` and returns the diagnostic containing `message` as
+/// `(full message, source line of the primary span, [(label message, label source text)])`.
+fn source_diagnostic(source: &str, message: &str) -> (String, String, Vec<(String, String)>) {
+    let dir = test_temp_dir(TEST_COUNTER.fetch_add(1, Ordering::SeqCst));
+    fs::create_dir_all(&dir).unwrap();
+    let _cleanup = TestDirCleanup(dir.clone());
+    let path = dir.join("test.rk");
+    fs::write(&path, source).unwrap();
+    let config = test_config(path, dir.clone());
+    let diagnostics =
+        rock_codegen_llvm::compile(&config).expect_err("expected compilation to fail");
+    let diagnostic = diagnostics
+        .0
+        .iter()
+        .find(|diagnostic| diagnostic.message.contains(message))
+        .unwrap_or_else(|| panic!("no diagnostic containing {message:?}: {diagnostics:?}"));
+    let rock_lib::diagnostic::DiagnosticLocation::Source(span) = &diagnostic.location else {
+        panic!("expected a source location: {diagnostic:?}");
+    };
+    let labels = diagnostic
+        .secondary
+        .iter()
+        .map(|label| {
+            (
+                label.message.clone(),
+                source[label.span.start..label.span.end].to_string(),
+            )
+        })
+        .collect();
+    let line_start = source[..span.start]
+        .rfind('\n')
+        .map_or(0, |index| index + 1);
+    let line_end = source[span.start..]
+        .find('\n')
+        .map_or(source.len(), |index| span.start + index);
+    (
+        diagnostic.message.clone(),
+        source[line_start..line_end].trim().to_string(),
+        labels,
+    )
+}
+
+#[test]
+fn mut_on_reassignment_of_immutable_binding_is_rejected_at_the_declaration() {
+    let source = r#"
+main = !->
+    values: Vec I64 = Vec::new!
+    mut values = values
+    values.push 1
+    values.len!.println!
+"#;
+    let (message, primary, labels) = source_diagnostic(source, "is already bound");
+    assert_eq!(
+        message,
+        "`values` is already bound; `mut` on a reassignment has no effect. \
+         Declare `values` as `mut` where it is first bound"
+    );
+    assert_eq!(primary, "mut values = values");
+    assert_eq!(
+        labels,
+        vec![(
+            "`values` is first bound here; write `mut values` here".to_string(),
+            "values".to_string()
+        )]
+    );
+}
+
+#[test]
+fn mut_on_reassignment_of_mutable_binding_is_rejected() {
+    let source = r#"
+main = !->
+    mut total = 1
+    mut total = 2
+    total.println!
+"#;
+    let (message, primary, labels) = source_diagnostic(source, "is already bound");
+    assert_eq!(primary, "mut total = 2");
+    assert_eq!(
+        message,
+        "`total` is already bound; `mut` on a reassignment has no effect. \
+         `total` is already mutable; remove `mut`"
+    );
+    assert_eq!(
+        labels,
+        vec![(
+            "`total` is first bound here, already as `mut`".to_string(),
+            "total".to_string()
+        )]
+    );
+}
+
+#[test]
+fn mut_on_reassignment_of_parameter_points_at_the_parameter() {
+    let source = r#"
+bump: I64 -> I64
+bump = count ->
+    mut count = count + 1
+    count
+
+main = !->
+    (bump 1).println!
+"#;
+    let (_, primary, labels) = source_diagnostic(source, "`count` is already bound");
+    assert_eq!(primary, "mut count = count + 1");
+    assert_eq!(
+        labels,
+        vec![(
+            "`count` is first bound here; write `mut count` here".to_string(),
+            "count".to_string()
+        )]
+    );
+}
+
 #[test]
 fn test_unknown_type_in_body_annotation_is_rejected() {
     compile_should_fail(

@@ -3,6 +3,7 @@
 use crate::ast;
 use crate::hir::*;
 use crate::lower::expression::ExprUse;
+use crate::lower::scope::ScopeBinding;
 use crate::types::Type;
 
 use crate::lower::Lowerer;
@@ -336,6 +337,9 @@ impl Lowerer {
                 if type_annotation.is_none() && reassigns_local {
                     // Reassignment to existing variable
                     let binding = self.scope.lookup(&name).cloned();
+                    if mutable {
+                        self.report_mut_on_reassignment(&name, pattern, binding.as_ref());
+                    }
                     let lhs_ty = binding
                         .as_ref()
                         .map(|binding| binding.ty.clone())
@@ -682,6 +686,44 @@ impl Lowerer {
             ast::PatternKind::Nested(inner) => Self::is_destructuring_pattern(inner),
             _ => false,
         }
+    }
+
+    /// `mut name = value` on a name that is already a local is a reassignment,
+    /// so the `mut` would have no effect. Reject it at the declaration and
+    /// point at the first binding, where `mut` belongs.
+    fn report_mut_on_reassignment(
+        &mut self,
+        name: &str,
+        pattern: &ast::Pattern,
+        binding: Option<&ScopeBinding>,
+    ) {
+        let Some(span) = Self::pattern_binding_span(pattern) else {
+            return;
+        };
+        let already_mutable = binding.is_some_and(|binding| binding.mutable);
+        let advice = if already_mutable {
+            format!("`{name}` is already mutable; remove `mut`")
+        } else {
+            format!("Declare `{name}` as `mut` where it is first bound")
+        };
+        let message =
+            format!("`{name}` is already bound; `mut` on a reassignment has no effect. {advice}");
+        let first_binding = binding
+            .and_then(|binding| binding.local_id)
+            .zip(self.current_body_def_id())
+            .and_then(|(local_id, owner)| self.source_map.local_span(owner, local_id).cloned());
+        let labels = first_binding
+            .map(|first| {
+                let label = if already_mutable {
+                    format!("`{name}` is first bound here, already as `mut`")
+                } else {
+                    format!("`{name}` is first bound here; write `mut {name}` here")
+                };
+                vec![crate::diagnostic::DiagnosticLabel::new(label, first)]
+            })
+            .unwrap_or_default();
+        self.diagnostics
+            .push_with_span_and_labels(message, span, labels);
     }
 
     pub(crate) fn extract_pattern_binding(&self, pattern: &ast::Pattern) -> (String, bool) {

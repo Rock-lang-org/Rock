@@ -12,7 +12,8 @@ Indentation delimits blocks. `//` introduces a line comment and `/* ... */` a
 block comment. Bindings use `name = expression`; annotations use `name: Type`.
 Locals shadow top-level names rather than reassigning those items. `mut`
 permits mutable access; ordinary local reassignment preserves the binding's
-type. Unknown annotation types are errors, while local `_` annotation holes
+type. `mut` on an unannotated reassignment of an existing local is an error:
+mutability is declared where the name is first bound. Unknown annotation types are errors, while local `_` annotation holes
 infer their expected kind from context.
 
 Function arguments are comma-separated. `function!` invokes a zero-argument
