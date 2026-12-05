@@ -35,6 +35,28 @@ impl Lowerer {
                 }
             }
             ast::UnaryExpr::UnaryExpr(op, inner) => {
+                if let (
+                    "-",
+                    ast::UnaryExpr::PrimaryExpr(ast::PrimaryExpr {
+                        operand:
+                            ast::Operand::Literal(ast::Literal {
+                                kind: ast::LiteralKind::Number(value),
+                                span,
+                            }),
+                        secondaries: None,
+                        type_annotation: None,
+                    }),
+                ) = (op.value.as_str(), inner.as_ref())
+                {
+                    return self.lower_integer_literal(
+                        -i128::from(*value),
+                        Span {
+                            end: span.end,
+                            ..op.span.clone()
+                        },
+                    );
+                }
+
                 // Special handling for & / &mut (reference operator)
                 if op.value == "&" || op.value == "&mut" {
                     let inner_use = if op.value == "&mut" {

@@ -241,7 +241,7 @@ fn generalize_preserves_literal_backed_signature_vars_for_defaulting() {
     let function = function_with_type_vars(id, &[var]);
     let function_type_vars = HashMap::from([(id, HashSet::from([var]))]);
     let mut constraints = ConstraintStore::default();
-    constraints.add_int_literal(var, crate::lexer::Span::test());
+    constraints.add_int_literal(var, None, crate::lexer::Span::test());
 
     let generalized =
         generalize_single_function(&engine, &constraints, &function_type_vars, function);

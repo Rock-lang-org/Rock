@@ -15,11 +15,7 @@ impl Lowerer {
                 kind: HirExprKind::BoolLiteral(*b),
                 span,
             },
-            ast::LiteralKind::Number(n) => HirExpr {
-                ty: Type::I64,
-                kind: HirExprKind::IntLiteral(*n as i64),
-                span,
-            },
+            ast::LiteralKind::Number(n) => self.lower_integer_literal((*n).into(), span),
             ast::LiteralKind::Float(f) => HirExpr {
                 ty: Type::F64,
                 kind: HirExprKind::FloatLiteral(*f),
@@ -67,21 +63,9 @@ impl Lowerer {
                     .elements
                     .iter()
                     .map(|e| {
-                        let hir_e = self.lower_expression(e);
-                        let resolved_elem_ty = self.engine.resolve(&elem_ty);
-                        let resolved_hir_ty = self.engine.resolve(&hir_e.ty);
-                        if !matches!(hir_e.kind, HirExprKind::Cast(_, _))
-                            && resolved_hir_ty == Type::I64
-                            && matches!(&resolved_elem_ty, Type::TypeVar(_))
-                        {
-                            if let Type::TypeVar(id) = resolved_elem_ty {
-                                self.constraint_store
-                                    .add_int_literal(id, hir_e.span.clone());
-                            }
-                        } else {
-                            let _ = self.engine.unify(&elem_ty, &hir_e.ty);
-                        }
-                        hir_e
+                        let mut element = self.lower_expression(e);
+                        self.infer_array_element_type(&mut element, &elem_ty);
+                        element
                     })
                     .collect();
                 HirExpr {
@@ -91,21 +75,9 @@ impl Lowerer {
                 }
             }
             ast::LiteralKind::ArrayRepeat { value, len } => {
-                let value = self.lower_expression(value);
+                let mut value = self.lower_expression(value);
                 let elem_ty = self.engine.fresh_type_var_at(value.span.clone());
-                let resolved_elem_ty = self.engine.resolve(&elem_ty);
-                let resolved_value_ty = self.engine.resolve(&value.ty);
-                if !matches!(value.kind, HirExprKind::Cast(_, _))
-                    && resolved_value_ty == Type::I64
-                    && matches!(&resolved_elem_ty, Type::TypeVar(_))
-                {
-                    if let Type::TypeVar(id) = resolved_elem_ty {
-                        self.constraint_store
-                            .add_int_literal(id, value.span.clone());
-                    }
-                } else {
-                    let _ = self.engine.unify(&elem_ty, &value.ty);
-                }
+                self.infer_array_element_type(&mut value, &elem_ty);
                 let len = self.lower_array_repeat_len(len, &span);
                 HirExpr {
                     ty: Type::Array(Box::new(elem_ty), len),
@@ -116,14 +88,88 @@ impl Lowerer {
         }
     }
 
-    /// Retypes an unsuffixed numeric literal to the numeric primitive
-    /// `target` through an implicit cast. An integer literal out of the
-    /// target's range, or a target of another kind, leaves it unchanged.
+    fn infer_array_element_type(&mut self, element: &mut HirExpr, elem_ty: &Type) {
+        self.infer_integer_literal_type(element);
+        // As before, an uncast I64 expression can initialize an array whose
+        // element type is inferred from its use. Only literals carry a value.
+        if let (false, Type::I64, Type::TypeVar(var)) = (
+            matches!(element.kind, HirExprKind::Cast(_, _)),
+            self.engine.resolve(&element.ty),
+            self.engine.resolve(elem_ty),
+        ) {
+            self.constraint_store
+                .add_int_literal(var, None, element.span.clone());
+        } else {
+            let _ = self.engine.unify(elem_ty, &element.ty);
+        }
+    }
+
+    pub(super) fn lower_integer_literal(&mut self, value: i128, span: Span) -> HirExpr {
+        let ty = if Type::I64.fits_integer_literal(value) {
+            Type::I64
+        } else {
+            self.integer_literal_type(value, &span)
+        };
+        HirExpr {
+            ty,
+            // The HIR stores the machine bits; inference retains the exact value
+            // until it has checked that the bits represent it in the chosen type.
+            kind: HirExprKind::IntLiteral(value as i64),
+            span,
+        }
+    }
+
+    fn integer_literal_type(&mut self, value: i128, span: &Span) -> Type {
+        let ty = self.engine.fresh_type_var_at(span.clone());
+        if let Type::TypeVar(var) = ty {
+            self.constraint_store
+                .add_int_literal(var, Some(value), span.clone());
+        }
+        ty
+    }
+
+    pub(crate) fn infer_integer_literal_type(&mut self, literal: &mut HirExpr) {
+        if let (HirExprKind::IntLiteral(value), Type::I64) = (&literal.kind, &literal.ty) {
+            literal.ty = self.integer_literal_type((*value).into(), &literal.span);
+        }
+    }
+
+    /// Checks a literal in a position with an expected type.
+    pub(crate) fn check_numeric_literal(&mut self, literal: &mut HirExpr, target: &Type) {
+        if self.report_integer_literal_out_of_range(literal, target) {
+            *literal = self.error_expression_at(literal.span.clone());
+        } else {
+            self.coerce_numeric_literal(literal, target);
+        }
+    }
+
+    pub(super) fn report_integer_literal_out_of_range(
+        &mut self,
+        literal: &HirExpr,
+        target: &Type,
+    ) -> bool {
+        if let (HirExprKind::IntLiteral(value), Type::I64) = (&literal.kind, &literal.ty) {
+            let value = i128::from(*value);
+            if target.is_integer() && !target.fits_integer_literal(value) {
+                self.diagnostics.push_type_with_span(
+                    crate::infer::solve::integer_literal_range_message(
+                        value,
+                        &self.display_type(target),
+                    ),
+                    literal.span.clone(),
+                );
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Tries a fitting numeric conversion without issuing a diagnostic, so
+    /// operator selection can still prefer an implementation with mixed types.
     pub(crate) fn coerce_numeric_literal(&mut self, literal: &mut HirExpr, target: &Type) {
-        let literal_ty = self.engine.resolve(&literal.ty);
-        let coerces = match (&literal.kind, &literal_ty) {
+        let coerces = match (&literal.kind, &literal.ty) {
             (HirExprKind::IntLiteral(value), Type::I64) => {
-                *target != Type::I64 && Self::int_literal_fits(*value, target)
+                *target != Type::I64 && target.fits_integer_literal((*value).into())
             }
             (HirExprKind::FloatLiteral(_), Type::F64) => *target == Type::F32,
             _ => false,
@@ -143,20 +189,6 @@ impl Lowerer {
             kind: HirExprKind::Cast(Box::new(inner), target.clone()),
             span,
         };
-    }
-
-    fn int_literal_fits(value: i64, ty: &Type) -> bool {
-        let (min, max): (i128, i128) = match ty {
-            Type::I8 => (i8::MIN.into(), i8::MAX.into()),
-            Type::I16 => (i16::MIN.into(), i16::MAX.into()),
-            Type::I32 => (i32::MIN.into(), i32::MAX.into()),
-            Type::U8 => (0, u8::MAX.into()),
-            Type::U16 => (0, u16::MAX.into()),
-            Type::U32 => (0, u32::MAX.into()),
-            Type::U64 => (0, u64::MAX.into()),
-            _ => return false,
-        };
-        (min..=max).contains(&i128::from(value))
     }
 
     /// Resolves the length of `[value; len]`: a literal, or a name that must

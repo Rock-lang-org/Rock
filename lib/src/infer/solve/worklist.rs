@@ -510,14 +510,25 @@ pub(super) fn solve_constraints_in_place_mode(
                 }
             }
 
-            // Integer literal constraints: unresolved literals default later, but a
-            // resolved literal must still be an integer type.
-            Constraint::IntLiteral { var, span } => {
+            // Unresolved literals default later; a resolved literal must fit its type.
+            Constraint::IntLiteral { var, value, span } => {
                 let resolved = engine.resolve(&Type::TypeVar(var));
                 match &resolved {
-                    Type::TypeVar(_) => {}
-                    Type::Generic(_) | Type::Projection { .. } => {}
-                    ty if TypeFacts::is_integer(ty) => {}
+                    Type::TypeVar(_) | Type::Generic(_) | Type::Projection { .. } | Type::Error => {
+                    }
+                    ty if TypeFacts::is_integer(ty) => {
+                        if let Some(value) = value.filter(|value| !ty.fits_integer_literal(*value))
+                        {
+                            errors.push(SolveError {
+                                kind: SolveErrorKind::IntegerLiteralOutOfRange {
+                                    value,
+                                    ty: ty.clone(),
+                                },
+                                span,
+                            });
+                            store.set_state(id, ObligationState::Failed);
+                        }
+                    }
                     other => {
                         errors.push(SolveError {
                             kind: SolveErrorKind::IntegerLiteral {

@@ -21,7 +21,7 @@ This complete program gives each of the commonly encountered literal forms an ex
 ```rock
 main = !->
     signed: I64 = -5
-    unsigned: U64 = 255 as U64
+    unsigned: U64 = 255
     fraction: F64 = 3.5
     enabled: Bool = true
     letter: Char = 'R'
@@ -31,7 +31,7 @@ main = !->
 
 Numeric literals receive an expected type from an annotation or a function signature. When no expected type is available, the compiler applies its numeric defaulting rules. Use fixed-width names in public signatures so callers do not have to guess.
 
-The explicit `as U64` cast also ensures that formatting resolves correctly when this example is compiled against a separately built standard library.
+An integer literal must fit its expected type: `255` fits `U8`, and `256` does not. A `U64` literal can be as large as `18446744073709551615`.
 
 Without an expected type, whole-number literals default to `I64` and decimal literals default to `F64`:
 

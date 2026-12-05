@@ -340,8 +340,8 @@ impl Lowerer {
             let resolved_func_ty = self.resolve_projection_type(&self.engine.resolve(&func_ty));
             if let Type::Function { params, .. } = &resolved_func_ty {
                 if let [left_param, right_param] = params.as_slice() {
-                    self.coerce_numeric_literal(&mut left, left_param);
-                    self.coerce_numeric_literal(&mut right, right_param);
+                    self.check_numeric_literal(&mut left, left_param);
+                    self.check_numeric_literal(&mut right, right_param);
                 }
             }
 
@@ -622,6 +622,14 @@ impl Lowerer {
                 ),
                 span: left.span.clone(),
             };
+        }
+
+        let right_ty = self.engine.resolve(&right.ty);
+        if self.report_integer_literal_out_of_range(&right, &resolved_ty) {
+            return self.error_expression_at(right.span);
+        }
+        if self.report_integer_literal_out_of_range(&left, &right_ty) {
+            return self.error_expression_at(left.span);
         }
 
         let receiver_type = self.display_type(&resolved_ty);

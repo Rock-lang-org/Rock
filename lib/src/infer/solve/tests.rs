@@ -435,6 +435,7 @@ fn structural_worklist_wakes_only_dependent_obligations() {
             Type::TypeVar(id) => id,
             _ => unreachable!(),
         },
+        None,
         Span::test(),
     );
     let language_items = LanguageItems {

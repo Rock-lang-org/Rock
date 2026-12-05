@@ -291,6 +291,21 @@ impl Lowerer {
                 self.resolve_projection_type(&self.engine.resolve(&inner_hir.ty));
             let resolved_target_ty = self.resolve_projection_type(&self.engine.resolve(&target_ty));
 
+            if let (true, HirExprKind::IntLiteral(value)) =
+                (resolved_target_ty.is_integer(), &inner_hir.kind)
+            {
+                if matches!(resolved_inner_ty, Type::TypeVar(_)) {
+                    let _ = self.engine.unify(&inner_hir.ty, &resolved_target_ty);
+                    return inner_hir;
+                }
+                // Preserve explicit casts from signed values to unsigned bit patterns.
+                if !(*value < 0 && resolved_target_ty.is_unsigned_integer())
+                    && self.report_integer_literal_out_of_range(&inner_hir, &resolved_target_ty)
+                {
+                    return self.error_expression_at(inner_hir.span);
+                }
+            }
+
             if Self::is_fat_raw_slice_pointer(&resolved_inner_ty) && target_ty.is_integer() {
                 self.diagnostics.push_type_with_span(
                     "Cannot cast fat raw slice pointer to integer".to_string(),

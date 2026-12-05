@@ -326,7 +326,7 @@ fn constructor_variables_are_not_numeric_defaulted_and_finalize_strictly() {
         unreachable!();
     };
     let mut constraints = ConstraintStore::new();
-    constraints.add_int_literal(id, Span::test());
+    constraints.add_int_literal(id, None, Span::test());
 
     engine.apply_numeric_defaults(&constraints);
     assert_eq!(engine.resolve(&Type::TypeVar(id)), Type::TypeVar(id));
@@ -400,7 +400,7 @@ fn numeric_defaults_apply_integer_literal_evidence() {
         panic!("fresh type variable must be a type variable");
     };
     let mut constraints = crate::infer::constraints::ConstraintStore::new();
-    constraints.add_int_literal(var_id, Span::test());
+    constraints.add_int_literal(var_id, None, Span::test());
 
     engine.apply_numeric_defaults(&constraints);
 
@@ -417,7 +417,7 @@ fn numeric_defaults_apply_integer_evidence_to_the_entire_alias_class() {
             panic!("fresh type variables must be type variables");
         };
         let mut constraints = crate::infer::constraints::ConstraintStore::new();
-        constraints.add_int_literal(*literal_id, Span::test());
+        constraints.add_int_literal(*literal_id, None, Span::test());
 
         if unify_literal_with_alias {
             engine.unify(&literal, &alias).unwrap();
@@ -465,8 +465,8 @@ fn numeric_defaults_are_stable_for_same_kind_evidence_across_aliases() {
             panic!("fresh type variables must be type variables");
         };
         let mut constraints = crate::infer::constraints::ConstraintStore::new();
-        constraints.add_int_literal(*first_id, Span::test());
-        constraints.add_int_literal(*second_id, Span::test());
+        constraints.add_int_literal(*first_id, None, Span::test());
+        constraints.add_int_literal(*second_id, None, Span::test());
 
         if unify_first_with_second {
             engine.unify(&first, &second).unwrap();
@@ -490,7 +490,7 @@ fn numeric_defaults_leave_mixed_literal_evidence_across_aliases_unresolved() {
             panic!("fresh type variables must be type variables");
         };
         let mut constraints = crate::infer::constraints::ConstraintStore::new();
-        constraints.add_int_literal(*integer_id, Span::test());
+        constraints.add_int_literal(*integer_id, None, Span::test());
         constraints.add_float_literal(*float_id, Span::test());
 
         if unify_integer_with_float {
@@ -751,7 +751,7 @@ fn closure_body_effect_is_resolved_after_numeric_defaulting() {
         panic!("expected type variable")
     };
     let mut constraints = ConstraintStore::new();
-    constraints.add_int_literal(var, crate::lexer::Span::test());
+    constraints.add_int_literal(var, None, crate::lexer::Span::test());
     let closure = Type::function_with_metadata(
         Vec::new(),
         Type::I64,
