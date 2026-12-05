@@ -86,6 +86,18 @@ fn unary_double_ampersand_and_double_star_split_into_single_operators() {
         ("&&mut x", vec![("&", 0, 1), ("&mut", 1, 2)]),
         ("**x", vec![("*", 0, 1), ("*", 1, 2)]),
         ("***x", vec![("*", 0, 1), ("*", 1, 2), ("*", 2, 3)]),
+        ("*********x", (0..9).map(|at| ("*", at, at + 1)).collect()),
+        ("&&&&&&&&&x", (0..9).map(|at| ("&", at, at + 1)).collect()),
+        (
+            "&&&&&mut x",
+            vec![
+                ("&", 0, 1),
+                ("&", 1, 2),
+                ("&", 2, 3),
+                ("&", 3, 4),
+                ("&mut", 4, 5),
+            ],
+        ),
     ] {
         let tokens = lex_test(input);
         let (rest, parsed) = expression

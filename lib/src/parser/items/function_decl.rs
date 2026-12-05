@@ -113,6 +113,15 @@ pub fn function_shorthand(stream: Input) -> IResult<LambdaDecl> {
 }
 
 pub fn prefix_function_shorthand(stream: Input) -> IResult<LambdaDecl> {
+    // `(&&x)` borrows twice; `(&& x)` is the operator shorthand.
+    if let [operator, operand, ..] = stream.tokens {
+        if matches!(&operator.token_type, TokenType::Operator(op) if op == "&&")
+            && operator.span.end == operand.span.start
+            && operand.token_type != TokenType::CloseParen
+        {
+            return Err(ParseError::Fail);
+        }
+    }
     let (stream, (span, unit, _, inner_tokens)) = (
         get_span,
         stuck_op("!").followed_by(seek(TokenType::Dot)).opt(),

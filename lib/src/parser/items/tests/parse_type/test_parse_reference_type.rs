@@ -40,6 +40,9 @@ fn test_parse_double_reference_type() {
         ("&&^A", "&&mut A"),
         ("& &A", "&&A"),
         ("&&&A", "&&&A"),
+        ("&&&&&&&&&A", "&&&&&&&&&A"),
+        ("&&&&&mut A", "&&&&&mut A"),
+        ("&&&&mut A", "&&&&mut A"),
     ] {
         let tokens = lex_test(input);
         let (rest, parse_type) = parse_type

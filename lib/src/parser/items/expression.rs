@@ -771,18 +771,14 @@ fn not_inline_call_operator(stream: Input) -> IResult<()> {
     ) {
         return Err(ParseError::Fail);
     }
-    let starts_ampersand = matches!(first, Some(TokenType::Ampersand))
-        || matches!(first, Some(TokenType::Operator(op)) if op == "&&");
+    let starts_ampersand = matches!(first, Some(TokenType::Ampersand));
     let starts_shared_reference = starts_ampersand
         && first_token
             .zip(second_token)
             .is_some_and(|(ampersand, operand)| ampersand.span.end == operand.span.start);
     let starts_mut_reference = starts_ampersand
-        && matches!(
-            second,
-            Some(TokenType::Keyword(keyword)) if keyword == "mut"
-        )
-        || starts_ampersand && matches!(second, Some(TokenType::Caret));
+        && (matches!(second, Some(TokenType::Keyword(keyword)) if keyword == "mut")
+            || matches!(second, Some(TokenType::Caret)));
 
     if starts_shared_reference || starts_mut_reference {
         Ok((stream, ()))

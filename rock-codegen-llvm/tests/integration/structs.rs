@@ -433,19 +433,43 @@ bump = counter -> (**counter).count = counter.count + 1
 main = !->
     mut counter = Counter
         count: 1
-    read &&counter .println!
-    bump &&mut counter
+    (read (&&counter)).println!
+    writable = &&mut counter
+    bump writable
     counter.count.println!
-    shared = &&counter
-    (**shared).count.println!
+    updated = &&counter
+    (**updated).count.println!
     number = 7
     &&copied = &&number
     copied.println!
     tripled = & &&counter
     (***tripled).count.println!
     (true && false).println!
+    (true &&false).println!
+    both = (&& true)
+    (both false).println!
 "#,
     );
 
-    assert_eq!(output, "1\n2\n2\n7\n2\nfalse\n");
+    assert_eq!(output, "1\n2\n2\n7\n2\nfalse\nfalse\nfalse\n");
+}
+
+#[test]
+fn test_any_number_of_reference_and_dereference_layers() {
+    let mut source = String::from(
+        "struct Counter\n    < count: I64\n\nmain = !->\n    value = 7\n    counter = Counter\n        count: 3\n",
+    );
+    let mut expected = String::new();
+    for depth in 1..=16 {
+        let amps = "&".repeat(depth);
+        let stars = "*".repeat(depth);
+        // Type, prefix expression, dereference, pattern and field access, all
+        // written without spaces so the lexer sees runs of `&&` and `**`.
+        source.push_str(&format!(
+            "    r{depth}: {amps}I64 = {amps}value\n    ({stars}r{depth}).println!\n    {amps}p{depth} = {amps}value\n    p{depth}.println!\n    c{depth} = {amps}counter\n    c{depth}.count.println!\n",
+        ));
+        expected.push_str("7\n7\n3\n");
+    }
+
+    assert_eq!(compile_and_run(&source), expected);
 }
