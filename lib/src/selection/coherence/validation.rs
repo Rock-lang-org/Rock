@@ -140,7 +140,7 @@ pub(crate) fn validate_coherence_with_ids<'a>(
             }
         }
 
-        let outer = target.outer_nominal();
+        let outer = target.locality_nominal();
         if trait_id.crate_id != imp.id.crate_id
             && outer.is_none_or(|outer_id| outer_id.crate_id != imp.id.crate_id)
         {

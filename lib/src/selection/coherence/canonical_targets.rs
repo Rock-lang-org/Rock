@@ -19,11 +19,22 @@ impl CanonicalTarget {
         }
     }
 
-    pub(super) fn outer_nominal(&self) -> Option<DefId> {
+    /// The nominal type that decides whether this target is local for the
+    /// orphan rule. References are fundamental: `&T` and `&mut T` are local
+    /// exactly when `T` is, since only the crate owning `T` can write them.
+    pub(super) fn locality_nominal(&self) -> Option<DefId> {
         match self {
-            Self::Exact(ty) | Self::Constructor(ty) => outer_nominal(ty),
+            Self::Exact(ty) | Self::Constructor(ty) => locality_nominal(ty),
             Self::SliceFamily(_) => None,
         }
+    }
+}
+
+fn locality_nominal(ty: &Type) -> Option<DefId> {
+    match ty {
+        Type::Reference { inner, .. } => locality_nominal(inner),
+        Type::Lambda { body, .. } => locality_nominal(body),
+        other => outer_nominal(other),
     }
 }
 

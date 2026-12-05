@@ -173,6 +173,60 @@ fn orphan_rules_accept_one_local_side_and_reject_two_foreign_sides() {
 }
 
 #[test]
+fn orphan_locality_looks_through_references() {
+    let foreign_trait = id(1, 1);
+    let local = id(0, 2);
+    let foreign = id(2, 3);
+    let reference = |constructor, mutable| {
+        HirImplReceiverPattern::Exact(Type::Reference {
+            mutable,
+            inner: Box::new(Type::Struct {
+                id: constructor,
+                args: Vec::new(),
+            }),
+        })
+    };
+    let impls = vec![
+        trait_impl(
+            id(0, 10),
+            foreign_trait,
+            reference(local, false),
+            Vec::new(),
+        ),
+        trait_impl(id(0, 11), foreign_trait, reference(local, true), Vec::new()),
+        trait_impl(
+            id(0, 12),
+            foreign_trait,
+            reference(foreign, false),
+            Vec::new(),
+        ),
+        trait_impl(
+            id(0, 13),
+            foreign_trait,
+            reference(foreign, true),
+            Vec::new(),
+        ),
+    ];
+
+    let errors = check(
+        &[trait_def(foreign_trait, Kind::Type)],
+        &impls,
+        &[structure(local, 0), structure(foreign, 0)],
+        &[],
+    );
+
+    let orphans = errors
+        .iter()
+        .filter(|error| error.contains("orphan impl"))
+        .collect::<Vec<_>>();
+    assert_eq!(orphans.len(), 2, "{errors:?}");
+    assert!(
+        orphans.iter().all(|error| error.contains("Type3")),
+        "{orphans:?}"
+    );
+}
+
+#[test]
 fn orphan_locality_uses_alias_expanded_outer_constructor() {
     let trait_id = id(1, 1);
     let alias_id = id(0, 2);

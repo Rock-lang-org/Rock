@@ -928,3 +928,40 @@ main = ->
 
     assert_eq!(output.trim(), "5");
 }
+
+#[test]
+fn test_foreign_trait_impls_for_references_to_local_types() {
+    let output = compile_and_run(
+        r#"
+struct Bag
+    < items: Vec I64
+
+impl Show for &Bag
+    @show = -> String::from "shared bag"
+
+impl Show for &mut Bag
+    @show = -> String::from "mutable bag"
+
+main = !->
+    mut bag = Bag
+        items: [1, 2, 3].into!
+    (&bag).show!.println!
+    (&mut bag).show!.println!
+"#,
+    );
+
+    assert_eq!(output, "shared bag\nmutable bag\n");
+}
+
+#[test]
+fn test_foreign_trait_impl_for_reference_to_foreign_type_is_orphan() {
+    compile_should_fail(
+        r#"
+impl Show for &Vec I64
+    @show = -> String::from "vec"
+
+main = -> 0
+"#,
+        "orphan impl for trait `Show` is illegal",
+    );
+}
