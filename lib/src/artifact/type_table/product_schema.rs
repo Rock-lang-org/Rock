@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::hir_schema::{
     SerializedGenericBounds, SerializedHirAssociatedTypeDef, SerializedHirBlock,
-    SerializedHirField, SerializedHirFunctionSig, SerializedHirImpl, SerializedHirParam,
+    SerializedHirField, SerializedHirFunctionSig, SerializedHirParam,
     SerializedHirVariantFields, SerializedPredicate,
 };
 use super::type_codec::{ProductTypeDecoder, ProductTypeEncoder};
@@ -93,8 +93,9 @@ impl SerializedHirImplReceiverPattern {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub(in crate::artifact) struct SerializedProductBodies {
-    pub functions: BTreeMap<ProductDefId, SerializedHirFunction>,
-    pub generic_impls: BTreeMap<ProductDefId, SerializedHirImpl>,
+    /// Each body encoded on its own, so loaders decode it on first use.
+    pub functions: BTreeMap<ProductDefId, super::body_blobs::SerializedBodyBlob>,
+    pub generic_impls: BTreeMap<ProductDefId, super::body_blobs::SerializedBodyBlob>,
     pub trait_default_methods: BTreeMap<ProductDefId, SerializedHirFunction>,
 }
 

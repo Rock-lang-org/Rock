@@ -34,14 +34,14 @@ impl Monomorphizer {
         self.env
             .dependency_crates
             .iter()
-            .any(|dep| dep.bodies().providers().generic_function(id).is_some())
+            .any(|dep| dep.bodies().providers().has_generic_function(id))
     }
 
     fn dependency_ships_impl(&self, imp: &HirImpl) -> bool {
         self.env
             .dependency_crates
             .iter()
-            .any(|dep| dep.bodies().providers().generic_impls().contains_key(&imp.id))
+            .any(|dep| dep.bodies().providers().has_generic_impl(imp.id))
     }
 
     pub(super) fn register_generic_function(&mut self, name: String, func: HirFunction) {

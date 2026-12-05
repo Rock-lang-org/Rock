@@ -193,7 +193,7 @@ impl Monomorphizer {
                         continue;
                     };
                     if raw_func.compiled_downstream
-                        || dep.bodies().providers().generic_function(id).is_some()
+                        || dep.bodies().providers().has_generic_function(id)
                     {
                         return None;
                     }
@@ -324,12 +324,10 @@ impl Monomorphizer {
         self.collect_impls(impls.iter().copied());
 
         for (name, func) in Self::take_functions_in_id_order(program) {
-            if crate_ctx.extern_crates().any(|dependency| {
-                dependency
-                    .body_providers()
-                    .generic_function(func.id)
-                    .is_some()
-            }) {
+            if crate_ctx
+                .extern_crates()
+                .any(|dependency| dependency.body_providers().has_generic_function(func.id))
+            {
                 continue;
             }
             if Self::dependency_provides_function_object(crate_ctx, &func) {
@@ -418,11 +416,15 @@ impl Monomorphizer {
                 }
             }
 
-            for (id, func) in dep.body_providers().generic_functions() {
+            let functions = dep
+                .body_providers()
+                .decoded_generic_functions()
+                .expect("test artifact bodies decode");
+            for (id, func) in functions {
                 let provider_name = dep
                     .metadata()
                     .interface()
-                    .canonical_name(*id)
+                    .canonical_name(id)
                     .unwrap_or(&func.name)
                     .to_string();
                 if func.generic_params.is_empty() && hir_function_is_codegen_concrete(func) {
@@ -433,14 +435,18 @@ impl Monomorphizer {
                 }
             }
 
-            for imp in dep.body_providers().generic_impls().values() {
+            let impls = dep
+                .body_providers()
+                .decoded_generic_impls()
+                .expect("test artifact bodies decode");
+            for imp in impls.values() {
                 if imp.trait_name.is_some() {
                     let Some(trait_id) = imp.trait_id else {
                         continue;
                     };
-                    self.env.push_trait_impl(trait_id, imp.clone());
+                    self.env.push_trait_impl(trait_id, (*imp).clone());
                 } else if impl_requires_downstream_specialization(imp) {
-                    self.env.generic_impls.insert(imp.id, imp.clone());
+                    self.env.generic_impls.insert(imp.id, (*imp).clone());
                 }
             }
         }

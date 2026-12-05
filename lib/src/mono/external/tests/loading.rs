@@ -23,7 +23,7 @@ fn loaded_object_backed_function_crate_with_backend_symbols(
         CrateId(1),
         crate_name.to_string(),
         ExternCrateMetadata::new(interface, resolver, BTreeMap::new()),
-        ExternCrateBodies::from_cross_crate_hir(ArtifactCrossCrateHir {
+        extern_bodies_from_cross_crate_hir(ArtifactCrossCrateHir {
             generic_functions: BTreeMap::new(),
             traits_with_defaults: BTreeMap::new(),
             generic_impls: vec![],
@@ -298,7 +298,7 @@ fn load_external_generic_functions_ignores_module_aliases_for_generic_functions(
         CrateId(1),
         "dep".to_string(),
         ExternCrateMetadata::new(ArtifactCrateInterface::default(), resolver, BTreeMap::new()),
-        ExternCrateBodies::from_cross_crate_hir(ArtifactCrossCrateHir {
+        extern_bodies_from_cross_crate_hir(ArtifactCrossCrateHir {
             generic_functions: BTreeMap::from([(function_id, function)]),
             traits_with_defaults: BTreeMap::new(),
             generic_impls: Vec::new(),

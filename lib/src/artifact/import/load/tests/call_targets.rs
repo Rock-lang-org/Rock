@@ -597,7 +597,7 @@ fn product_dependency_definitions_ignore_body_provider_generic_impls() {
         bounds: HashMap::new().into(),
         methods: HashMap::from([("value".to_string(), dep_method)]),
     };
-    let bodies = ExternCrateBodies::from_cross_crate_hir(ArtifactCrossCrateHir {
+    let bodies = extern_bodies_from_cross_crate_hir(ArtifactCrossCrateHir {
         generic_functions: BTreeMap::new(),
         traits_with_defaults: BTreeMap::new(),
         generic_impls: vec![dep_impl],

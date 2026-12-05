@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::artifact::import::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
+use crate::artifact::import::{ArtifactCrateInterface, ArtifactExport};
 use crate::artifact::ProductMacroExport;
 use crate::collect::resolver::ResolverTables;
 use crate::hir::{
@@ -98,17 +98,60 @@ pub(crate) struct ExternCrateBodies {
     providers: ExternBodyProviders,
 }
 
+/// Decodes the shipped bodies of a loaded artifact. Loading keeps them encoded
+/// and each body is decoded, validated and remapped the first time a
+/// compilation asks for it.
+pub(crate) trait ExternBodySource: std::fmt::Debug + Send + Sync {
+    fn decode_function(&self, id: DefId) -> Result<HirFunction, String>;
+    fn decode_impl(&self, id: DefId) -> Result<HirImpl, String>;
+}
+
+/// A shipped body: filled on first use, or up front for bodies already decoded.
+#[derive(Debug, Clone)]
+struct BodyCell<T>(std::sync::OnceLock<Result<T, String>>);
+
+impl<T> Default for BodyCell<T> {
+    fn default() -> Self {
+        Self(std::sync::OnceLock::new())
+    }
+}
+
+impl<T> BodyCell<T> {
+    fn get_or_decode(&self, decode: impl FnOnce() -> Result<T, String>) -> Result<&T, String> {
+        self.0.get_or_init(decode).as_ref().map_err(Clone::clone)
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ExternBodyProviders {
-    generic_functions_by_id: BTreeMap<DefId, HirFunction>,
+    generic_functions_by_id: BTreeMap<DefId, BodyCell<HirFunction>>,
     traits_with_defaults_by_id: BTreeMap<DefId, HirTrait>,
-    generic_impls_by_id: BTreeMap<DefId, HirImpl>,
+    generic_impls_by_id: BTreeMap<DefId, BodyCell<HirImpl>>,
+    source: Option<Arc<dyn ExternBodySource>>,
 }
 
 impl ExternCrateBodies {
-    pub(crate) fn from_cross_crate_hir(bundle: ArtifactCrossCrateHir) -> Self {
+    /// Bodies decoded from `source` on first use. Trait default bodies are
+    /// small and always decoded up front.
+    pub(crate) fn encoded(
+        function_ids: impl IntoIterator<Item = DefId>,
+        impl_ids: impl IntoIterator<Item = DefId>,
+        traits_with_defaults: BTreeMap<DefId, HirTrait>,
+        source: Arc<dyn ExternBodySource>,
+    ) -> Self {
         Self {
-            providers: ExternBodyProviders::from_cross_crate_hir(bundle),
+            providers: ExternBodyProviders {
+                generic_functions_by_id: function_ids
+                    .into_iter()
+                    .map(|id| (id, BodyCell::default()))
+                    .collect(),
+                traits_with_defaults_by_id: traits_with_defaults,
+                generic_impls_by_id: impl_ids
+                    .into_iter()
+                    .map(|id| (id, BodyCell::default()))
+                    .collect(),
+                source: Some(source),
+            },
         }
     }
 
@@ -118,38 +161,31 @@ impl ExternCrateBodies {
 }
 
 impl ExternBodyProviders {
-    fn from_cross_crate_hir(bundle: ArtifactCrossCrateHir) -> Self {
-        let mut providers = Self::default();
-
-        for (id, function) in bundle.generic_functions {
-            assert_eq!(
-                id, function.id,
-                "generic body provider key must match payload ID"
-            );
-            providers.generic_functions_by_id.insert(id, function);
-        }
-
-        for (id, trait_def) in bundle.traits_with_defaults {
-            assert_eq!(
-                id, trait_def.id,
-                "trait body provider key must match payload ID"
-            );
-            providers.traits_with_defaults_by_id.insert(id, trait_def);
-        }
-
-        for imp in bundle.generic_impls {
-            providers.generic_impls_by_id.insert(imp.id, imp);
-        }
-
-        providers
+    fn source(&self) -> Result<&dyn ExternBodySource, String> {
+        self.source
+            .as_deref()
+            .ok_or_else(|| "shipped body was neither decoded nor encoded".to_string())
     }
 
-    pub(crate) fn generic_functions(&self) -> &BTreeMap<DefId, HirFunction> {
-        &self.generic_functions_by_id
+    /// Whether the crate ships this function's body, without decoding it.
+    pub(crate) fn has_generic_function(&self, id: DefId) -> bool {
+        self.generic_functions_by_id.contains_key(&id)
     }
 
+    pub(crate) fn generic_function_ids(&self) -> impl Iterator<Item = DefId> + '_ {
+        self.generic_functions_by_id.keys().copied()
+    }
+
+    /// The shipped body of a function, decoded on first use. `None` when the
+    /// crate ships no body for it, or when the body fails to decode: that
+    /// failure is kept and reported through `decode_errors`.
     pub(crate) fn generic_function(&self, id: DefId) -> Option<&HirFunction> {
-        self.generic_functions_by_id.get(&id)
+        self.try_generic_function(id)?.ok()
+    }
+
+    fn try_generic_function(&self, id: DefId) -> Option<Result<&HirFunction, String>> {
+        let cell = self.generic_functions_by_id.get(&id)?;
+        Some(cell.get_or_decode(|| self.source()?.decode_function(id)))
     }
 
     pub fn traits_with_defaults(&self) -> &BTreeMap<DefId, HirTrait> {
@@ -160,12 +196,53 @@ impl ExternBodyProviders {
         self.traits_with_defaults_by_id.get(&id)
     }
 
-    pub(crate) fn generic_impls(&self) -> &BTreeMap<DefId, HirImpl> {
-        &self.generic_impls_by_id
+    /// Whether the crate ships this impl's bodies, without decoding them.
+    pub(crate) fn has_generic_impl(&self, id: DefId) -> bool {
+        self.generic_impls_by_id.contains_key(&id)
     }
 
+    pub(crate) fn generic_impl_ids(&self) -> impl Iterator<Item = DefId> + '_ {
+        self.generic_impls_by_id.keys().copied()
+    }
+
+    /// The shipped impl with its method bodies, decoded on first use; `None`
+    /// as for `generic_function`.
     pub(crate) fn generic_impl(&self, id: DefId) -> Option<&HirImpl> {
-        self.generic_impls_by_id.get(&id)
+        self.try_generic_impl(id)?.ok()
+    }
+
+    fn try_generic_impl(&self, id: DefId) -> Option<Result<&HirImpl, String>> {
+        let cell = self.generic_impls_by_id.get(&id)?;
+        Some(cell.get_or_decode(|| self.source()?.decode_impl(id)))
+    }
+
+    /// Bodies that failed to decode so far, one message each.
+    pub(crate) fn decode_errors(&self) -> Vec<String> {
+        let function_errors = self
+            .generic_functions_by_id
+            .values()
+            .filter_map(|cell| cell.0.get()?.as_ref().err().cloned());
+        let impl_errors = self
+            .generic_impls_by_id
+            .values()
+            .filter_map(|cell| cell.0.get()?.as_ref().err().cloned());
+        function_errors.chain(impl_errors).collect()
+    }
+
+    /// Decodes every shipped function body.
+    pub(crate) fn decoded_generic_functions(
+        &self,
+    ) -> Result<BTreeMap<DefId, &HirFunction>, String> {
+        self.generic_function_ids()
+            .map(|id| Ok((id, self.try_generic_function(id).expect("listed body")?)))
+            .collect()
+    }
+
+    /// Decodes every shipped impl.
+    pub(crate) fn decoded_generic_impls(&self) -> Result<BTreeMap<DefId, &HirImpl>, String> {
+        self.generic_impl_ids()
+            .map(|id| Ok((id, self.try_generic_impl(id).expect("listed body")?)))
+            .collect()
     }
 }
 

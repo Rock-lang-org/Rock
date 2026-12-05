@@ -59,7 +59,7 @@ fn product_artifact_rejects_nested_type_var_in_unexported_body_type() {
         local_crate: ProductCrateId(0),
         crate_ids: BTreeMap::from([(ProductCrateId(0), CrateId(7))]),
     };
-    let error = super::super::products_to_interface::cross_crate_hir_from_products(
+    let error = super::cross_crate_hir_from_products(
         &products,
         "dep",
         &remap,

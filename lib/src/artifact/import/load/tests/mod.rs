@@ -8,7 +8,8 @@ use super::generic_remap::remap_type_def_ids;
 use super::method_authority::validate_product_method_authority_maps;
 use super::nominal_validator::ProductNominalTypeValidator;
 use super::product_validation::validate_product_interface_rows;
-use super::products_to_interface::{cross_crate_hir_from_products, resolver_from_products};
+use super::products_to_interface::resolver_from_products;
+use cross_crate_hir::cross_crate_hir_from_products;
 use super::target_remap::{remap_pattern_child_locations, remap_var_target_child_location};
 use super::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -16,7 +17,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use crate::collect::resolver::ResolverTables;
-use crate::artifact::import::{ArtifactCrateInterface, ArtifactCrossCrateHir};
+use crate::artifact::import::ArtifactCrateInterface;
+use crate::crate_system::tests::decoded_bodies::{
+    extern_bodies_from_cross_crate_hir, ArtifactCrossCrateHir,
+};
 use crate::crate_system::{
     CrateContext, ExternCrateBodies, ExternCrateLink, ExternCrateMetadata, ExternCrateRecord,
 };
@@ -43,6 +47,8 @@ use crate::types::{AssociatedTypeKey, GenericParamDecl, GenericParamId, Type};
 
 mod aliases;
 mod call_targets;
+mod cross_crate_hir;
+mod encoded_bodies;
 mod dependency_identity;
 mod generics;
 mod interface_bodies;

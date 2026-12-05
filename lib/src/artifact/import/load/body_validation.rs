@@ -1,36 +1,47 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::artifact::{
     CompilerProducts, ProductDefId, ProductFunctionInterface, ProductImplInterface,
     ProductTraitInterface,
 };
 
-/// Checks that body rows and interface rows agree, in one linear pass. The
+/// Method name to method ID of an impl's interface row.
+pub(super) fn interface_method_ids(
+    interface_impl: &ProductImplInterface,
+) -> BTreeMap<String, ProductDefId> {
+    interface_impl
+        .methods
+        .iter()
+        .map(|(name, method)| (name.clone(), ProductDefId::from(method.id)))
+        .collect()
+}
+
+/// Checks that body rows and interface rows agree, using only the IDs of the
+/// function and impl bodies, which are still encoded: each body has an
+/// interface row, and each interface row that needs a body has one. The
 /// producer guarantees this, but the artifact is read from disk: a missing
-/// generic body would otherwise surface as an internal error at instantiation.
-pub(super) fn validate_product_body_rows_have_interface(
+/// generic body would otherwise surface as an internal error at
+/// instantiation. The rest of a body is checked when it is decoded.
+pub(super) fn validate_product_body_keys(
     products: &CompilerProducts,
+    function_body_ids: impl IntoIterator<Item = ProductDefId>,
+    impl_body_ids: impl IntoIterator<Item = ProductDefId>,
 ) -> Result<(), String> {
-    for (id, body) in &products.bodies.functions {
+    let function_body_ids = function_body_ids.into_iter().collect::<BTreeSet<_>>();
+    let impl_body_ids = impl_body_ids.into_iter().collect::<BTreeSet<_>>();
+
+    for id in &function_body_ids {
         if !products.interface.functions.contains_key(id) {
             return Err(format!(
                 "Product artifact function body {} has no interface declaration",
                 id.local_id.0
             ));
         }
-
-        let embedded_id = ProductDefId::from(body.id);
-        if embedded_id != *id {
-            return Err(format!(
-                "Product artifact function body {} has embedded ID {} with no matching interface declaration",
-                id.local_id.0, embedded_id.local_id.0
-            ));
-        }
     }
 
     for (id, function) in &products.interface.functions {
         if product_function_interface_requires_reusable_body(function)
-            && !products.bodies.functions.contains_key(id)
+            && !function_body_ids.contains(id)
         {
             return Err(format!(
                 "Product artifact generic function {} has no serialized body",
@@ -69,7 +80,7 @@ pub(super) fn validate_product_body_rows_have_interface(
 
     for (id, interface_impl) in &products.interface.impls {
         if product_impl_interface_requires_reusable_body(interface_impl)
-            && !products.bodies.generic_impls.contains_key(id)
+            && !impl_body_ids.contains(id)
         {
             return Err(format!(
                 "Product artifact generic impl {} has no serialized body",
@@ -78,66 +89,86 @@ pub(super) fn validate_product_body_rows_have_interface(
         }
     }
 
-    for (id, imp) in &products.bodies.generic_impls {
-        let Some(interface_impl) = products.interface.impls.get(id) else {
+    for id in &impl_body_ids {
+        if !products.interface.impls.contains_key(id) {
             return Err(format!(
                 "Product artifact generic impl body {} has no interface declaration",
                 id.local_id.0
             ));
-        };
+        }
+    }
 
-        let embedded_id = ProductDefId::from(imp.id);
-        if embedded_id != *id {
+    Ok(())
+}
+
+pub(super) fn validate_function_body_entry(
+    id: ProductDefId,
+    body: &crate::hir::AcceptedHirFunction,
+) -> Result<(), String> {
+    let embedded_id = ProductDefId::from(body.id);
+    if embedded_id != id {
+        return Err(format!(
+            "Product artifact function body {} has embedded ID {} with no matching interface declaration",
+            id.local_id.0, embedded_id.local_id.0
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_impl_body_entry(
+    id: ProductDefId,
+    imp: &crate::hir::AcceptedHirImpl,
+    interface_methods: &BTreeMap<String, ProductDefId>,
+) -> Result<(), String> {
+    let embedded_id = ProductDefId::from(imp.id);
+    if embedded_id != id {
+        return Err(format!(
+            "Product artifact generic impl body {} has embedded ID {} with no matching interface declaration",
+            id.local_id.0, embedded_id.local_id.0
+        ));
+    }
+
+    for (method_name, method) in &imp.methods {
+        if method.name != *method_name {
             return Err(format!(
-                "Product artifact generic impl body {} has embedded ID {} with no matching interface declaration",
-                id.local_id.0, embedded_id.local_id.0
+                "Product artifact generic impl body {} method '{}' has name '{}'",
+                id.local_id.0, method_name, method.name
             ));
         }
-
-        for (method_name, method) in &imp.methods {
-            if method.name != *method_name {
-                return Err(format!(
-                    "Product artifact generic impl body {} method '{}' has name '{}'",
-                    id.local_id.0, method_name, method.name
-                ));
-            }
-            let Some(interface_method) = interface_impl.methods.get(method_name) else {
-                return Err(format!(
-                    "Product artifact generic impl body {} method '{}' has no interface declaration",
-                    id.local_id.0, method_name
-                ));
-            };
-            let method_id = ProductDefId::from(method.id);
-            let interface_method_id = ProductDefId::from(interface_method.id);
-            if method_id != interface_method_id {
-                return Err(format!(
-                    "Product artifact generic impl body {} method '{}' has embedded ID {} but interface declaration ID {}",
-                    id.local_id.0,
-                    method_name,
-                    method_id.local_id.0,
-                    interface_method_id.local_id.0
-                ));
-            }
+        let Some(interface_method_id) = interface_methods.get(method_name).copied() else {
+            return Err(format!(
+                "Product artifact generic impl body {} method '{}' has no interface declaration",
+                id.local_id.0, method_name
+            ));
+        };
+        let method_id = ProductDefId::from(method.id);
+        if method_id != interface_method_id {
+            return Err(format!(
+                "Product artifact generic impl body {} method '{}' has embedded ID {} but interface declaration ID {}",
+                id.local_id.0,
+                method_name,
+                method_id.local_id.0,
+                interface_method_id.local_id.0
+            ));
         }
+    }
 
-        for (method_name, interface_method) in &interface_impl.methods {
-            let Some(body_method) = imp.methods.get(method_name) else {
-                return Err(format!(
-                    "Product artifact generic impl body {} method '{}' has no serialized body",
-                    id.local_id.0, method_name
-                ));
-            };
-            let body_method_id = ProductDefId::from(body_method.id);
-            let interface_method_id = ProductDefId::from(interface_method.id);
-            if body_method_id != interface_method_id {
-                return Err(format!(
-                    "Product artifact generic impl body {} method '{}' has embedded ID {} but interface declaration ID {}",
-                    id.local_id.0,
-                    method_name,
-                    body_method_id.local_id.0,
-                    interface_method_id.local_id.0
-                ));
-            }
+    for (method_name, interface_method_id) in interface_methods {
+        let Some(body_method) = imp.methods.get(method_name) else {
+            return Err(format!(
+                "Product artifact generic impl body {} method '{}' has no serialized body",
+                id.local_id.0, method_name
+            ));
+        };
+        let body_method_id = ProductDefId::from(body_method.id);
+        if body_method_id != *interface_method_id {
+            return Err(format!(
+                "Product artifact generic impl body {} method '{}' has embedded ID {} but interface declaration ID {}",
+                id.local_id.0,
+                method_name,
+                body_method_id.local_id.0,
+                interface_method_id.local_id.0
+            ));
         }
     }
 
@@ -157,40 +188,6 @@ fn product_impl_interface_requires_reusable_body(impl_def: &ProductImplInterface
             .methods
             .values()
             .any(product_function_interface_requires_reusable_body)
-}
-
-#[cfg(test)]
-pub(super) fn trait_with_default_bodies_from_interface(
-    trait_id: ProductDefId,
-    trait_def: &ProductTraitInterface,
-    products: &CompilerProducts,
-) -> Result<Option<crate::hir::AcceptedHirTrait>, String> {
-    if trait_def.methods.is_empty() {
-        return Ok(None);
-    }
-
-    let mut methods = HashMap::new();
-    for (name, method) in &trait_def.methods {
-        let method_id = ProductDefId::from(method.id);
-        let Some(body) = products.bodies.trait_default_methods.get(&method_id) else {
-            return Err(format!(
-                "Product artifact trait {} default method '{}' has no serialized body",
-                trait_id.local_id.0, name
-            ));
-        };
-        methods.insert(name.clone(), body.clone());
-    }
-
-    Ok(Some(crate::hir::HirTraitFor::<crate::hir::AcceptedHir> {
-        id: trait_def.id,
-        name: trait_def.name.clone(),
-        generic_params: trait_def.generic_params.clone(),
-        target: trait_def.target.clone(),
-        predicates: trait_def.predicates.clone(),
-        associated_types: trait_def.associated_types.clone(),
-        methods,
-        signatures: trait_def.signatures.clone(),
-    }))
 }
 
 pub(super) fn take_trait_with_default_bodies_from_interface(

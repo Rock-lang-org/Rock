@@ -122,6 +122,17 @@ pub(crate) fn monomorphize_with_crates(
     mono.env.identity_context = identity_context;
     mono.env.resolver = resolver;
     let program = mono.process_with_crates(program.into_program(), crate_ctx);
+    // Shipped bodies decode on first use; one that failed was skipped there.
+    for dependency in crate_ctx.extern_crates() {
+        for error in dependency.body_providers().decode_errors() {
+            mono.state
+                .diagnostics
+                .push(crate::diagnostic::Diagnostic::for_toolchain(format!(
+                    "Failed to load a body shipped by crate '{}': {error}",
+                    dependency.name()
+                )));
+        }
+    }
     mono.state.diagnostics.return_if_err()?;
     let (instances, pre_mir_instance_bodies) = mono.state.instances.into_parts();
     Ok(MonomorphizedProgram {

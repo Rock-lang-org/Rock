@@ -1,3 +1,4 @@
+mod body_blobs;
 mod collection_codec;
 mod expr_conversion;
 mod generic_conversion;
@@ -16,6 +17,7 @@ use crate::artifact::CompilerProducts;
 use product_schema::SerializedCompilerProducts;
 use type_codec::{ProductTypeDecoder, ProductTypeEncoder};
 
+pub(crate) use body_blobs::EncodedProductBodies;
 pub(super) use product_schema::SerializedProductArtifact;
 pub(super) use string_limits::validate_portable_artifact_limits_with_initial_string_bytes;
 
@@ -41,6 +43,29 @@ pub(super) fn artifact_to_products(
 ) -> Result<CompilerProducts, String> {
     let mut decoder = ProductTypeDecoder::new(&artifact.type_table);
     artifact.products.decode(&mut decoder)
+}
+
+/// Decodes everything but the function and impl bodies, which stay encoded
+/// next to the type table until a compilation uses them.
+pub(super) fn artifact_to_products_keeping_bodies_encoded(
+    artifact: SerializedProductArtifact,
+) -> Result<(CompilerProducts, EncodedProductBodies), String> {
+    let SerializedProductArtifact {
+        type_table,
+        products,
+        ..
+    } = artifact;
+    let mut decoder = ProductTypeDecoder::new(&type_table);
+    let (products, (functions, generic_impls)) = products.decode_keeping_blobs(&mut decoder)?;
+    drop(decoder);
+    Ok((
+        products,
+        EncodedProductBodies {
+            type_table,
+            functions,
+            generic_impls,
+        },
+    ))
 }
 
 #[cfg(test)]

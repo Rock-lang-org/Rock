@@ -2,6 +2,7 @@ mod body_remap;
 mod body_validation;
 mod child_location_validator;
 mod dependency_definitions;
+mod encoded_bodies;
 mod extern_crate_record;
 mod generic_remap;
 mod id_remap;
@@ -221,7 +222,7 @@ impl CrateContext {
         context: Option<&mut crate::type_context::TypeContext>,
         timer: &mut crate::timing::PhaseTimer,
     ) -> Result<(), String> {
-        let products = portable.into_products()?;
+        let (products, encoded_bodies) = portable.into_products_keeping_bodies_encoded()?;
         timer.lap("extern/products");
         if let Some(expected_name) = expected_name {
             let crate_name = &products.crate_identity.name;
@@ -238,7 +239,8 @@ impl CrateContext {
         // Stage only newly minted crate-ID mappings so rollback on error never
         // clones previously loaded ExternCrateRecords.
         let (remap, staged_ids) = ProductIdentityRemap::from_products(self, &products)?;
-        let extern_record = extern_crate_from_products(products, &artifact_path, &remap, self)?;
+        let extern_record =
+            extern_crate_from_products(products, encoded_bodies, &artifact_path, &remap, self)?;
         timer.lap("extern/remap");
         let mut staged_context = context.as_deref().cloned();
         intern_loaded_extern_crate_types(&extern_record, staged_context.as_mut())?;

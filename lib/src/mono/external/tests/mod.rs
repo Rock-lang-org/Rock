@@ -8,11 +8,12 @@ use std::path::PathBuf;
 
 use crate::collect::resolver::ResolverTables;
 
-use crate::artifact::import::{ArtifactCrateInterface, ArtifactCrossCrateHir};
-
-use crate::crate_system::{
-    CrateContext, ExternCrateBodies, ExternCrateLink, ExternCrateMetadata, ExternCrateRecord,
+use crate::artifact::import::ArtifactCrateInterface;
+use crate::crate_system::tests::decoded_bodies::{
+    extern_bodies_from_cross_crate_hir, ArtifactCrossCrateHir,
 };
+
+use crate::crate_system::{CrateContext, ExternCrateLink, ExternCrateMetadata, ExternCrateRecord};
 
 use crate::hir::{
     HirCallTarget, HirImplOwner, HirMethodCallTarget, HirParam, HirVarRef, HirVarTarget,
@@ -138,7 +139,7 @@ fn loaded_object_backed_crate_named_with_backend_symbols(
         crate_id,
         crate_name.to_string(),
         ExternCrateMetadata::new(interface, resolver, BTreeMap::new()),
-        ExternCrateBodies::from_cross_crate_hir(ArtifactCrossCrateHir {
+        extern_bodies_from_cross_crate_hir(ArtifactCrossCrateHir {
             generic_functions: BTreeMap::new(),
             traits_with_defaults: BTreeMap::new(),
             generic_impls: cross_crate_impls,

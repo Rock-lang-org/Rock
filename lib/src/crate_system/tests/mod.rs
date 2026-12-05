@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use crate::collect::resolver::ResolverTables;
-use crate::artifact::import::{ArtifactCrateInterface, ArtifactCrossCrateHir, ArtifactExport};
+use crate::artifact::import::{ArtifactCrateInterface, ArtifactExport};
 use crate::hir::{
     AcceptedHirBlock as HirBlock, AcceptedHirFunction as HirFunction, AcceptedHirImpl as HirImpl,
     AcceptedHirTrait as HirTrait, HirImplOwner,
@@ -11,6 +11,9 @@ use crate::ids::{CrateId, DefId, LocalDefId};
 use crate::types::{GenericParamDecl, GenericParamId, Type};
 
 use super::*;
+
+pub(crate) mod decoded_bodies;
+use decoded_bodies::{extern_bodies_from_cross_crate_hir, ArtifactCrossCrateHir};
 
 mod context;
 mod extern_artifact_loading;
