@@ -371,7 +371,7 @@ struct Pair A
 impl Show for &Celsius
     @show = -> self.degrees.show!
 
-read_twice: & &Celsius -> I64
+read_twice: &&Celsius -> I64
 read_twice = celsius -> celsius.degrees
 
 main = !->
@@ -415,4 +415,37 @@ main = !->
     );
 
     assert_eq!(output, "3\n");
+}
+
+#[test]
+fn test_double_ampersand_means_two_references() {
+    let output = compile_and_run(
+        r#"
+struct Counter
+    < count: I64
+
+read: &&Counter -> I64
+read = counter -> counter.count
+
+bump: &&mut Counter -> ()
+bump = counter -> (**counter).count = counter.count + 1
+
+main = !->
+    mut counter = Counter
+        count: 1
+    read &&counter .println!
+    bump &&mut counter
+    counter.count.println!
+    shared = &&counter
+    (**shared).count.println!
+    number = 7
+    &&copied = &&number
+    copied.println!
+    tripled = & &&counter
+    (***tripled).count.println!
+    (true && false).println!
+"#,
+    );
+
+    assert_eq!(output, "1\n2\n2\n7\n2\nfalse\n");
 }

@@ -127,3 +127,33 @@ fn reference_pattern_nested_tuple() {
 
     assert_eq!(rest.len(), 0);
 }
+
+#[test]
+fn reference_pattern_double_ampersand_nests_two_references() {
+    let config = Config::default();
+    for (input, inner_mutable) in [("&&a", false), ("&&mut a", true)] {
+        let tokens = lex_test(input);
+        let (rest, parsed) = pattern.process(ParseCtx::from(&tokens, &config)).unwrap();
+
+        let PatternKind::Reference {
+            pattern: inner,
+            mutable: false,
+        } = parsed.kind
+        else {
+            panic!("{input}: expected an outer shared reference, got {parsed:?}");
+        };
+        let PatternKind::Reference {
+            pattern: binding,
+            mutable,
+        } = inner.kind
+        else {
+            panic!("{input}: expected an inner reference, got {inner:?}");
+        };
+        assert_eq!(mutable, inner_mutable, "{input}");
+        assert!(
+            matches!(&binding.kind, PatternKind::Ident(ident) if ident.name.name == "a"),
+            "{input}: {binding:?}"
+        );
+        assert_eq!(rest.len(), 0, "{input}");
+    }
+}

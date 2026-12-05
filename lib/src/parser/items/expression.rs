@@ -5,9 +5,10 @@ use crate::parser::{
 };
 
 use super::{
-    ampersand_token, block, empty_lines, empty_lines_permissive, function_shorthand, get_span,
-    ident, ident_path, indent, instance, int, lambda_decl, matching_close_paren_len, mut_prefix,
-    native_operator, operator, operator_token, parenthesis, r#loop, r#match,
+    ampersand_token, block, double_ampersand_token, empty_lines, empty_lines_permissive,
+    function_shorthand, get_span, ident, ident_path, indent, instance, int, lambda_decl,
+    matching_close_paren_len, mut_prefix, native_operator, operator, operator_token, parenthesis,
+    r#loop, r#match,
 };
 use super::{indent_token, parse_if, parse_type};
 use super::{literal, stuck_operator_token};
@@ -265,10 +266,30 @@ fn infix_rhs(mut stream: Input) -> IResult<Expression> {
     Ok((stream, rhs))
 }
 
+/// Applies a stuck prefix operator. The lexer reads a run of `*` as one
+/// operator; as a prefix it is one dereference per `*` (`**r` is `*(*r)`).
+fn prefix_operator(op: Operator, operand: UnaryExpr) -> UnaryExpr {
+    if op.value.len() < 2 || !op.value.bytes().all(|byte| byte == b'*') {
+        return UnaryExpr::UnaryExpr(op, Box::new(operand));
+    }
+    (0..op.value.len()).rev().fold(operand, |operand, index| {
+        let start = op.span.start + index;
+        let deref = Operator {
+            value: "*".to_string(),
+            span: crate::lexer::Span {
+                start,
+                end: start + 1,
+                ..op.span.clone()
+            },
+        };
+        UnaryExpr::UnaryExpr(deref, Box::new(operand))
+    })
+}
+
 pub fn unary_expr(stream: Input) -> IResult<UnaryExpr> {
     // Try: stuck_operator, `&mut`, `&`, or primary_expr
     (stuck_operator_token, unary_expr)
-        .map(|(op, unary)| UnaryExpr::UnaryExpr(op, Box::new(unary)))
+        .map(|(op, unary)| prefix_operator(op, unary))
         .or(
             (ampersand_token, mut_prefix.opt(), unary_expr).map(|(mut op, mut_tok, unary)| {
                 if mut_tok.is_some() {
@@ -277,6 +298,17 @@ pub fn unary_expr(stream: Input) -> IResult<UnaryExpr> {
                 UnaryExpr::UnaryExpr(op, Box::new(unary))
             }),
         )
+        .or((double_ampersand_token, mut_prefix.opt(), unary_expr).map(
+            |((outer, mut inner), mut_tok, unary)| {
+                if mut_tok.is_some() {
+                    inner.value = "&mut".to_string();
+                }
+                UnaryExpr::UnaryExpr(
+                    outer,
+                    Box::new(UnaryExpr::UnaryExpr(inner, Box::new(unary))),
+                )
+            },
+        ))
         .or(primary_expr.map(UnaryExpr::PrimaryExpr))
         .process(stream)
         .map_err(|e| e.with_context("unary expression"))
@@ -739,20 +771,18 @@ fn not_inline_call_operator(stream: Input) -> IResult<()> {
     ) {
         return Err(ParseError::Fail);
     }
-    let starts_shared_reference = matches!(first, Some(TokenType::Ampersand))
+    let starts_ampersand = matches!(first, Some(TokenType::Ampersand))
+        || matches!(first, Some(TokenType::Operator(op)) if op == "&&");
+    let starts_shared_reference = starts_ampersand
         && first_token
             .zip(second_token)
             .is_some_and(|(ampersand, operand)| ampersand.span.end == operand.span.start);
-    let starts_mut_reference = matches!(
-        (first, second),
-        (
-            Some(TokenType::Ampersand),
-            Some(TokenType::Keyword(keyword))
-        ) if keyword == "mut"
-    ) || matches!(
-        (first, second),
-        (Some(TokenType::Ampersand), Some(TokenType::Caret))
-    );
+    let starts_mut_reference = starts_ampersand
+        && matches!(
+            second,
+            Some(TokenType::Keyword(keyword)) if keyword == "mut"
+        )
+        || starts_ampersand && matches!(second, Some(TokenType::Caret));
 
     if starts_shared_reference || starts_mut_reference {
         Ok((stream, ()))
