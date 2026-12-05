@@ -433,22 +433,34 @@ fn artifact_canonical_names(
     names
 }
 
+/// Interns the types of every shipped body, decoding them all.
 pub(crate) fn intern_loaded_body_types(
     bodies: &ExternCrateBodies,
     context: &mut crate::type_context::TypeContext,
-) {
+) -> Result<(), String> {
     let providers = bodies.providers();
+    let functions = providers
+        .decoded_generic_functions()?
+        .into_iter()
+        .map(|(id, function)| (id, function.clone()))
+        .collect();
+    let impls = providers
+        .decoded_generic_impls()?
+        .into_iter()
+        .map(|(id, imp)| (id, imp.clone()))
+        .collect();
     let program = crate::hir::HirProgramFor::<crate::hir::AcceptedHir>::from_accepted_id_parts_with_names_and_canonical_names(
-        providers.generic_functions().clone().into_iter().collect(),
+        functions,
         HashMap::new(),
         HashMap::new(),
         providers.traits_with_defaults().clone().into_iter().collect(),
-        providers.generic_impls().clone().into_iter().collect(),
+        impls,
         HashMap::new(),
         HirNameTables::default(),
         &HashMap::new(),
     );
     let _ = crate::type_context::collect_hir_type_ids(&program, context);
+    Ok(())
 }
 
 /// Validates the record's interface and, given a context, interns its types.
@@ -462,13 +474,14 @@ pub(crate) fn intern_loaded_extern_crate_types(
         context.as_deref_mut(),
     )?;
     if let Some(context) = context {
-        intern_loaded_body_types(record.bodies(), context);
+        intern_loaded_body_types(record.bodies(), context)?;
     }
     Ok(())
 }
 
 pub(super) fn extern_crate_from_products(
     products: CompilerProducts,
+    encoded_bodies: crate::artifact::type_table::EncodedProductBodies,
     artifact_path: &Path,
     remap: &ProductIdentityRemap,
     ctx: &CrateContext,
@@ -500,12 +513,19 @@ pub(super) fn extern_crate_from_products(
     let RemappedOwnedProducts {
         interface,
         resolver,
-        cross_crate_hir,
+        bodies,
         prelude_export_ids,
         proc_macros,
         macros,
         prelude_macros,
-    } = remap_owned_products(products, &crate_name, remap, ctx, &language_items)?;
+    } = remap_owned_products(
+        products,
+        encoded_bodies,
+        &crate_name,
+        remap,
+        ctx,
+        &language_items,
+    )?;
 
     Ok(ExternCrateRecord::new(
         crate_id,
@@ -514,7 +534,7 @@ pub(super) fn extern_crate_from_products(
             .with_language_items(language_items)
             .with_proc_macros(proc_macros)
             .with_macros(macros, prelude_macros),
-        ExternCrateBodies::from_cross_crate_hir(cross_crate_hir),
+        bodies,
         link,
     ))
 }

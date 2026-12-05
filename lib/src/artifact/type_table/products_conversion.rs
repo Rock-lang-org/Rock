@@ -1,5 +1,8 @@
+use super::body_blobs::{
+    decode_function_blob, decode_impl_blob, encode_function_blob, encode_impl_blob,
+    SerializedBodyBlob,
+};
 use super::collection_codec::{decode_map, encode_map};
-use super::hir_schema::SerializedHirImpl;
 use super::product_schema::{
     SerializedCompilerProducts, SerializedHirFunction, SerializedProductBodies,
     SerializedProductEnumInterface, SerializedProductExternInterface,
@@ -30,15 +33,33 @@ impl SerializedCompilerProducts {
     }
 
     pub(super) fn decode(
+        mut self,
+        decoder: &mut ProductTypeDecoder<'_>,
+    ) -> Result<CompilerProducts, String> {
+        let bodies = std::mem::take(&mut self.bodies).decode(decoder)?;
+        self.decode_with_bodies(decoder, bodies)
+    }
+
+    /// Like `decode`, but leaves the function and impl bodies encoded.
+    pub(super) fn decode_keeping_blobs(
+        mut self,
+        decoder: &mut ProductTypeDecoder<'_>,
+    ) -> Result<(CompilerProducts, EncodedBodyMaps), String> {
+        let (bodies, blobs) = std::mem::take(&mut self.bodies).decode_keeping_blobs(decoder)?;
+        Ok((self.decode_with_bodies(decoder, bodies)?, blobs))
+    }
+
+    fn decode_with_bodies(
         self,
         decoder: &mut ProductTypeDecoder<'_>,
+        bodies: ProductBodies,
     ) -> Result<CompilerProducts, String> {
         let freshness = self.freshness;
         let products = CompilerProducts {
             crate_identity: self.crate_identity,
             identity_table: self.identity_table,
             interface: self.interface.decode(decoder)?,
-            bodies: self.bodies.decode(decoder)?,
+            bodies,
             link: self.link,
             dependencies: self.dependencies,
             source_fingerprint: self.source_fingerprint,
@@ -138,8 +159,8 @@ impl SerializedProductInterface {
 impl SerializedProductBodies {
     fn encode(bodies: &ProductBodies, encoder: &mut ProductTypeEncoder) -> Result<Self, String> {
         Ok(Self {
-            functions: encode_map(&bodies.functions, encoder, SerializedHirFunction::encode)?,
-            generic_impls: encode_map(&bodies.generic_impls, encoder, SerializedHirImpl::encode)?,
+            functions: encode_map(&bodies.functions, encoder, encode_function_blob)?,
+            generic_impls: encode_map(&bodies.generic_impls, encoder, encode_impl_blob)?,
             trait_default_methods: encode_map(
                 &bodies.trait_default_methods,
                 encoder,
@@ -148,10 +169,21 @@ impl SerializedProductBodies {
         })
     }
 
+    /// Decodes every body.
     fn decode(self, decoder: &mut ProductTypeDecoder<'_>) -> Result<ProductBodies, String> {
+        let functions = self
+            .functions
+            .iter()
+            .map(|(id, blob)| Ok((*id, decode_function_blob(blob, decoder)?)))
+            .collect::<Result<_, String>>()?;
+        let generic_impls = self
+            .generic_impls
+            .iter()
+            .map(|(id, blob)| Ok((*id, decode_impl_blob(blob, decoder)?)))
+            .collect::<Result<_, String>>()?;
         Ok(ProductBodies {
-            functions: decode_map(self.functions, decoder, SerializedHirFunction::decode)?,
-            generic_impls: decode_map(self.generic_impls, decoder, SerializedHirImpl::decode)?,
+            functions,
+            generic_impls,
             trait_default_methods: decode_map(
                 self.trait_default_methods,
                 decoder,
@@ -159,4 +191,27 @@ impl SerializedProductBodies {
             )?,
         })
     }
+
+    /// Decodes the trait default bodies and keeps the function and impl
+    /// bodies encoded.
+    fn decode_keeping_blobs(
+        self,
+        decoder: &mut ProductTypeDecoder<'_>,
+    ) -> Result<(ProductBodies, EncodedBodyMaps), String> {
+        let bodies = ProductBodies {
+            functions: Default::default(),
+            generic_impls: Default::default(),
+            trait_default_methods: decode_map(
+                self.trait_default_methods,
+                decoder,
+                SerializedHirFunction::decode,
+            )?,
+        };
+        Ok((bodies, (self.functions, self.generic_impls)))
+    }
 }
+
+pub(super) type EncodedBodyMaps = (
+    std::collections::BTreeMap<crate::artifact::ProductDefId, SerializedBodyBlob>,
+    std::collections::BTreeMap<crate::artifact::ProductDefId, SerializedBodyBlob>,
+);

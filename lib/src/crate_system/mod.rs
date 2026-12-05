@@ -5,7 +5,7 @@ mod extern_artifacts;
 mod extern_store;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::BTreeMap;
 
@@ -18,7 +18,9 @@ pub(crate) use extern_artifacts::{load_extern_artifacts, validate_extern_artifac
 pub use extern_store::{
     DependencyLinkInputs, ExternBodyProviders, ExternCrateLink, ExternCrateMetadata, ExternCrateRef,
 };
-pub(crate) use extern_store::{ExternCrateBodies, ExternCrateRecord, ExternCrateStore};
+pub(crate) use extern_store::{
+    ExternBodySource, ExternCrateBodies, ExternCrateRecord, ExternCrateStore,
+};
 
 /// Context for managing loaded external crate artifacts.
 #[derive(Debug, Clone)]

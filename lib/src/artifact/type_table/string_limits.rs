@@ -79,23 +79,31 @@ pub(in crate::artifact) fn validate_portable_artifact_limits_with_initial_string
             check_params(&method.name, method.generic_params.len())?;
         }
     }
-    for function in artifact
-        .products
-        .bodies
-        .functions
-        .values()
-        .chain(artifact.products.bodies.trait_default_methods.values())
-    {
+    // Function and impl bodies are encoded blobs: their own checks run when a
+    // body is encoded or decoded.
+    for function in artifact.products.bodies.trait_default_methods.values() {
         check_params(&function.name, function.generic_params.len())?;
     }
-    for imp in artifact.products.bodies.generic_impls.values() {
-        check_params(&imp.type_name, imp.type_generics.len())?;
-        check_params(&imp.type_name, imp.trait_generics.len())?;
-        for method in imp.methods.values() {
-            check_params(&method.name, method.generic_params.len())?;
-        }
+    Ok(())
+}
+
+pub(super) fn validate_body_generic_params(owner: &str, count: usize) -> Result<(), String> {
+    if count > crate::artifact::MAX_PRODUCT_ARTIFACT_GENERIC_PARAMS {
+        return Err(format!(
+            "Product artifact generic params limit exceeded for {owner}: declared {count}, maximum {}",
+            crate::artifact::MAX_PRODUCT_ARTIFACT_GENERIC_PARAMS
+        ));
     }
     Ok(())
+}
+
+/// Applies the string limits to one encoded body. The artifact-wide string
+/// total does not cover bodies, which are bounded by the artifact size.
+pub(super) fn validate_serialized_strings<T: serde::Serialize>(value: &T) -> Result<(), String> {
+    let mut validator = ProductStringValidator { total: 0 };
+    value
+        .serialize(&mut validator)
+        .map_err(|error| error.to_string())
 }
 
 #[derive(Debug)]

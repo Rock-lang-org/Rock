@@ -220,7 +220,7 @@ fn process_with_crates_does_not_emit_unused_dependency_drop_glue_for_interned_ty
                 }),
                 ..crate::hir::HirLanguageItems::default()
             }),
-        ExternCrateBodies::from_cross_crate_hir(ArtifactCrossCrateHir {
+        extern_bodies_from_cross_crate_hir(ArtifactCrossCrateHir {
             generic_functions: BTreeMap::new(),
             traits_with_defaults: BTreeMap::new(),
             generic_impls: vec![drop_impl],
@@ -366,27 +366,28 @@ fn process_with_crates_processes_concrete_trait_default_body_before_registration
         ty: Type::Unit,
         span: Span::test(),
     });
-    default_method.body = HirBlock {
-        stmts: vec![HirStmt::Return(Some(HirExpr {
-            kind: HirExprKind::Call(
-                Box::new(HirExpr {
-                    kind: HirExprKind::ResolvedVar(HirVarRef {
-                        name: "identity".to_string(),
-                        target: HirVarTarget::Function(generic_id),
-                    }),
-                    ty: Type::function(vec![Type::I32], Type::I32),
-                    span: Span::test(),
+    let return_identity = HirStmt::Return(Some(HirExpr {
+        kind: HirExprKind::Call(
+            Box::new(HirExpr {
+                kind: HirExprKind::ResolvedVar(HirVarRef {
+                    name: "identity".to_string(),
+                    target: HirVarTarget::Function(generic_id),
                 }),
-                vec![HirExpr {
-                    kind: HirExprKind::IntLiteral(7),
-                    ty: Type::I32,
-                    span: Span::test(),
-                }],
-                Some(HirCallTarget::Function(generic_id)),
-            ),
-            ty: Type::I32,
-            span: Span::test(),
-        })), idle_loop],
+                ty: Type::function(vec![Type::I32], Type::I32),
+                span: Span::test(),
+            }),
+            vec![HirExpr {
+                kind: HirExprKind::IntLiteral(7),
+                ty: Type::I32,
+                span: Span::test(),
+            }],
+            Some(HirCallTarget::Function(generic_id)),
+        ),
+        ty: Type::I32,
+        span: Span::test(),
+    }));
+    default_method.body = HirBlock {
+        stmts: vec![return_identity, idle_loop],
         ty: Type::I32,
     };
     let trait_def = crate::hir::HirTraitFor::<crate::hir::AcceptedHir> {

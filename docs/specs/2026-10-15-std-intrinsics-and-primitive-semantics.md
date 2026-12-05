@@ -234,6 +234,13 @@ or closures (at most 32 expressions, `main` excluded) ship the same way, so
 that each consumer keeps an internal copy LLVM can inline, such as the integer
 operator impls of std. They read no policy, so compiling them downstream does
 not change what they do.
+Since artifact format 63, each shipped function and impl body is encoded on
+its own inside the artifact. Loading decodes the interface and checks that
+body and interface rows agree by ID, but keeps the bodies encoded; a body is
+decoded, checked and remapped the first time a compilation uses it, and a body
+that fails is reported as a toolchain error at the end of monomorphization.
+Most programs use a small part of std, so this keeps the shipped bodies from
+becoming a fixed cost of every compile.
 Arithmetic failure uses LLVM's trap/unreachable path, with no unwinding.
 
 ## Artifacts, migration, and validation

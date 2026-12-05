@@ -8,7 +8,7 @@ use crate::artifact::{
     ProductImplInterface, ProductStructInterface, ProductTraitInterface, ProductTypeAliasInterface,
 };
 use crate::hir::{
-    AcceptedHirFunction, AcceptedHirImpl, AcceptedHirTrait, HirAssociatedTypeDef, HirBlock,
+    HirAssociatedTypeDef, HirBlock,
     HirEnum, HirExtern, HirField, HirFunction, HirImpl, HirParam, HirStruct, HirTrait,
     HirTypeAlias, HirVariant,
 };
@@ -328,13 +328,6 @@ pub(crate) fn hir_extern_from_interface(ext: &ProductExternInterface) -> HirExte
         is_unsafe: ext.is_unsafe,
         link_name: ext.link_name.clone(),
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ArtifactCrossCrateHir {
-    pub generic_functions: BTreeMap<DefId, AcceptedHirFunction>,
-    pub traits_with_defaults: BTreeMap<DefId, AcceptedHirTrait>,
-    pub generic_impls: Vec<AcceptedHirImpl>,
 }
 
 #[cfg(test)]

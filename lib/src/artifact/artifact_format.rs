@@ -221,6 +221,19 @@ impl PortableProductArtifact {
         }
         Ok(products)
     }
+
+    /// Like `into_products`, but keeps the function and impl bodies encoded:
+    /// `products.bodies` then holds only the trait default bodies.
+    pub(crate) fn into_products_keeping_bodies_encoded(
+        self,
+    ) -> Result<(CompilerProducts, type_table::EncodedProductBodies), String> {
+        let (products, bodies) =
+            type_table::artifact_to_products_keeping_bodies_encoded(self.artifact)?;
+        if !self.header.matches_products(&products) {
+            return Err("Product artifact header does not match semantic payload".to_string());
+        }
+        Ok((products, bodies))
+    }
 }
 
 pub(super) fn check_artifact_limit(

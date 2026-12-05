@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
 
-#[cfg(test)]
-use super::body_validation::trait_with_default_bodies_from_interface;
 use super::body_validation::{
-    take_trait_with_default_bodies_from_interface, validate_product_body_rows_have_interface,
+    interface_method_ids, take_trait_with_default_bodies_from_interface,
+    validate_product_body_keys,
 };
 use super::child_location_validator::ProductChildLocationValidator;
 use super::dependency_definitions::ProductDependencyDefinitions;
 use super::id_remap::{
-    remap_enum_interface_id, remap_extern_interface_id, remap_function_id,
-    remap_function_interface_id, remap_impl_ids, remap_impl_interface_ids,
+    remap_enum_interface_id, remap_extern_interface_id, remap_function_interface_id,
+    remap_impl_interface_ids,
     remap_struct_interface_id, remap_trait_ids, remap_trait_interface_ids,
     remap_type_alias_interface_id,
 };
@@ -32,7 +31,7 @@ use crate::ids::DefId;
 pub(super) struct RemappedOwnedProducts {
     pub(super) interface: ArtifactCrateInterface,
     pub(super) resolver: ResolverTables,
-    pub(super) cross_crate_hir: crate::artifact::ArtifactCrossCrateHir,
+    pub(super) bodies: crate::crate_system::ExternCrateBodies,
     pub(super) prelude_export_ids: BTreeMap<String, ArtifactExport>,
     pub(super) proc_macros: Vec<crate::macro_expansion::proc_macro::ProcMacroArtifact>,
     pub(super) macros: Vec<crate::artifact::ProductMacroExport>,
@@ -40,15 +39,22 @@ pub(super) struct RemappedOwnedProducts {
 }
 
 /// Remaps and validates an owned `CompilerProducts` payload in one pass, moving
-/// interface items and HIR bodies without extra clones and sharing validators.
+/// interface items without extra clones and sharing validators. Function and
+/// impl bodies stay encoded: the validators move into the source that decodes
+/// each of them on first use.
 pub(super) fn remap_owned_products(
     mut products: CompilerProducts,
+    encoded_bodies: crate::artifact::type_table::EncodedProductBodies,
     crate_name: &str,
     remap: &ProductIdentityRemap,
     ctx: &CrateContext,
     language_items: &crate::hir::HirLanguageItems,
 ) -> Result<RemappedOwnedProducts, String> {
-    validate_product_body_rows_have_interface(&products)?;
+    validate_product_body_keys(
+        &products,
+        encoded_bodies.function_ids(),
+        encoded_bodies.impl_ids(),
+    )?;
     let dependencies = ProductDependencyDefinitions::from_context(ctx, remap);
     validate_product_method_authority_maps(&products, &dependencies)?;
 
@@ -82,9 +88,16 @@ pub(super) fn remap_owned_products(
         traits_with_defaults.insert(trait_def.id, trait_def);
     }
 
+    let impl_method_ids = encoded_bodies
+        .impl_ids()
+        .filter_map(|id| {
+            let interface_impl = products.interface.impls.get(&id)?;
+            Some((id, interface_method_ids(interface_impl)))
+        })
+        .collect();
+
     let CompilerProducts {
         interface: raw_interface,
-        bodies: raw_bodies,
         infix_precedence,
         proc_macros,
         ..
@@ -128,40 +141,39 @@ pub(super) fn remap_owned_products(
         &format!("{crate_name}::prelude"),
     )?;
 
-    let generic_functions = raw_bodies
-        .functions
-        .into_iter()
-        .map(|(id, function)| {
-            remap_function_id(function, id, remap, &child_validator, &type_validator)
-                .map(|function| (function.id, function))
-        })
-        .collect::<Result<BTreeMap<_, _>, _>>()?;
-
-    let generic_impls = raw_bodies
-        .generic_impls
-        .into_iter()
-        .map(|(id, imp)| {
-            remap_impl_ids(
-                imp,
-                id,
-                crate_name,
-                remap,
-                &child_validator,
-                &type_validator,
-            )
-        })
+    let product_ids = encoded_bodies
+        .function_ids()
+        .chain(encoded_bodies.impl_ids())
+        .map(|id| Ok((remap.def_id(id)?, id)))
+        .collect::<Result<BTreeMap<_, _>, String>>()?;
+    let function_ids = encoded_bodies
+        .function_ids()
+        .map(|id| remap.def_id(id))
         .collect::<Result<Vec<_>, _>>()?;
-
-    let cross_crate_hir = crate::artifact::ArtifactCrossCrateHir {
-        generic_functions,
-        traits_with_defaults,
-        generic_impls,
+    let impl_ids = encoded_bodies
+        .impl_ids()
+        .map(|id| remap.def_id(id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let source = super::encoded_bodies::ArtifactBodySource {
+        crate_name: crate_name.to_string(),
+        encoded: encoded_bodies,
+        product_ids,
+        impl_method_ids,
+        remap: remap.clone(),
+        child_validator,
+        type_validator,
     };
+    let bodies = crate::crate_system::ExternCrateBodies::encoded(
+        function_ids,
+        impl_ids,
+        traits_with_defaults,
+        std::sync::Arc::new(source),
+    );
 
     Ok(RemappedOwnedProducts {
         interface,
         resolver,
-        cross_crate_hir,
+        bodies,
         prelude_export_ids,
         proc_macros,
         macros,
@@ -573,61 +585,3 @@ fn canonical_alias_source(
         })
 }
 
-#[cfg(test)]
-pub(super) fn cross_crate_hir_from_products(
-    products: &CompilerProducts,
-    crate_name: &str,
-    remap: &ProductIdentityRemap,
-    ctx: &CrateContext,
-) -> Result<crate::artifact::ArtifactCrossCrateHir, String> {
-    let dependencies = ProductDependencyDefinitions::from_context(ctx, remap);
-    validate_product_body_rows_have_interface(products)?;
-    validate_product_method_authority_maps(products, &dependencies)?;
-
-    let validator = ProductChildLocationValidator::from_products_with_context(products, remap, ctx);
-    let type_validator =
-        ProductNominalTypeValidator::from_products_with_dependencies(products, remap, dependencies);
-
-    let generic_functions = products
-        .bodies
-        .functions
-        .iter()
-        .map(|(id, function)| (*id, function.clone()))
-        .map(|(id, function)| {
-            remap_function_id(function, id, remap, &validator, &type_validator)
-                .map(|function| (function.id, function))
-        })
-        .collect::<Result<BTreeMap<_, _>, _>>()?;
-
-    let mut traits_with_defaults = BTreeMap::new();
-    for (id, trait_def) in &products.interface.traits {
-        let Some(trait_def) = trait_with_default_bodies_from_interface(*id, trait_def, products)?
-        else {
-            continue;
-        };
-        let trait_def = remap_trait_ids(trait_def, *id, remap, &validator, &type_validator)?;
-        traits_with_defaults.insert(trait_def.id, trait_def);
-    }
-
-    let generic_impls = products
-        .bodies
-        .generic_impls
-        .iter()
-        .map(|(id, imp)| {
-            remap_impl_ids(
-                imp.clone(),
-                *id,
-                crate_name,
-                remap,
-                &validator,
-                &type_validator,
-            )
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-
-    Ok(crate::artifact::ArtifactCrossCrateHir {
-        generic_functions,
-        traits_with_defaults,
-        generic_impls,
-    })
-}

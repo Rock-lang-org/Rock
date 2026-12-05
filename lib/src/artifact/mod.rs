@@ -47,7 +47,7 @@ pub(crate) mod link;
 pub(crate) mod type_table;
 
 pub use crate::infer::constants::{ArithmeticSummary, ArithmeticType};
-pub(crate) use import::{ArtifactCrateInterface, ArtifactCrossCrateHir};
+pub(crate) use import::ArtifactCrateInterface;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArtifactExport {

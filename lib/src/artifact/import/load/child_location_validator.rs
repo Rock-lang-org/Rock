@@ -5,6 +5,7 @@ use crate::artifact::{CompilerProducts, ProductCrateId, ProductDefId, ProductLoc
 use crate::crate_system::CrateContext;
 use crate::ids::{CrateId, DefId, Idx};
 
+#[derive(Debug)]
 pub(super) struct ProductChildLocationValidator {
     pub(super) fields_by_id: HashMap<(ProductDefId, crate::ids::FieldId), String>,
     pub(super) variants_by_id: HashMap<(ProductDefId, crate::ids::VariantId), String>,
