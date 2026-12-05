@@ -7,6 +7,7 @@ pub fn validate_coherence<'a>(
     enums: impl IntoIterator<Item = &'a HirEnum>,
     aliases: impl IntoIterator<Item = &'a HirTypeAlias>,
     sized_trait_id: Option<DefId>,
+    fundamental: impl IntoIterator<Item = DefId>,
 ) -> Vec<String> {
     let traits = traits.into_iter().collect::<Vec<_>>();
     let impls = impls.into_iter().collect::<Vec<_>>();
@@ -21,6 +22,7 @@ pub fn validate_coherence<'a>(
         enums.iter().copied(),
         aliases.iter().copied(),
         sized_trait_id,
+        fundamental,
     )
     .into_iter()
     .map(|error| {
@@ -47,7 +49,9 @@ pub(crate) fn validate_coherence_with_ids<'a>(
     enums: impl IntoIterator<Item = &'a HirEnum>,
     aliases: impl IntoIterator<Item = &'a HirTypeAlias>,
     sized_trait_id: Option<DefId>,
+    fundamental: impl IntoIterator<Item = DefId>,
 ) -> Vec<CoherenceError> {
+    let fundamental = fundamental.into_iter().collect::<HashSet<_>>();
     let traits = traits.into_iter().collect::<Vec<_>>();
     let mut impls = impls.into_iter().collect::<Vec<_>>();
     let structs = structs.into_iter().collect::<Vec<_>>();
@@ -140,34 +144,37 @@ pub(crate) fn validate_coherence_with_ids<'a>(
             }
         }
 
-        let outer = target.locality_nominal();
-        if trait_id.crate_id != imp.id.crate_id
-            && outer.is_none_or(|outer_id| outer_id.crate_id != imp.id.crate_id)
-        {
-            diagnostics.push(CoherenceError {
-                impl_id: imp.id,
-                kind: CoherenceErrorKind::Orphan {
-                    trait_id,
-                    target: target.clone(),
-                },
-            });
-        }
-
         let normalized_args = imp
             .trait_arg_types
             .iter()
             .map(|arg| TypeNormalizer::new(&env).normalize(arg))
             .collect::<Result<Vec<_>, _>>();
-        match normalized_args {
-            Ok(args) => {
-                targets.insert(imp.id, target);
-                trait_args.insert(imp.id, args);
+        let args = match normalized_args {
+            Ok(args) => args,
+            Err(error) => {
+                diagnostics.push(CoherenceError {
+                    impl_id: imp.id,
+                    kind: CoherenceErrorKind::InvalidTraitArguments { trait_id, error },
+                });
+                continue;
             }
-            Err(error) => diagnostics.push(CoherenceError {
+        };
+        let orphans = OrphanChecker {
+            crate_id: imp.id.crate_id,
+            fundamental: &fundamental,
+        };
+        if let Err(violation) = orphans.check(trait_id, &target, &args) {
+            diagnostics.push(CoherenceError {
                 impl_id: imp.id,
-                kind: CoherenceErrorKind::InvalidTraitArguments { trait_id, error },
-            }),
+                kind: CoherenceErrorKind::Orphan {
+                    trait_id,
+                    target: target.clone(),
+                    violation,
+                },
+            });
         }
+        targets.insert(imp.id, target);
+        trait_args.insert(imp.id, args);
     }
 
     #[derive(Default)]

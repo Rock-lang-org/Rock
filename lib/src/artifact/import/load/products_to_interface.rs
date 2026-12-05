@@ -1,16 +1,14 @@
 use std::collections::BTreeMap;
 
 use super::body_validation::{
-    interface_method_ids, take_trait_with_default_bodies_from_interface,
-    validate_product_body_keys,
+    interface_method_ids, take_trait_with_default_bodies_from_interface, validate_product_body_keys,
 };
 use super::child_location_validator::ProductChildLocationValidator;
 use super::dependency_definitions::ProductDependencyDefinitions;
 use super::id_remap::{
     remap_enum_interface_id, remap_extern_interface_id, remap_function_interface_id,
-    remap_impl_interface_ids,
-    remap_struct_interface_id, remap_trait_ids, remap_trait_interface_ids,
-    remap_type_alias_interface_id,
+    remap_impl_interface_ids, remap_struct_interface_id, remap_trait_ids,
+    remap_trait_interface_ids, remap_type_alias_interface_id,
 };
 use super::method_authority::validate_product_method_authority_maps;
 use super::nominal_validator::ProductNominalTypeValidator;
@@ -454,6 +452,11 @@ fn build_remapped_interface(
                             .map(|items| items.trait_id)
                     })
                 }),
+            language_items.fundamental.iter().copied().chain(
+                ctx.extern_crates().flat_map(|dependency| {
+                    dependency.metadata().language_items().fundamental.clone()
+                }),
+            ),
         );
         if !coherence_errors.is_empty() {
             return Err(coherence_errors.join("\n"));
@@ -584,4 +587,3 @@ fn canonical_alias_source(
             })
         })
 }
-

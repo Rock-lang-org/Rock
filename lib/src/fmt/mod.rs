@@ -232,6 +232,10 @@ impl FormatNode for TopLevel {
 
 impl FormatNode for StructDecl {
     fn fmt_with<W: Write>(&self, context: &mut FormatContext, f: &mut W) -> fmt::Result {
+        if let Some(marker) = &self.language_item {
+            writeln!(f, "lang {}", marker.role)?;
+            context.write_indent(f)?;
+        }
         if self.exported {
             write!(f, "< ")?;
         }

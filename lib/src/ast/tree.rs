@@ -88,6 +88,7 @@ pub struct StructDecl {
     pub generic_params: Vec<GenericParamDecl>,
     pub fields: Vec<StructDeclField>,
     pub exported: bool,
+    pub language_item: Option<LanguageItemMarker>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

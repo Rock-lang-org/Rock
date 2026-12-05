@@ -45,19 +45,45 @@ fn language_item_marker_reports_child_only_root_role() {
 fn language_item_marker_reports_incompatible_target_roles() {
     assert_marker_error(
         "lang control_flow\ntrait Marker\n    item: I64\n",
-        "may only mark an enum",
+        "language item role 'control_flow' may not mark a trait",
     );
     assert_marker_error(
         "lang sized\nenum Marker\n    Value\n",
-        "may only mark a trait",
+        "language item role 'sized' may not mark an enum",
+    );
+    assert_marker_error(
+        "lang sized\nstruct Marker\n    item: I64\n",
+        "language item role 'sized' may not mark a struct",
+    );
+    assert_marker_error(
+        "lang fundamental\ntrait Marker\n    item: I64\n",
+        "language item role 'fundamental' may not mark a trait",
     );
 }
 
 #[test]
-fn language_item_marker_reports_non_trait_or_enum_target() {
+fn language_item_marker_reports_non_nominal_target() {
     assert_marker_error(
-        "lang sized\nstruct Marker\n    item: I64\n",
-        "must apply to a trait or enum declaration",
+        "lang fundamental\nmarker = 1\n",
+        "must apply to a trait, enum or struct declaration",
+    );
+}
+
+#[test]
+fn language_item_marker_attaches_fundamental_to_struct() {
+    let program = parse_string(
+        "lang fundamental\n< struct Wrapper T\n    value: T\n",
+        &Config::default(),
+    )
+    .expect("fundamental struct should parse");
+    let TopLevel::StructDecl(decl) = &program.module.top_levels[0] else {
+        panic!("expected a struct declaration");
+    };
+
+    assert!(decl.exported);
+    assert_eq!(
+        decl.language_item.as_ref().map(|marker| marker.role),
+        Some(LanguageItemRole::Fundamental)
     );
 }
 

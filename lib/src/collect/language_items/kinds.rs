@@ -43,6 +43,7 @@ pub(super) fn root_expected_kind(role: LanguageItemRole) -> Option<ItemKind> {
         | LanguageItemRole::Try
         | LanguageItemRole::FromResidual => Some(ItemKind::Trait),
         LanguageItemRole::ControlFlow | LanguageItemRole::Range => Some(ItemKind::Enum),
+        LanguageItemRole::Fundamental => Some(ItemKind::Struct),
         _ => None,
     }
 }
@@ -109,6 +110,7 @@ pub(super) fn role_order(role: LanguageItemRole) -> u8 {
         LanguageItemRole::Send => 7,
         LanguageItemRole::Owned => 26,
         LanguageItemRole::Copy => 27,
+        LanguageItemRole::Fundamental => 28,
         LanguageItemRole::Sync => 8,
         LanguageItemRole::Try => 9,
         LanguageItemRole::FromResidual => 10,

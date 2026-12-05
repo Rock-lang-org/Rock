@@ -259,6 +259,15 @@ pub(super) fn product_language_items_from_program<P: HirPhase>(
         })
         .transpose()?
         .flatten();
+    let fundamental = language_items
+        .fundamental
+        .iter()
+        .map(|id| {
+            map_product_language_item_bundle("fundamental", &[*id], current_def_ids, id_remap)
+                .map(|ids| ids.map(|ids| ids[0]))
+        })
+        .filter_map(Result::transpose)
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(ProductLanguageItems {
         fold,
@@ -275,6 +284,7 @@ pub(super) fn product_language_items_from_program<P: HirPhase>(
         sync,
         try_protocol,
         range,
+        fundamental,
     })
 }
 

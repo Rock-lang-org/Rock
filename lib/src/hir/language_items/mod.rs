@@ -104,6 +104,9 @@ pub(crate) fn validate_language_items<P: HirPhase>(program: &HirProgramFor<P>) -
     if let Some(items) = &program.language_items.range {
         validate_range(program, items, &mut errors);
     }
+    for id in &program.language_items.fundamental {
+        validate_fundamental(program, *id, &mut errors);
+    }
 
     errors
 }

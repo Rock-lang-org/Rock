@@ -50,6 +50,7 @@ fn local_collector_uses_source_records_before_current_id_repairs() {
                 generic_params: vec![],
                 fields: vec![],
                 exported: false,
+                language_item: None,
             }),
         ],
         is_inline: false,
@@ -70,6 +71,7 @@ fn local_collector_uses_source_records_before_current_id_repairs() {
                 generic_params: vec![],
                 fields: vec![],
                 exported: false,
+                language_item: None,
             }),
             inline_module(
                 "inline",
@@ -78,6 +80,7 @@ fn local_collector_uses_source_records_before_current_id_repairs() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 })],
             ),
             TopLevel::Mod(ident("source"), false),
@@ -175,6 +178,7 @@ fn collect_assigns_supported_current_crate_ids_before_lowering() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 TopLevel::EnumDecl(crate::ast::EnumDecl {
                     generic_params: Vec::new(),
@@ -247,6 +251,7 @@ fn collect_errors_when_trait_impl_defines_unknown_associated_type() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 TopLevel::TraitDecl(crate::ast::TraitDecl {
                     where_clauses: Vec::new(),
@@ -344,6 +349,7 @@ fn generated_current_marked_sized_impl_is_emitted_to_products() {
                 generic_params: vec![],
                 fields: vec![],
                 exported: false,
+                language_item: None,
             })],
             is_inline: false,
             filepath: None,
@@ -497,6 +503,7 @@ fn lowered_hir_indexes_trait_defaults_and_impl_methods_by_def_id() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 TopLevel::TraitDecl(crate::ast::TraitDecl {
                     where_clauses: Vec::new(),

@@ -169,3 +169,42 @@ fn language_item_validation_rejects_drop_generics() {
         vec!["drop.trait must declare exactly 0 generic parameters; found 1".to_string()]
     );
 }
+
+#[test]
+fn language_item_validation_requires_fundamental_items_to_be_generic_structs() {
+    let mut hir = resolved_language_item_program(
+        "lang fundamental\n< struct Owner T\n    value: T\n\nlang sized\n< trait StaticLayout\n",
+    );
+    let program = hir.program.program_mut_for_test();
+    assert!(validate_language_items(program).is_empty());
+
+    let owner = program.language_items.fundamental[0];
+    program
+        .structs
+        .get_mut(&owner)
+        .expect("fundamental struct")
+        .generic_params
+        .clear();
+    let trait_id = program
+        .language_items
+        .sized
+        .as_ref()
+        .expect("Sized bundle")
+        .trait_id;
+    program.language_items.fundamental.push(trait_id);
+
+    let errors = validate_language_items(program);
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.starts_with("fundamental.struct")
+                && error.ends_with("must declare a type parameter")),
+        "{errors:?}"
+    );
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.starts_with("fundamental.struct must identify a struct")),
+        "{errors:?}"
+    );
+}

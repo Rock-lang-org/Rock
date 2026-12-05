@@ -20,6 +20,7 @@ impl CoherencePhase {
                 .sized
                 .as_ref()
                 .map(|items| items.trait_id),
+            lowerer.env.language_items.fundamental.iter().copied(),
         );
         for error in errors {
             let Some(primary_impl_id) = error.current_impl_id(lowerer.env.root_crate_id) else {

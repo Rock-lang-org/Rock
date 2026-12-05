@@ -174,7 +174,7 @@ fn language_item_top_level(stream: Input) -> IResult<TopLevel> {
                     | LanguageItemRole::FromResidual
             ) {
                 return Err(ParseError::HardError(
-                    format!("language item role '{}' may only mark an enum", marker.role),
+                    format!("language item role '{}' may not mark a trait", marker.role),
                     marker.span,
                 ));
             }
@@ -190,7 +190,7 @@ fn language_item_top_level(stream: Input) -> IResult<TopLevel> {
                 LanguageItemRole::ControlFlow | LanguageItemRole::Range
             ) {
                 return Err(ParseError::HardError(
-                    format!("language item role '{}' may only mark a trait", marker.role),
+                    format!("language item role '{}' may not mark an enum", marker.role),
                     marker.span,
                 ));
             }
@@ -200,9 +200,22 @@ fn language_item_top_level(stream: Input) -> IResult<TopLevel> {
             decl.language_items.root = Some(marker);
             Ok((stream, TopLevel::EnumDecl(decl)))
         }
+        TokenType::Keyword(ref keyword) if keyword == "struct" => {
+            if marker.role != LanguageItemRole::Fundamental {
+                return Err(ParseError::HardError(
+                    format!("language item role '{}' may not mark a struct", marker.role),
+                    marker.span,
+                ));
+            }
+
+            let (stream, mut decl) = struct_decl(stream)?;
+            decl.exported = exported;
+            decl.language_item = Some(marker);
+            Ok((stream, TopLevel::StructDecl(decl)))
+        }
         TokenType::Eof => Err(ParseError::UnexpectedEOF(target.span.clone())),
         _ => Err(ParseError::HardError(
-            "language item marker must apply to a trait or enum declaration".to_string(),
+            "language item marker must apply to a trait, enum or struct declaration".to_string(),
             target.span.clone(),
         )),
     }

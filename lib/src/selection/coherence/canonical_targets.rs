@@ -18,24 +18,6 @@ impl CanonicalTarget {
             Self::Exact(ty) | Self::Constructor(ty) => TypeNormalizer::new(env).kind_of(ty),
         }
     }
-
-    /// The nominal type that decides whether this target is local for the
-    /// orphan rule. References are fundamental: `&T` and `&mut T` are local
-    /// exactly when `T` is, since only the crate owning `T` can write them.
-    pub(super) fn locality_nominal(&self) -> Option<DefId> {
-        match self {
-            Self::Exact(ty) | Self::Constructor(ty) => locality_nominal(ty),
-            Self::SliceFamily(_) => None,
-        }
-    }
-}
-
-fn locality_nominal(ty: &Type) -> Option<DefId> {
-    match ty {
-        Type::Reference { inner, .. } => locality_nominal(inner),
-        Type::Lambda { body, .. } => locality_nominal(body),
-        other => outer_nominal(other),
-    }
 }
 
 pub(super) fn normalize_target(
@@ -167,7 +149,7 @@ fn validate_constructor_term(
     }
 }
 
-fn outer_nominal(ty: &Type) -> Option<DefId> {
+pub(super) fn outer_nominal(ty: &Type) -> Option<DefId> {
     match ty {
         Type::Lambda { body, .. } => outer_nominal(body),
         Type::Struct { id, .. } | Type::Enum { id, .. } => Some(*id),

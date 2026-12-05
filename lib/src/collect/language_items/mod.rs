@@ -117,6 +117,7 @@ struct BindingState {
     from_residual: FromResidualPartial,
     control_flow: ControlFlowPartial,
     range: RangePartial,
+    fundamental: Vec<RootRecord>,
     errors: Vec<ProtocolError>,
 }
 
@@ -225,6 +226,10 @@ fn collect_language_items_in_module(
             ),
             ast::TopLevel::EnumDecl(enum_decl) => state.observe_enum(
                 enum_decl,
+                item_index.item_at_source(module_id, top_level_index),
+            ),
+            ast::TopLevel::StructDecl(struct_decl) => state.observe_struct(
+                struct_decl,
                 item_index.item_at_source(module_id, top_level_index),
             ),
             _ => {}

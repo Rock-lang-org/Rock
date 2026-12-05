@@ -29,6 +29,7 @@ pub(in crate::artifact::import) fn validate_product_language_items(
         && language_items.sync.is_none()
         && language_items.try_protocol.is_none()
         && language_items.range.is_none()
+        && language_items.fundamental.is_empty()
     {
         return Ok(());
     }
@@ -56,6 +57,19 @@ pub(in crate::artifact::import) fn validate_product_language_items(
             )
         }),
     )?;
+    for id in &language_items.fundamental {
+        validate_bundle(
+            &program,
+            Some((
+                "fundamental.struct",
+                *id,
+                HirLanguageItems {
+                    fundamental: vec![product_def_id(*id)],
+                    ..HirLanguageItems::default()
+                },
+            )),
+        )?;
+    }
     validate_bundle(
         &program,
         language_items.fold.as_ref().map(|items| {
@@ -375,6 +389,12 @@ fn validate_product_local_ids(
     if let Some(items) = &language_items.range {
         ids.push(("range.enum", items.enum_id));
     }
+    ids.extend(
+        language_items
+            .fundamental
+            .iter()
+            .map(|id| ("fundamental.struct", *id)),
+    );
 
     for (role, id) in ids {
         if id.crate_id != local_crate {

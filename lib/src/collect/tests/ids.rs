@@ -79,6 +79,7 @@ fn collect_keeps_item_index_and_local_declarations_in_sync() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 inline_module(
                     "math",
@@ -87,6 +88,7 @@ fn collect_keeps_item_index_and_local_declarations_in_sync() {
                         generic_params: vec![],
                         fields: vec![],
                         exported: false,
+                        language_item: None,
                     })],
                 ),
             ],
@@ -116,6 +118,7 @@ fn collect_assigns_canonical_def_ids_to_named_function_and_type_headers() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 TopLevel::EnumDecl(crate::ast::EnumDecl {
                     generic_params: Vec::new(),
@@ -181,6 +184,7 @@ fn collect_keeps_named_item_ids_separate_from_impl_ids() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 trait_decl("Display"),
                 trait_decl("Debug"),
@@ -245,6 +249,7 @@ fn collect_assigns_unique_def_ids_to_local_trait_and_impl_methods() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 TopLevel::TraitDecl(crate::ast::TraitDecl {
                     where_clauses: Vec::new(),
@@ -299,6 +304,7 @@ fn collect_current_def_ids_do_not_include_overwritten_member_ids() {
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 TopLevel::TraitDecl(crate::ast::TraitDecl {
                     where_clauses: Vec::new(),
@@ -362,6 +368,7 @@ fn collect_assigns_inline_module_trait_and_impl_member_ids() {
                             generic_params: vec![],
                             fields: vec![],
                             exported: false,
+                            language_item: None,
                         }),
                         TopLevel::TraitDecl(crate::ast::TraitDecl {
                             where_clauses: Vec::new(),

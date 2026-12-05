@@ -20,6 +20,11 @@ pub(in crate::artifact::import) fn language_items_from_products(
     let language_items = &products.interface.language_items;
     Ok(HirLanguageItems {
         copy: language_items.copy.map(|id| remap.def_id(id)).transpose()?,
+        fundamental: language_items
+            .fundamental
+            .iter()
+            .map(|id| remap.def_id(*id))
+            .collect::<Result<_, _>>()?,
         fold: language_items
             .fold
             .as_ref()

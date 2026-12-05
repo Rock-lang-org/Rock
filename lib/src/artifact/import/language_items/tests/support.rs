@@ -280,6 +280,7 @@ pub(super) fn valid_products() -> CompilerProducts {
             continue_variant_id: VariantId(1),
         }),
         range: None,
+        fundamental: Vec::new(),
     };
 
     CompilerProducts {

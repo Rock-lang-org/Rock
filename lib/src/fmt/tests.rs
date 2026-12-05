@@ -55,6 +55,7 @@ fn format_input_formats_module_like_convenience_function() {
                 default: None,
             }],
             exported: false,
+            language_item: None,
         })],
     );
 
@@ -207,6 +208,7 @@ fn format_context_formats_modules_without_global_state() {
                 default: None,
             }],
             exported: false,
+            language_item: None,
         })],
     );
     let function_type_module = module(

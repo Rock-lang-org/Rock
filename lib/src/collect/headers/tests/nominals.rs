@@ -56,6 +56,7 @@ fn test_build_struct_lowers_struct_field_types() {
             ),
         ],
         exported: false,
+        language_item: None,
     };
 
     let hir_struct = build_struct_with_id(&mut context, &decl, def_id(1));
@@ -118,6 +119,7 @@ fn build_struct_preserves_constructor_generic_kind_and_application() {
             true,
         )],
         exported: false,
+        language_item: None,
     };
 
     let strukt = build_struct_with_id(&mut CollectContext::new(), &decl, owner);
@@ -146,6 +148,7 @@ fn build_struct_assigns_source_order_field_ids_per_owner() {
         generic_params: vec![],
         fields: vec![field("value", named_type("I32"), true)],
         exported: false,
+        language_item: None,
     };
     let right = StructDecl {
         name: type_inner("Right"),
@@ -155,6 +158,7 @@ fn build_struct_assigns_source_order_field_ids_per_owner() {
             field("other", named_type("I64"), true),
         ],
         exported: false,
+        language_item: None,
     };
 
     let left = build_struct_with_id(&mut context, &left, def_id(1));
@@ -177,6 +181,7 @@ fn test_build_struct_rejects_bare_str_field_type() {
         generic_params: vec![],
         fields: vec![field("text", named_type("Str"), true)],
         exported: false,
+        language_item: None,
     };
 
     let hir_struct = build_struct_with_id(&mut context, &decl, def_id(1));
@@ -206,6 +211,7 @@ fn test_build_struct_accepts_borrowed_str_field_type() {
             true,
         )],
         exported: false,
+        language_item: None,
     };
 
     let hir_struct = build_struct_with_id(&mut context, &decl, def_id(1));

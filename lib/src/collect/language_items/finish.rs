@@ -231,6 +231,7 @@ impl BindingState {
             sync,
             try_protocol,
             range,
+            fundamental: self.fundamental.into_iter().map(|root| root.id).collect(),
         })
     }
 }
