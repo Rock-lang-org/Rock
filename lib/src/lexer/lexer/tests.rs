@@ -284,6 +284,32 @@ fn test_numbers_and_floats() {
     assert!(has_int_89, "Expected number '89' token");
 }
 
+fn number_like_tokens(input: &str) -> Vec<String> {
+    lex_input(input)
+        .unwrap()
+        .into_iter()
+        .filter_map(|t| match t.token_type {
+            TokenType::Number(n) => Some(format!("int {n}")),
+            TokenType::Float(f) => Some(format!("float {f}")),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn test_nested_tuple_index_is_not_a_float() {
+    assert_eq!(number_like_tokens("pair.1.0"), ["int 1", "int 0"]);
+    assert_eq!(number_like_tokens("t.0.1.2"), ["int 0", "int 1", "int 2"]);
+}
+
+#[test]
+fn test_floats_outside_tuple_access_are_unaffected() {
+    assert_eq!(number_like_tokens("x = 1.0"), ["float 1.0"]);
+    assert_eq!(number_like_tokens("a.b 1.0"), ["float 1.0"]);
+    assert_eq!(number_like_tokens("1.5.println"), ["float 1.5"]);
+    assert_eq!(number_like_tokens("0..1.5"), ["int 0", "float 1.5"]);
+}
+
 #[test]
 fn test_strings_and_chars() {
     let input = r#""hello world" 'c'"#;
