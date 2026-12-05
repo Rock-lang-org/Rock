@@ -3,6 +3,7 @@
 use crate::ast;
 use crate::hir::*;
 use crate::lexer::Span;
+use crate::lower::expression::ExprUse;
 use crate::lower::Lowerer;
 use crate::types::Type;
 
@@ -12,12 +13,19 @@ impl Lowerer {
         expr: HirExpr,
         ident_or_num: &ast::IdentOrNumber,
         span: Span,
+        use_kind: ExprUse,
         method_as_value: bool,
     ) -> HirExpr {
+        // `x.name!` / `x.name args`: the access is the callee of a call.
+        let callee = use_kind == ExprUse::Value && !method_as_value;
         match ident_or_num {
             ast::IdentOrNumber::Ident(ident) => {
                 let span = ident.span.clone();
                 let recv_ty = self.engine.resolve(&expr.ty);
+                // A field shadows a same-named method: `x.name` reads the
+                // field and `x.name!` calls the method.
+                let reads_field = method_as_value && self.struct_has_field(&recv_ty, &ident.name);
+                let method_as_value = method_as_value && !reads_field;
                 let found_method = if method_as_value {
                     self.concrete_method_candidate(expr.clone(), &ident.name)
                 } else {
@@ -233,7 +241,7 @@ impl Lowerer {
                 let resolved_ty = self.engine.resolve(&expr.ty);
                 let original_expr = expr.clone();
 
-                if !method_as_value {
+                if !method_as_value && !reads_field {
                     let mut receiver_candidates =
                         self.receiver_adjustment_candidates(original_expr.clone());
                     for candidate in &mut receiver_candidates {
@@ -343,7 +351,12 @@ impl Lowerer {
                     // arguments, so it stays a deferred site that the inference
                     // authority binds once callers seed the receiver.
                     if let [(struct_name, structure, field)] = matches.as_slice() {
-                        if !structure.generic_params.is_empty() {
+                        // A call names the method when the struct has one,
+                        // so the field name alone cannot settle the receiver.
+                        if !structure.generic_params.is_empty()
+                            || (callee
+                                && self.struct_has_method(&original_expr, structure.id, field_name))
+                        {
                             return HirExpr {
                                 ty: field_ty,
                                 kind: HirExprKind::FieldAccess(
@@ -436,5 +449,42 @@ impl Lowerer {
                 }
             }
         }
+    }
+
+    /// Whether `receiver_ty` (or the struct it references) declares a field
+    /// named `name`.
+    fn struct_has_field(&self, receiver_ty: &Type, name: &str) -> bool {
+        let struct_ty = match receiver_ty {
+            Type::Reference { inner, .. } => self.engine.resolve(inner),
+            ty => ty.clone(),
+        };
+        let Type::Struct { id, .. } = struct_ty else {
+            return false;
+        };
+        self.items
+            .structure(id)
+            .is_some_and(|structure| structure.fields.iter().any(|field| field.name == name))
+    }
+
+    /// Whether an impl gives the non-generic struct `id` a receiver method
+    /// named `name`.
+    fn struct_has_method(&mut self, receiver: &HirExpr, id: crate::ids::DefId, name: &str) -> bool {
+        let probe = HirExpr {
+            ty: Type::Struct {
+                id,
+                args: Vec::new(),
+            },
+            ..receiver.clone()
+        };
+        let mut candidates = self.receiver_adjustment_candidates(probe);
+        for candidate in &mut candidates {
+            candidate.can_autoref_mut = true;
+        }
+        !self
+            .selection_service()
+            .select_concrete_method_candidates(&candidates, name, |ty| {
+                self.resolve_projection_type(&self.engine.resolve(ty))
+            })
+            .is_empty()
     }
 }

@@ -24,6 +24,7 @@ mod destructuring;
 mod do_notation;
 mod drops;
 mod enums;
+mod field_method_names;
 mod files;
 mod fold_loops;
 mod generic_associated_types;

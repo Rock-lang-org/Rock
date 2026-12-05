@@ -205,6 +205,8 @@ main = !->
 
 `get` is a callable value with a shared receiver. Both calls return `21`, and the output is `21` on each of two lines; the receiver remains available because `get` is shared. A mutable or consuming method value carries the corresponding borrow or move restriction.
 
+A field takes precedence over a method of the same name. If `Counter` also had a method `@value`, `counter.value` would still read the field, while `counter.value!` would call the method. This makes the accessor pattern work: a private field and a public getter can share a name.
+
 ## Current Limits
 
 Function values obey the same ownership rules as explicit calls. A closure that borrows a local value cannot outlive that value, and a method value with a borrowed receiver cannot be detached from the receiver's lifetime. Use an owned capture when an API requires a callback to outlive the current borrow.
