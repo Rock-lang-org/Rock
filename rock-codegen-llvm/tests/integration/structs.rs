@@ -356,3 +356,63 @@ main = ->
 "#,
     );
 }
+
+#[test]
+fn test_field_access_looks_through_every_reference_layer() {
+    let output = compile_and_run(
+        r#"
+struct Celsius
+    < degrees: I64
+
+struct Pair A
+    < left: A
+    < right: A
+
+impl Show for &Celsius
+    @show = -> self.degrees.show!
+
+read_twice: & &Celsius -> I64
+read_twice = celsius -> celsius.degrees
+
+main = !->
+    warm = Celsius
+        degrees: 21
+    (&warm).show!.println!
+    shared = &warm
+    (read_twice &shared).println!
+    twice = &shared
+    thrice = &twice
+    thrice.degrees.println!
+    pair = Pair
+        left: 1
+        right: 2
+    pair_ref = &pair
+    (&pair_ref).right.println!
+"#,
+    );
+
+    assert_eq!(output, "21\n21\n21\n2\n");
+}
+
+#[test]
+fn test_field_assignment_through_nested_mutable_references() {
+    let output = compile_and_run(
+        r#"
+struct Counter
+    < count: I64
+
+bump: &mut &mut Counter -> ()
+bump = counter -> counter.count = counter.count + 1
+
+main = !->
+    mut counter = Counter
+        count: 1
+    mut inner = &mut counter
+    bump &mut inner
+    bump &mut inner
+    counter.count.println!
+"#,
+    );
+
+    assert_eq!(output, "3\n");
+}

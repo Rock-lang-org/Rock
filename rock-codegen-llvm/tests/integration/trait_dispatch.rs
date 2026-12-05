@@ -1053,7 +1053,7 @@ impl From Celsius for Vec T
     from = value -> Vec::new!
 
 impl Show for &Celsius
-    @show = -> (*self).degrees.show!
+    @show = -> self.degrees.show!
 
 main = !->
     warm = Celsius

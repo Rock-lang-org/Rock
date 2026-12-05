@@ -266,16 +266,19 @@ impl Lowerer {
                     }
                 }
 
-                let (base_expr, inner_ty) = if let Type::Reference { inner, .. } = &resolved_ty {
-                    let deref_expr = HirExpr {
-                        ty: inner.as_ref().clone(),
-                        kind: HirExprKind::Deref(Box::new(expr)),
+                // Field access looks through every reference layer: `&&T`
+                // reads `T`'s fields through two explicit dereferences.
+                let mut base_expr = expr;
+                let mut inner_ty = resolved_ty;
+                while let Type::Reference { inner, .. } = &inner_ty {
+                    let pointee = inner.as_ref().clone();
+                    base_expr = HirExpr {
+                        ty: pointee.clone(),
+                        kind: HirExprKind::Deref(Box::new(base_expr)),
                         span: span.clone(),
                     };
-                    (deref_expr, self.engine.resolve(inner.as_ref()))
-                } else {
-                    (expr, resolved_ty)
-                };
+                    inner_ty = self.engine.resolve(&pointee);
+                }
 
                 if let Some(selected) = found_method {
                     let Some(method_func) = selected.function.as_ref() else {
@@ -454,10 +457,10 @@ impl Lowerer {
     /// Whether `receiver_ty` (or the struct it references) declares a field
     /// named `name`.
     fn struct_has_field(&self, receiver_ty: &Type, name: &str) -> bool {
-        let struct_ty = match receiver_ty {
-            Type::Reference { inner, .. } => self.engine.resolve(inner),
-            ty => ty.clone(),
-        };
+        let mut struct_ty = receiver_ty.clone();
+        while let Type::Reference { inner, .. } = &struct_ty {
+            struct_ty = self.engine.resolve(inner);
+        }
         let Type::Struct { id, .. } = struct_ty else {
             return false;
         };

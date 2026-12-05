@@ -133,7 +133,8 @@ impl MethodAuthorityContext<'_> {
                 return;
             }
         };
-        if let Type::Reference { inner, .. } = &receiver.ty {
+        // Look through every reference layer, one explicit dereference each.
+        while let Type::Reference { inner, .. } = &receiver.ty {
             let dereferenced = HirExpr {
                 ty: inner.as_ref().clone(),
                 kind: HirExprKind::Deref(Box::new(receiver.as_ref().clone())),
