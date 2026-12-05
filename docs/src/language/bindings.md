@@ -71,6 +71,8 @@ main = !->
 
 `counter` is marked `mut` because `increment` needs a mutable receiver. The method changes the field from `3` to `7`. Ordinary reassignment and mutable borrowing are separate checks: the former currently works without `mut`, while the latter requires it.
 
+Mutability belongs to the place where a name is first bound. Writing `mut counter = …` when `counter` is already a local is a reassignment, so the `mut` could not change anything; the compiler rejects it and points at the first binding, where `mut` should go. A type annotation, as in `mut counter: Counter = counter`, makes the statement a new binding that shadows the old one, and there `mut` applies.
+
 ## Reusing a name during a transformation
 
 A parameter can be assigned a new value as a transformation step:
@@ -162,5 +164,6 @@ A `!->` body evaluates every statement, including its trailing expression, then 
 
 - Saying that every assignment requires `mut`; plain reassignment currently does not.
 - Forgetting `mut` before a value passed to `&mut` or a `^@` receiver.
+- Adding `mut` to a later reassignment (`mut name = …` on an existing local) instead of to the first binding.
 - Destructuring a tuple with the wrong number of elements.
 - Using a field or enum name without declaring its containing type in the module.
