@@ -79,7 +79,7 @@ impl Lowerer {
         match secondary {
             ast::SecondaryExpr::Arguments(args) => self.apply_arguments_secondary(expr, args, span),
             ast::SecondaryExpr::Dot(ident_or_num) => {
-                self.apply_dot_secondary(expr, ident_or_num, span, method_as_value)
+                self.apply_dot_secondary(expr, ident_or_num, span, use_kind, method_as_value)
             }
             ast::SecondaryExpr::Indice(index_expr) => {
                 self.apply_indice_secondary(expr, index_expr, span, use_kind)
