@@ -928,3 +928,157 @@ main = ->
 
     assert_eq!(output.trim(), "5");
 }
+
+#[test]
+fn test_foreign_trait_impls_for_references_to_local_types() {
+    let output = compile_and_run(
+        r#"
+struct Bag
+    < items: Vec I64
+
+impl Show for &Bag
+    @show = -> String::from "shared bag"
+
+impl Show for &mut Bag
+    @show = -> String::from "mutable bag"
+
+main = !->
+    mut bag = Bag
+        items: [1, 2, 3].into!
+    (&bag).show!.println!
+    (&mut bag).show!.println!
+"#,
+    );
+
+    assert_eq!(output, "shared bag\nmutable bag\n");
+}
+
+#[test]
+fn test_foreign_trait_impl_for_reference_to_foreign_type_is_orphan() {
+    compile_should_fail(
+        r#"
+impl Show for &Vec I64
+    @show = -> String::from "vec"
+
+main = -> 0
+"#,
+        "orphan impl for trait `Show` is illegal",
+    );
+}
+
+#[test]
+fn test_foreign_trait_impl_for_box_of_local_type() {
+    let output = compile_and_run(
+        r#"
+struct Meters
+    < value: I64
+
+impl Show for Box Meters
+    @show = -> String::from "boxed meters"
+
+main = !->
+    boxed = Box::new Meters
+        value: 3
+    boxed.show!.println!
+"#,
+    );
+
+    assert_eq!(output, "boxed meters\n");
+}
+
+#[test]
+fn test_foreign_trait_impl_for_box_of_foreign_type_is_orphan() {
+    compile_should_fail(
+        r#"
+impl Show for Box I64
+    @show = -> String::from "boxed"
+
+main = -> 0
+"#,
+        "orphan impl for trait `Show` is illegal",
+    );
+}
+
+#[test]
+fn test_foreign_trait_impl_with_local_trait_argument() {
+    let output = compile_and_run(
+        r#"
+struct Celsius
+    < degrees: I64
+
+impl From Celsius for I64
+    from = value -> value.degrees
+
+main = !->
+    warm = Celsius
+        degrees: 21
+    (I64::from warm).println!
+    cold = Celsius
+        degrees: -4
+    degrees: I64 = cold.into!
+    degrees.println!
+"#,
+    );
+
+    assert_eq!(output, "21\n-4\n");
+}
+
+#[test]
+fn test_foreign_trait_impl_with_parameter_uncovered_before_local_argument_is_orphan() {
+    compile_should_fail(
+        r#"
+struct Celsius
+    < degrees: I64
+
+impl From Celsius for T
+    from = value -> value
+
+main = -> 0
+"#,
+        "orphan impl for trait `From` is illegal: type parameter `T` must be covered by another type when it appears before the first local type `Celsius`",
+    );
+}
+
+#[test]
+fn test_foreign_trait_impl_with_covered_parameter_before_local_argument() {
+    let output = compile_and_run(
+        r#"
+struct Celsius
+    < degrees: I64
+
+impl From Celsius for I64
+    from = value -> value.degrees
+
+impl From Celsius for Vec T
+    from = value -> Vec::new!
+
+impl Show for &Celsius
+    @show = -> self.degrees.show!
+
+main = !->
+    warm = Celsius
+        degrees: 21
+    (&warm).show!.println!
+    boiling = Celsius
+        degrees: 100
+    (I64::from boiling).println!
+    empty: Vec Bool = warm.into!
+    empty.len!.println!
+"#,
+    );
+
+    assert_eq!(output, "21\n100\n0\n");
+}
+
+#[test]
+fn test_blanket_impl_of_foreign_trait_is_orphan() {
+    compile_should_fail(
+        r#"
+impl Show for T
+    @show = -> String::from "anything"
+
+main = -> 0
+"#,
+        "orphan impl for trait `Show` is illegal: type parameter `T` must be used as an argument of a local type (such as `Local T`)",
+    );
+}

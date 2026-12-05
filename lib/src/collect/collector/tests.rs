@@ -67,6 +67,7 @@ fn local_collector_collects_root_struct_declarations() {
             generic_params: vec![],
             fields: vec![],
             exported: false,
+            language_item: None,
         })],
         is_inline: false,
         filepath: None,
@@ -107,6 +108,7 @@ fn local_collector_errors_when_member_id_environment_is_missing() {
                 generic_params: vec![],
                 fields: vec![],
                 exported: false,
+                language_item: None,
             }),
             TopLevel::TraitDecl(TraitDecl {
                 where_clauses: Vec::new(),

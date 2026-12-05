@@ -17,6 +17,7 @@ pub fn struct_decl(stream: Input) -> IResult<StructDecl> {
             generic_params,
             fields,
             exported: false,
+            language_item: None,
         })
         .process(stream)
 }

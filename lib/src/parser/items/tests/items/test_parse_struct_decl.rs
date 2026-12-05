@@ -84,6 +84,7 @@ fn test_parse_struct_decl() {
                 }
             ],
             exported: false,
+            language_item: None,
         }
     );
 

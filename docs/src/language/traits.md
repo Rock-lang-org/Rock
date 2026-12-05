@@ -259,3 +259,30 @@ main = !->
 ```
 
 Rock does not choose `first` or `second` by declaration order; remove one implementation to make the call coherent. Missing associated type definitions are rejected for the same reason that missing methods are rejected: an implementation must satisfy its complete trait contract. Trait selection also preserves ownership, so it cannot turn a borrowed receiver into an owned value or make an owned value copyable.
+
+### Implementing Traits From Other Crates
+
+The orphan rule keeps two crates from writing the same implementation. A crate may implement a trait it does not own only when one of the impl's types is its own. Rock checks the target first, then the trait arguments in order, and stops at the first local type. References and `Box` count as the type inside them, so `&Celsius`, `&mut Celsius` and `Box Celsius` are local in the crate that defines `Celsius`:
+
+```rock
+struct Celsius
+    < degrees: I64
+
+impl From Celsius for I64
+    from = value -> value.degrees
+
+main = !->
+    boiling = Celsius
+        degrees: 100
+    (I64::from boiling).println!
+```
+
+The output is `100`: `From` and `I64` both come from the standard library, but the trait argument `Celsius` is local. A type parameter may not stand alone, or behind only `&` or `Box`, before the first local type, because it could stand for another crate's type. `impl From Celsius for T` is rejected, while `impl From Celsius for Vec T` is accepted because `Vec` covers `T`. A blanket implementation of a foreign trait is rejected for the same reason:
+
+<!-- compile-fail: must be used as an argument of a local type -->
+```rock
+impl Show for T
+    @show = -> String::from "anything"
+
+main = -> 0
+```

@@ -310,6 +310,7 @@ fn collect_gathers_local_inline_and_source_backed_declarations_without_lowerer_c
                     generic_params: vec![],
                     fields: vec![],
                     exported: false,
+                    language_item: None,
                 }),
                 inline_module(
                     "math",
@@ -318,6 +319,7 @@ fn collect_gathers_local_inline_and_source_backed_declarations_without_lowerer_c
                         generic_params: vec![],
                         fields: vec![],
                         exported: false,
+                        language_item: None,
                     })],
                 ),
                 TopLevel::Mod(ident("io"), false),
@@ -671,6 +673,7 @@ fn collect_keeps_root_qualified_local_imports_stable_inside_nested_modules() {
                         generic_params: vec![],
                         fields: vec![],
                         exported: false,
+                        language_item: None,
                     })],
                 ),
                 inline_module(
@@ -713,6 +716,7 @@ fn collect_keeps_inline_qualified_aliases_in_local_namespace() {
                         generic_params: vec![],
                         fields: vec![],
                         exported: false,
+                        language_item: None,
                     }),
                     TopLevel::FunctionDecl(crate::ast::FunctionDecl {
                         name: ident("sum"),

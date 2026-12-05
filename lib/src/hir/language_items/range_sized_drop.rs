@@ -94,3 +94,20 @@ pub(super) fn validate_drop<P: HirPhase>(
     require_explicit_params(&method, "drop.method", 0, errors);
     require_return(&method, "drop.method", &Type::Unit, "()", errors);
 }
+
+pub(super) fn validate_fundamental<P: HirPhase>(
+    program: &HirProgramFor<P>,
+    id: DefId,
+    errors: &mut Vec<String>,
+) {
+    match program.structs.get(&id) {
+        Some(structure) if structure.generic_params.is_empty() => errors.push(format!(
+            "fundamental.struct {id:?} must declare a type parameter"
+        )),
+        Some(_) => {}
+        None => errors.push(format!(
+            "fundamental.struct must identify a struct; {}",
+            declaration_kind(program, id)
+        )),
+    }
+}

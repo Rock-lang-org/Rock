@@ -13,6 +13,7 @@ fn resolver_contract_keeps_same_name_module_items_qualified_by_id() {
                         generic_params: vec![],
                         fields: vec![],
                         exported: true,
+                        language_item: None,
                     })],
                 ),
                 inline_module(
@@ -22,6 +23,7 @@ fn resolver_contract_keeps_same_name_module_items_qualified_by_id() {
                         generic_params: vec![],
                         fields: vec![],
                         exported: true,
+                        language_item: None,
                     })],
                 ),
             ],
@@ -584,6 +586,47 @@ fn collect_rejects_language_item_marker_with_missing_member_target() {
             ),
         ],
     );
+}
+
+#[test]
+fn collect_binds_every_fundamental_struct() {
+    let decls = collect_language_item_source(
+        "lang fundamental\n< struct Owner T\n    value: T\nlang fundamental\n< struct Pinned P\n    pointer: P\n",
+    )
+    .expect("fundamental structs should collect");
+    let root = decls.indexing_ids.root_module_id();
+    let ids = [0, 1].map(|index| {
+        decls
+            .item_index
+            .item_at_source(root, index)
+            .expect("fundamental struct should be indexed")
+            .def_id
+    });
+
+    assert_eq!(decls.language_items.fundamental, ids.to_vec());
+}
+
+#[test]
+fn collect_rejects_invalid_fundamental_structs() {
+    for (source, message) in [
+        (
+            "lang fundamental\nstruct Hidden T\n    value: T\n",
+            "language item fundamental struct must be exported",
+        ),
+        (
+            "lang fundamental\n< struct Plain\n    value: I64\n",
+            "language item fundamental struct must have a type parameter",
+        ),
+    ] {
+        let Err(errors) = collect_language_item_source(source) else {
+            panic!("{source:?} should be rejected");
+        };
+        let messages = errors
+            .into_iter()
+            .map(|error| error.message)
+            .collect::<Vec<_>>();
+        assert_eq!(messages, vec![message.to_string()], "{source:?}");
+    }
 }
 
 // The tools report resolved paths: Darwin's temp dir is a symlink into

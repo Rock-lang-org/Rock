@@ -34,10 +34,11 @@ pub enum LanguageItemRole {
     RangeExclusive,
     RangeInclusive,
     Copy,
+    Fundamental,
 }
 
 impl LanguageItemRole {
-    pub const ALL_NAMES: [&str; 28] = [
+    pub const ALL_NAMES: [&str; 29] = [
         "sized",
         "drop",
         "fold",
@@ -66,6 +67,7 @@ impl LanguageItemRole {
         "range_exclusive",
         "range_inclusive",
         "copy",
+        "fundamental",
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -98,6 +100,7 @@ impl LanguageItemRole {
             Self::RangeToInclusive => "range_to_inclusive",
             Self::RangeExclusive => "range_exclusive",
             Self::RangeInclusive => "range_inclusive",
+            Self::Fundamental => "fundamental",
         }
     }
 }
@@ -135,6 +138,7 @@ impl FromStr for LanguageItemRole {
             "range_to_inclusive" => Ok(Self::RangeToInclusive),
             "range_exclusive" => Ok(Self::RangeExclusive),
             "range_inclusive" => Ok(Self::RangeInclusive),
+            "fundamental" => Ok(Self::Fundamental),
             _ => Err(format!(
                 "unknown language item role '{role}'; expected one of: {}",
                 Self::ALL_NAMES.join(", ")
@@ -255,6 +259,8 @@ pub struct LanguageItems<D> {
     pub try_protocol: Option<TryLanguageItems<D>>,
     pub range: Option<RangeLanguageItems<D>>,
     pub copy: Option<D>,
+    /// Types the orphan rule looks through like `&T`: `Box Local` is local.
+    pub fundamental: Vec<D>,
 }
 
 impl<D> Default for LanguageItems<D> {
@@ -274,6 +280,7 @@ impl<D> Default for LanguageItems<D> {
             try_protocol: None,
             range: None,
             copy: None,
+            fundamental: Vec::new(),
         }
     }
 }
@@ -468,6 +475,13 @@ pub fn merge_language_item_providers_all<'a, D: Clone + 'a>(
         |items| items.range.as_ref(),
         &mut conflicts,
     );
+    let fundamental = merge_protocol(
+        &providers,
+        "fundamental",
+        |items| Some(&items.fundamental).filter(|types| !types.is_empty()),
+        &mut conflicts,
+    )
+    .unwrap_or_default();
 
     if conflicts.is_empty() {
         Ok(LanguageItems {
@@ -485,6 +499,7 @@ pub fn merge_language_item_providers_all<'a, D: Clone + 'a>(
             sync,
             try_protocol,
             range,
+            fundamental,
         })
     } else {
         Err(conflicts)

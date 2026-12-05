@@ -45,6 +45,7 @@ pub(super) fn program_with_struct(name: &str) -> Program {
                 generic_params: vec![],
                 fields: vec![],
                 exported: false,
+                language_item: None,
             })],
             is_inline: false,
             filepath: None,
@@ -178,6 +179,7 @@ pub(super) fn generic_declaration_program() -> Program {
                     generic_params: vec![generic_param_decl("T")],
                     fields: vec![struct_field("value", generic_t())],
                     exported: false,
+                    language_item: None,
                 }),
                 TopLevel::EnumDecl(crate::ast::EnumDecl {
                     name: generic_type_inner("Choice", vec![]),
@@ -194,6 +196,7 @@ pub(super) fn generic_declaration_program() -> Program {
                     generic_params: vec![generic_param_decl("T")],
                     fields: vec![struct_field("choice", choice_inner_t())],
                     exported: false,
+                    language_item: None,
                 }),
                 TopLevel::TraitDecl(crate::ast::TraitDecl {
                     where_clauses: Vec::new(),
@@ -699,6 +702,7 @@ pub(super) fn current_crate_canonical_fixture() -> CurrentCrateCanonicalFixture 
                         generic_params: vec![],
                         fields: vec![],
                         exported: false,
+                        language_item: None,
                     }),
                     ast::TopLevel::Module(ast::ModuleDecl(ast::Module {
                         name: Some(ast::Ident {
@@ -714,6 +718,7 @@ pub(super) fn current_crate_canonical_fixture() -> CurrentCrateCanonicalFixture 
                             generic_params: vec![],
                             fields: vec![],
                             exported: false,
+                            language_item: None,
                         })],
                         is_inline: true,
                         filepath: None,

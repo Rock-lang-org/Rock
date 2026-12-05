@@ -6,7 +6,7 @@ use crate::{
     },
 };
 
-use super::{ident, literal, mut_prefix, parenthesis, type_path};
+use super::{double_ampersand_token, ident, literal, mut_prefix, parenthesis, type_path};
 
 pub fn pattern(stream: Input) -> IResult<Pattern> {
     (followed(ident, TokenType::Arobase).opt(), pattern_kind)
@@ -51,6 +51,21 @@ fn reference_pattern(stream: Input) -> IResult<PatternKind> {
             (TokenType::Ampersand, pattern).map(|(_, pattern)| PatternKind::Reference {
                 pattern: Box::new(pattern),
                 mutable: false,
+            }),
+        )
+        .or(
+            // `&&p` is `& &p`; the lexer reads `&&` as one operator token.
+            (double_ampersand_token, mut_prefix.opt(), pattern).map(|(_, mut_, pattern)| {
+                PatternKind::Reference {
+                    pattern: Box::new(Pattern {
+                        binding: None,
+                        kind: PatternKind::Reference {
+                            pattern: Box::new(pattern),
+                            mutable: mut_.is_some(),
+                        },
+                    }),
+                    mutable: false,
+                }
             }),
         )
         .process(stream)

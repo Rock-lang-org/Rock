@@ -155,6 +155,7 @@ fn product_artifact_roundtrip_preserves_complete_language_item_registry() {
             exclusive_variant_id: VariantId(4),
             inclusive_variant_id: VariantId(5),
         }),
+        fundamental: Vec::new(),
     };
     let mut products = CompilerProducts {
         crate_identity: ProductCrateIdentity::local("language-items".to_string()),

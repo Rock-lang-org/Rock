@@ -13,17 +13,20 @@ fn proc_macro_artifact_with_response(
     macro_name: &str,
     response: proc_macro::ProcMacroResponse,
 ) -> (proc_macro::ProcMacroArtifact, PathBuf) {
+    // Parallel tests can see the same timestamp and overwrite each other's
+    // response files or try to install the host at the same path.
+    static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let response = proc_macro::encode_response(&response).unwrap();
+    let id = NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     let temp_dir = canonical_temp_dir().join(format!(
-        "rock-proc-macro-test-{}-{}",
+        "rock-proc-macro-test-{}-{nonce}-{id}",
         std::process::id(),
-        nonce
     ));
-    fs::create_dir_all(&temp_dir).unwrap();
+    fs::create_dir(&temp_dir).unwrap();
     let host = temp_dir.join(fake_host_name());
     fs::write(host.with_extension("response"), response).unwrap();
     write_fake_host(&host);
@@ -141,28 +144,48 @@ fn main() {
 }
 "#;
 
+/// Cache the fake host alongside the test executable so repeated runs can
+/// reuse it, and cleaning the build directory also removes the host.
 fn shared_fake_host_binary() -> &'static PathBuf {
     static BIN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     BIN.get_or_init(|| {
-        let dir =
-            canonical_temp_dir().join(format!("rock-proc-macro-host-bin-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let src = dir.join("host.rs");
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        PERSISTENT_HOST_SRC.hash(&mut hasher);
+        let test_executable = std::env::current_exe().unwrap();
+        let dir = test_executable
+            .parent()
+            .unwrap()
+            .join(format!("rock-proc-macro-host-bin-{:016x}", hasher.finish()));
         let exe_suffix = if cfg!(windows) { ".exe" } else { "" };
         let bin = dir.join(format!("proc_macro_host_bin{exe_suffix}"));
+        if bin.is_file() {
+            return bin;
+        }
+        fs::create_dir_all(&dir).unwrap();
+        // Build under a per-process name, then rename into place, so
+        // concurrent test processes never see a half-written binary.
+        let pid = std::process::id();
+        let src = dir.join(format!("host-{pid}.rs"));
+        let staged = dir.join(format!("proc_macro_host_bin-{pid}{exe_suffix}"));
         fs::write(&src, PERSISTENT_HOST_SRC).unwrap();
         let status = std::process::Command::new("rustc")
             .arg("--edition")
             .arg("2021")
             .arg(&src)
             .arg("-o")
-            .arg(&bin)
+            .arg(&staged)
             .status()
             .expect("rustc must compile proc-macro test host");
         assert!(
             status.success(),
             "rustc failed building proc-macro test host"
         );
+        let _ = fs::remove_file(&src);
+        if let Err(error) = fs::rename(&staged, &bin) {
+            assert!(bin.is_file(), "failed to publish test host: {error}");
+            fs::remove_file(&staged).unwrap();
+        }
         bin
     })
 }

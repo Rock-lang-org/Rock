@@ -388,3 +388,26 @@ main = !->
     );
     assert_eq!(output, "-6\n2\n2\n2\n-6\n42\n");
 }
+
+#[test]
+fn test_fold_loop_over_reference_to_local_collection() {
+    let output = compile_and_run(
+        r#"
+struct Bag
+    < items: Vec I64
+
+impl FoldableValue &I64 for &Bag
+    ~@try_fold = step, initial -> (&self.items).try_fold step, initial
+
+main = !->
+    bag = Bag
+        items: [1, 2, 3].into!
+    mut total = 0
+    for item in &bag
+        total = total + *item
+    total.println!
+"#,
+    );
+
+    assert_eq!(output, "6\n");
+}

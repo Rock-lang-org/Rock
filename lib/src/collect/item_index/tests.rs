@@ -18,6 +18,7 @@ fn struct_item(name: &str) -> TopLevel {
         generic_params: vec![],
         fields: vec![],
         exported: false,
+        language_item: None,
     })
 }
 

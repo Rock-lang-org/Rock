@@ -30,6 +30,7 @@ pub enum CoherenceErrorKind {
     Orphan {
         trait_id: DefId,
         target: CanonicalTarget,
+        violation: OrphanViolation,
     },
     InvalidTraitArguments {
         trait_id: DefId,
@@ -93,11 +94,46 @@ impl CoherenceError {
                 display_type(target),
                 trait_name(*trait_id),
             ),
-            CoherenceErrorKind::Orphan { trait_id, target } => format!(
-                "orphan impl for trait `{}` is illegal: trait and normalized target `{}` are both foreign",
-                trait_name(*trait_id),
-                render_target(target, &display_type),
-            ),
+            CoherenceErrorKind::Orphan {
+                trait_id,
+                target,
+                violation,
+            } => {
+                let reason = match violation {
+                    OrphanViolation::NoLocalType {
+                        has_trait_arguments: false,
+                    } => format!(
+                        "trait and normalized target `{}` are both foreign",
+                        render_target(target, &display_type),
+                    ),
+                    OrphanViolation::NoLocalType {
+                        has_trait_arguments: true,
+                    } => format!(
+                        "the trait, normalized target `{}` and every trait argument are foreign",
+                        render_target(target, &display_type),
+                    ),
+                    OrphanViolation::UncoveredParameter {
+                        parameter,
+                        first_local: Some(local),
+                    } => format!(
+                        "type parameter `{}` must be covered by another type when it appears before the first local type `{}`",
+                        display_type(parameter),
+                        display_type(local),
+                    ),
+                    OrphanViolation::UncoveredParameter {
+                        parameter,
+                        first_local: None,
+                    } => format!(
+                        "type parameter `{}` must be used as an argument of a local type (such as `Local {}`)",
+                        display_type(parameter),
+                        display_type(parameter),
+                    ),
+                };
+                format!(
+                    "orphan impl for trait `{}` is illegal: {reason}",
+                    trait_name(*trait_id),
+                )
+            }
             CoherenceErrorKind::InvalidTraitArguments { trait_id, error } => format!(
                 "invalid trait arguments for trait `{}`: {}",
                 trait_name(*trait_id),

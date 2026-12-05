@@ -7,7 +7,7 @@ use crate::{
     parser::engine::*,
 };
 
-use super::{get_span, mut_prefix, primitives};
+use super::{double_ampersand_token, get_span, mut_prefix, primitives};
 
 pub fn parse_type(stream: Input) -> IResult<ParseType> {
     let (stream, mut ty) = if matches!(peek_token(&stream), Some(TokenType::TypeLambda)) {
@@ -138,6 +138,7 @@ fn parse_type_atom(stream: Input) -> IResult<ParseType> {
         TokenType::OpenParen => parse_parenthesized_type(stream),
         TokenType::OpenBracket => parse_array_type(stream),
         TokenType::Ampersand => parse_reference_type(stream),
+        TokenType::Operator(op) if op == "&&" => parse_double_reference_type(stream),
         TokenType::StuckOperator(op) if op == "*" => parse_pointer_type(stream),
         _ => Err(ParseError::UnexpectedToken(
             "type".to_string(),
@@ -284,6 +285,23 @@ fn parse_reference_type(stream: Input) -> IResult<ParseType> {
         ParseType::Reference {
             is_mut: is_mut.is_some(),
             pointee: Box::new(pointee),
+        },
+    ))
+}
+
+/// `&&T` is `& &T`, and `&&mut T` is `& &mut T`.
+fn parse_double_reference_type(stream: Input) -> IResult<ParseType> {
+    let (stream, _) = double_ampersand_token(stream)?;
+    let (stream, is_mut) = mut_prefix.opt().process(stream)?;
+    let (stream, pointee) = parse_type_application(stream)?;
+    Ok((
+        stream,
+        ParseType::Reference {
+            is_mut: false,
+            pointee: Box::new(ParseType::Reference {
+                is_mut: is_mut.is_some(),
+                pointee: Box::new(pointee),
+            }),
         },
     ))
 }
@@ -639,6 +657,7 @@ fn starts_type_atom(stream: &Input) -> bool {
         | Ok(TokenType::OpenParen)
         | Ok(TokenType::OpenBracket)
         | Ok(TokenType::Ampersand) => true,
+        Ok(TokenType::Operator(op)) => op == "&&",
         Ok(TokenType::Number(_)) => stream.type_arg_mode.allows_literal(),
         Ok(TokenType::StuckOperator(op)) => op == "*",
         _ => false,

@@ -33,7 +33,7 @@ impl BindingState {
             self.error(
                 role,
                 None,
-                format!("language item {role} root must be an enum"),
+                format!("language item {role} may not mark a trait"),
                 root_marker.span.clone(),
             );
             return;
@@ -92,7 +92,7 @@ impl BindingState {
             self.error(
                 role,
                 None,
-                format!("language item {role} root must be a trait"),
+                format!("language item {role} may not mark an enum"),
                 root_marker.span.clone(),
             );
             return;
@@ -126,6 +126,58 @@ impl BindingState {
         for marker in &enum_decl.language_items.members {
             self.observe_enum_member(role, item.def_id, enum_decl, marker);
         }
+    }
+
+    pub(super) fn observe_struct(
+        &mut self,
+        struct_decl: &ast::StructDecl,
+        item: Option<&crate::collect::item_index::ItemRecord>,
+    ) {
+        let Some(marker) = &struct_decl.language_item else {
+            return;
+        };
+        let role = marker.role;
+        if root_expected_kind(role) != Some(ItemKind::Struct) {
+            self.error(
+                role,
+                None,
+                format!("language item {role} may not mark a struct"),
+                marker.span.clone(),
+            );
+            return;
+        }
+        let Some(item) = item.filter(|item| item.kind == ItemKind::Struct) else {
+            self.error(
+                role,
+                None,
+                format!("language item {role} has no indexed struct identity"),
+                marker.span.clone(),
+            );
+            return;
+        };
+        if !struct_decl.exported {
+            self.error(
+                role,
+                None,
+                format!("language item {role} struct must be exported"),
+                marker.span.clone(),
+            );
+            return;
+        }
+        if struct_decl.generic_params.is_empty() {
+            self.error(
+                role,
+                None,
+                format!("language item {role} struct must have a type parameter"),
+                marker.span.clone(),
+            );
+            return;
+        }
+        self.fundamental.push(RootRecord {
+            id: item.def_id,
+            kind: item.kind,
+            span: marker.span.clone(),
+        });
     }
 
     fn reject_orphan_children(&mut self, markers: &[ast::LanguageItemMemberMarker]) {

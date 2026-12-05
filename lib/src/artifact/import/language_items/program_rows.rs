@@ -173,6 +173,7 @@ fn product_language_item_ids(products: &CompilerProducts) -> BTreeSet<ProductDef
         variant_ids.insert(items.break_variant_id);
         variant_ids.insert(items.continue_variant_id);
     }
+    ids.extend(language_items.fundamental.iter().copied());
     if let Some(items) = &language_items.range {
         ids.insert(items.enum_id);
         variant_ids.extend([

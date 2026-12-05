@@ -214,6 +214,32 @@ pub fn ampersand_token(stream: Input) -> IResult<Operator> {
     })
 }
 
+/// A leading `&&` in a type, pattern or prefix expression: the lexer reads it
+/// as the logical-and operator, but there it means two reference layers
+/// (`&&T` is `& &T`). Returns the outer and inner `&` operators.
+pub fn double_ampersand_token(stream: Input) -> IResult<(Operator, Operator)> {
+    let (stream, token) = stream.consume()?;
+    if !matches!(&token.token_type, TokenType::Operator(name) if name == "&&") {
+        return Err(stream.unexpected(|| token_type_description(&token.token_type), token));
+    }
+    let middle = token.span.start + 1;
+    let outer = Operator {
+        value: "&".to_string(),
+        span: crate::lexer::Span {
+            end: middle,
+            ..token.span.clone()
+        },
+    };
+    let inner = Operator {
+        value: "&".to_string(),
+        span: crate::lexer::Span {
+            start: middle,
+            ..token.span.clone()
+        },
+    };
+    Ok((stream, (outer, inner)))
+}
+
 pub fn operator(stream: Input) -> IResult<Operator> {
     operator_token
         .or(stuck_operator_token)

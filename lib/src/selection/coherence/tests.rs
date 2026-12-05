@@ -96,7 +96,46 @@ fn check_with_sized(
         std::iter::empty(),
         aliases.iter(),
         sized_trait_id,
+        [],
     )
+}
+
+fn check_with_fundamental(
+    traits: &[HirTrait],
+    impls: &[HirImpl],
+    structs: &[HirStruct],
+    fundamental: &[DefId],
+) -> Vec<String> {
+    validate_coherence(
+        traits.iter(),
+        impls.iter(),
+        structs.iter(),
+        std::iter::empty(),
+        std::iter::empty(),
+        None,
+        fundamental.iter().copied(),
+    )
+}
+
+fn nominal(id: DefId, args: Vec<Type>) -> Type {
+    Type::Struct { id, args }
+}
+
+fn impl_generic(impl_id: DefId) -> GenericParamDecl {
+    GenericParamDecl::type_param(
+        GenericParamId {
+            owner: impl_id,
+            index: 0,
+        },
+        "T",
+    )
+}
+
+fn orphan_errors(errors: &[String]) -> Vec<&String> {
+    errors
+        .iter()
+        .filter(|error| error.contains("orphan impl"))
+        .collect()
 }
 
 #[test]
@@ -170,6 +209,250 @@ fn orphan_rules_accept_one_local_side_and_reject_two_foreign_sides() {
     assert!(errors
         .iter()
         .any(|error| error.contains("Trait4") && error.contains("Type1")));
+}
+
+#[test]
+fn orphan_locality_looks_through_references() {
+    let foreign_trait = id(1, 1);
+    let local = id(0, 2);
+    let foreign = id(2, 3);
+    let reference = |constructor, mutable| {
+        HirImplReceiverPattern::Exact(Type::Reference {
+            mutable,
+            inner: Box::new(Type::Struct {
+                id: constructor,
+                args: Vec::new(),
+            }),
+        })
+    };
+    let impls = vec![
+        trait_impl(
+            id(0, 10),
+            foreign_trait,
+            reference(local, false),
+            Vec::new(),
+        ),
+        trait_impl(id(0, 11), foreign_trait, reference(local, true), Vec::new()),
+        trait_impl(
+            id(0, 12),
+            foreign_trait,
+            reference(foreign, false),
+            Vec::new(),
+        ),
+        trait_impl(
+            id(0, 13),
+            foreign_trait,
+            reference(foreign, true),
+            Vec::new(),
+        ),
+    ];
+
+    let errors = check(
+        &[trait_def(foreign_trait, Kind::Type)],
+        &impls,
+        &[structure(local, 0), structure(foreign, 0)],
+        &[],
+    );
+
+    let orphans = errors
+        .iter()
+        .filter(|error| error.contains("orphan impl"))
+        .collect::<Vec<_>>();
+    assert_eq!(orphans.len(), 2, "{errors:?}");
+    assert!(
+        orphans.iter().all(|error| error.contains("Type3")),
+        "{orphans:?}"
+    );
+}
+
+#[test]
+fn orphan_rule_accepts_a_local_trait_argument() {
+    let foreign_trait = id(1, 1);
+    let local = id(0, 2);
+    let foreign = id(2, 3);
+    let mut local_argument = trait_impl(
+        id(0, 10),
+        foreign_trait,
+        HirImplReceiverPattern::Exact(nominal(foreign, Vec::new())),
+        Vec::new(),
+    );
+    local_argument.trait_arg_types = vec![nominal(local, Vec::new())];
+    let mut referenced_local_argument = trait_impl(
+        id(0, 11),
+        foreign_trait,
+        HirImplReceiverPattern::Exact(Type::I64),
+        Vec::new(),
+    );
+    referenced_local_argument.trait_arg_types = vec![Type::Reference {
+        mutable: false,
+        inner: Box::new(nominal(local, Vec::new())),
+    }];
+    let mut foreign_argument = trait_impl(
+        id(0, 12),
+        foreign_trait,
+        HirImplReceiverPattern::Exact(Type::Bool),
+        Vec::new(),
+    );
+    foreign_argument.trait_arg_types = vec![nominal(foreign, Vec::new())];
+
+    let errors = check(
+        &[trait_def(foreign_trait, Kind::Type)],
+        &[local_argument, referenced_local_argument, foreign_argument],
+        &[structure(local, 0), structure(foreign, 0)],
+        &[],
+    );
+
+    let orphans = orphan_errors(&errors);
+    assert_eq!(orphans.len(), 1, "{errors:?}");
+    assert!(
+        orphans[0].contains("every trait argument are foreign"),
+        "{orphans:?}"
+    );
+}
+
+#[test]
+fn orphan_rule_rejects_a_type_parameter_uncovered_before_the_first_local_type() {
+    let foreign_trait = id(1, 1);
+    let local = id(0, 2);
+    let foreign = id(2, 3);
+    let blanket_id = id(0, 10);
+    let mut blanket = trait_impl(
+        blanket_id,
+        foreign_trait,
+        HirImplReceiverPattern::Exact(Type::Generic(impl_generic(blanket_id).id)),
+        vec![impl_generic(blanket_id)],
+    );
+    blanket.trait_arg_types = vec![nominal(local, Vec::new())];
+    let referenced_id = id(0, 11);
+    let mut referenced = trait_impl(
+        referenced_id,
+        foreign_trait,
+        HirImplReceiverPattern::Exact(Type::Reference {
+            mutable: true,
+            inner: Box::new(Type::Generic(impl_generic(referenced_id).id)),
+        }),
+        vec![impl_generic(referenced_id)],
+    );
+    referenced.trait_arg_types = vec![nominal(local, Vec::new())];
+    let covered_id = id(0, 12);
+    let mut covered = trait_impl(
+        covered_id,
+        foreign_trait,
+        HirImplReceiverPattern::Exact(nominal(
+            foreign,
+            vec![Type::Generic(impl_generic(covered_id).id)],
+        )),
+        vec![impl_generic(covered_id)],
+    );
+    covered.trait_arg_types = vec![nominal(local, Vec::new())];
+    let after_local_id = id(0, 13);
+    let mut after_local = trait_impl(
+        after_local_id,
+        foreign_trait,
+        HirImplReceiverPattern::Exact(nominal(local, Vec::new())),
+        vec![impl_generic(after_local_id)],
+    );
+    after_local.trait_arg_types = vec![Type::Generic(impl_generic(after_local_id).id)];
+
+    let errors = check(
+        &[trait_def(foreign_trait, Kind::Type)],
+        &[blanket, referenced, covered, after_local],
+        &[structure(local, 0), structure(foreign, 1)],
+        &[],
+    );
+
+    let orphans = orphan_errors(&errors);
+    assert_eq!(orphans.len(), 2, "{errors:?}");
+    assert!(
+        orphans.iter().all(|error| error
+            .contains("type parameter `T` must be covered by another type when it appears before the first local type `Type2`")),
+        "{orphans:?}"
+    );
+}
+
+#[test]
+fn orphan_rule_requires_a_bare_type_parameter_to_be_covered_by_a_local_type() {
+    let foreign_trait = id(1, 1);
+    let impl_id = id(0, 10);
+    let blanket = trait_impl(
+        impl_id,
+        foreign_trait,
+        HirImplReceiverPattern::Exact(Type::Generic(impl_generic(impl_id).id)),
+        vec![impl_generic(impl_id)],
+    );
+
+    let errors = check(
+        &[trait_def(foreign_trait, Kind::Type)],
+        &[blanket],
+        &[],
+        &[],
+    );
+
+    let orphans = orphan_errors(&errors);
+    assert_eq!(orphans.len(), 1, "{errors:?}");
+    assert!(
+        orphans[0].contains("type parameter `T` must be used as an argument of a local type"),
+        "{orphans:?}"
+    );
+}
+
+#[test]
+fn orphan_locality_looks_through_fundamental_types() {
+    let foreign_trait = id(1, 1);
+    let local = id(0, 2);
+    let foreign = id(2, 3);
+    let boxed = id(2, 4);
+    let boxed_local = trait_impl(
+        id(0, 10),
+        foreign_trait,
+        HirImplReceiverPattern::Exact(nominal(boxed, vec![nominal(local, Vec::new())])),
+        Vec::new(),
+    );
+    let boxed_foreign = trait_impl(
+        id(0, 11),
+        foreign_trait,
+        HirImplReceiverPattern::Exact(nominal(boxed, vec![nominal(foreign, Vec::new())])),
+        Vec::new(),
+    );
+    let generic_id = id(0, 12);
+    let mut boxed_generic = trait_impl(
+        generic_id,
+        foreign_trait,
+        HirImplReceiverPattern::Exact(nominal(
+            boxed,
+            vec![Type::Generic(impl_generic(generic_id).id)],
+        )),
+        vec![impl_generic(generic_id)],
+    );
+    boxed_generic.trait_arg_types = vec![nominal(local, Vec::new())];
+    let traits = [trait_def(foreign_trait, Kind::Type)];
+    let structs = [
+        structure(local, 0),
+        structure(foreign, 0),
+        structure(boxed, 1),
+    ];
+    let impls = [boxed_local, boxed_foreign, boxed_generic];
+
+    let fundamental_errors = check_with_fundamental(&traits, &impls, &structs, &[boxed]);
+    let plain_errors = check_with_fundamental(&traits, &impls, &structs, &[]);
+
+    let fundamental_orphans = orphan_errors(&fundamental_errors);
+    assert_eq!(fundamental_orphans.len(), 2, "{fundamental_errors:?}");
+    assert!(
+        fundamental_orphans[0].contains("Type3"),
+        "{fundamental_orphans:?}"
+    );
+    assert!(
+        fundamental_orphans[1].contains("type parameter `T` must be covered"),
+        "{fundamental_orphans:?}"
+    );
+    // Without the fundamental marker `Box Local` is foreign and `Box T`
+    // covers its parameter, so the generic impl is legal via its local
+    // trait argument.
+    assert_eq!(orphan_errors(&plain_errors).len(), 2, "{plain_errors:?}");
+    assert!(plain_errors
+        .iter()
+        .any(|error| error.contains("Type4 Type2")));
 }
 
 #[test]
@@ -337,6 +620,7 @@ fn overlap_errors_retain_semantic_ids_targets_and_witnesses() {
         std::iter::empty(),
         std::iter::empty(),
         None,
+        [],
     );
     let error = errors
         .iter()

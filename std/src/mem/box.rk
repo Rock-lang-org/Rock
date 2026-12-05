@@ -12,6 +12,8 @@ unsafe box_ptr_as_ref = ptr -> unsafe &*ptr
 unsafe box_ptr_as_mut: *T -> &mut T
 unsafe box_ptr_as_mut = ptr -> unsafe &mut *ptr
 
+// Fundamental: the orphan rule treats `Box Local` as local, like `&Local`.
+lang fundamental
 < struct Box T
     raw_ptr: *T
     raw_bytes: I64

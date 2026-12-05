@@ -32,7 +32,7 @@ pub(super) fn required_enum<'a, P: HirPhase>(
     None
 }
 
-fn declaration_kind<P: HirPhase>(program: &HirProgramFor<P>, id: DefId) -> String {
+pub(super) fn declaration_kind<P: HirPhase>(program: &HirProgramFor<P>, id: DefId) -> String {
     let kind = if program.functions.contains_key(&id) {
         "a function"
     } else if program.structs.contains_key(&id) {
