@@ -1,3 +1,4 @@
+use crate::lexer::Span;
 use crate::types::Type;
 
 use super::{HirBlock, HirStmt, MirBuilder};
@@ -521,6 +522,24 @@ impl<'a> MirBuilder<'a> {
             self.blocks[current.0].terminator = Some(terminator);
             self.current_block = None;
         }
+    }
+
+    /// Lowers a block whose value is thrown away (the branch of an `if`
+    /// without `else`, a `while` body). Its tail value lands in a temporary
+    /// that is dropped when the block ends, like an expression statement.
+    pub(super) fn lower_discarded_block(&mut self, block: &HirBlock, span: Option<Span>) {
+        let local = self.new_local(self.type_id_for(&block.ty), Mutability::Not, None);
+        self.emit_storage_live(local, span);
+        self.scope_locals.push(vec![local]);
+        self.lower_block(
+            block,
+            Place {
+                local,
+                projection: vec![],
+            },
+        );
+        let temp_locals = self.scope_locals.pop().unwrap_or_default();
+        self.finish_scope_locals(temp_locals);
     }
 
     pub(super) fn lower_block(&mut self, block: &HirBlock, dest: Place) {

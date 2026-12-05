@@ -41,7 +41,12 @@ impl<'a> MirBuilder<'a> {
         ));
 
         self.current_block = Some(then_block);
-        self.lower_block(then_branch, dest.clone());
+        if else_branch.is_some() {
+            self.lower_block(then_branch, dest.clone());
+        } else {
+            // Without `else` the `if` is unit: the branch value is discarded.
+            self.lower_discarded_block(then_branch, span.clone());
+        }
         if let Some(current) = self.current_block {
             self.blocks[current.0].terminator = Some(Terminator::goto(
                 merge_block,
@@ -141,11 +146,7 @@ impl<'a> MirBuilder<'a> {
             cleanup_depth: self.scope_locals.len(),
             owned_array: None,
         });
-        let body_dest = Place {
-            local: self.new_local(self.type_id_for(&Type::Unit), Mutability::Not, None),
-            projection: vec![],
-        };
-        self.lower_block(body, body_dest);
+        self.lower_discarded_block(body, span.clone());
         self.loop_stack.pop();
 
         if let Some(current) = self.current_block {

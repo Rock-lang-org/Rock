@@ -1007,3 +1007,105 @@ main = ->
     lines.sort();
     assert_eq!(lines, vec!["1", "2"]);
 }
+
+const DISCARDED_BRANCH_TAIL_PRELUDE: &str = r#"
+struct Noisy
+    < id: I64
+
+impl Drop for Noisy
+    ~@drop = ->
+        %println "drop ", self.id
+        return
+
+make = id -> Noisy
+    id: id
+"#;
+
+fn run_discarded_branch_tail(main: &str) -> String {
+    compile_and_run(&format!("{DISCARDED_BRANCH_TAIL_PRELUDE}\n{main}"))
+}
+
+#[test]
+fn test_if_without_else_drops_discarded_tail_value() {
+    let output = run_discarded_branch_tail(
+        r#"
+main = !->
+    flag = true
+    if flag
+        make 1
+    "after if".println!
+    make 2
+    "after statement".println!
+"#,
+    );
+
+    assert_eq!(output, "drop 1\nafter if\ndrop 2\nafter statement\n");
+}
+
+#[test]
+fn test_if_without_else_in_loop_drops_discarded_tail_value() {
+    let output = run_discarded_branch_tail(
+        r#"
+main = !->
+    flag = true
+    for i in 0..2
+        if flag
+            make i
+        "after if".println!
+"#,
+    );
+
+    assert_eq!(output, "drop 0\nafter if\ndrop 1\nafter if\n");
+}
+
+#[test]
+fn test_if_else_statement_drops_discarded_tail_value() {
+    let output = run_discarded_branch_tail(
+        r#"
+main = !->
+    flag = false
+    if flag
+        make 1
+    else
+        make 2
+    "after if".println!
+"#,
+    );
+
+    assert_eq!(output, "drop 2\nafter if\n");
+}
+
+#[test]
+fn test_match_statement_drops_discarded_arm_value() {
+    let output = run_discarded_branch_tail(
+        r#"
+main = !->
+    n = 2
+    match n
+        1 => make 1
+        _ => make 3
+    "after match".println!
+"#,
+    );
+
+    assert_eq!(output, "drop 3\nafter match\n");
+}
+
+#[test]
+fn test_loop_bodies_drop_discarded_tail_value() {
+    let output = run_discarded_branch_tail(
+        r#"
+main = !->
+    for i in 0..2
+        make i
+    "after for".println!
+    n = 0
+    while n < 1
+        n = n + 1
+        make 10
+    "after while".println!
+"#,
+    );
+
+    assert_eq!(output, "drop 0\ndrop 1\nafter for\ndrop 10\nafter while\n");
+}
