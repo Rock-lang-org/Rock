@@ -434,9 +434,7 @@ impl RawTable K, V where K: Hash, K: Eq
             if self.is_full slot
                 entry = self.entry_ptr slot
                 if !(keep (unsafe &(*entry).0, unsafe &mut (*entry).1))
-                    // Bound so that it drops here: a discarded `if` value
-                    // would be leaked.
-                    _removed = self.take slot
+                    self.take slot
 
     ^@reserve: I64 -> ()
     ^@reserve = additional ->
