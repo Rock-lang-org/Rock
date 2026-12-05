@@ -196,6 +196,44 @@ impl Lowerer {
         Some((method_func, ret_ty, coerced_args, target))
     }
 
+    /// Whether a call result may absorb further arguments: a function, a
+    /// reference to one, or a type inference has not settled yet.
+    pub(super) fn is_callable_result(&self, ty: &Type) -> bool {
+        match self.resolve_projection_type(&self.engine.resolve(ty)) {
+            Type::Function { .. } | Type::TypeVar(_) => true,
+            Type::Reference { inner, .. } => matches!(
+                self.resolve_projection_type(&self.engine.resolve(&inner)),
+                Type::Function { .. }
+            ),
+            _ => false,
+        }
+    }
+
+    pub(super) fn method_arity_message(method_name: &str, arity: usize, supplied: usize) -> String {
+        format!(
+            "method '{}' takes {} argument{} but {} {} supplied",
+            crate::type_services::display::short_item_name(method_name),
+            arity,
+            if arity == 1 { "" } else { "s" },
+            supplied,
+            if supplied == 1 { "was" } else { "were" },
+        )
+    }
+
+    /// The span covering `args`, or the first argument's when they come from
+    /// different sources (macro expansion).
+    pub(super) fn arguments_span(args: &[HirExpr]) -> Span {
+        let first = args[0].span.clone();
+        match args.last() {
+            Some(last)
+                if last.span.file_path == first.file_path && last.span.end >= first.start =>
+            {
+                Span::new(first.file_path, first.start, last.span.end)
+            }
+            _ => first,
+        }
+    }
+
     pub(crate) fn record_function_generic_bounds(
         &mut self,
         func: &HirFunction,

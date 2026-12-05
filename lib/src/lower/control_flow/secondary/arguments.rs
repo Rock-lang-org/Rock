@@ -118,6 +118,15 @@ impl Lowerer {
                     );
                     return self.error_expression_at(span.clone());
                 }
+                // Arguments beyond the declared parameters apply to the
+                // result, as for free functions; a curried method already
+                // folds them below.
+                let extra_args = if selected.function.as_ref().is_some_and(|f| f.is_curried) {
+                    Vec::new()
+                } else {
+                    let arity = selected.substituted_params.len();
+                    hir_args.split_off(arity.min(hir_args.len()))
+                };
 
                 let adjusted_recv = self.apply_receiver_adjustment(
                     selected.receiver.clone(),
@@ -167,7 +176,18 @@ impl Lowerer {
                     return applied;
                 }
 
-                return HirExpr {
+                if !extra_args.is_empty() && !self.is_callable_result(&ret_ty) {
+                    let message = Self::method_arity_message(
+                        method_name,
+                        hir_args.len(),
+                        hir_args.len() + extra_args.len(),
+                    );
+                    self.diagnostics
+                        .push_type_with_span(message, Self::arguments_span(&extra_args));
+                    return self.error_expression_at(span);
+                }
+
+                let call = HirExpr {
                     ty: ret_ty,
                     kind: HirExprKind::MethodCall(
                         Box::new(adjusted_recv),
@@ -176,8 +196,12 @@ impl Lowerer {
                         method_func.self_receiver,
                         Some(target),
                     ),
-                    span,
+                    span: span.clone(),
                 };
+                if extra_args.is_empty() {
+                    return call;
+                }
+                return self.fold_unary_calls(call, extra_args, span);
             }
         }
 

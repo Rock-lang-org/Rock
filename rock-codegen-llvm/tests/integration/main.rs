@@ -36,6 +36,7 @@ mod integer_arithmetic;
 mod io_net;
 mod language_basics;
 mod macros;
+mod method_arity;
 mod method_receivers;
 mod modules;
 mod operators;
