@@ -235,6 +235,7 @@ impl Lowerer {
         expected_ty: &Type,
     ) -> HirExpr {
         let resolved_expected = self.resolve_projection_type(&self.engine.resolve(expected_ty));
+        self.check_numeric_literal(&mut arg, &resolved_expected);
         let resolved_arg = self.resolve_projection_type(&self.engine.resolve(&arg.ty));
 
         if let (

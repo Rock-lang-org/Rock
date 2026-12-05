@@ -128,6 +128,10 @@ pub enum SolveErrorKind {
     IntegerLiteral {
         found: Type,
     },
+    IntegerLiteralOutOfRange {
+        value: i128,
+        ty: Type,
+    },
     /// An obligation still undecided after the final solve. Often a consequence
     /// of a definite failure elsewhere that left its types unsolved.
     Ambiguous {
@@ -213,6 +217,9 @@ impl SolveError {
                 "integer literal resolved to non-integer type `{}`",
                 display(found)
             ),
+            SolveErrorKind::IntegerLiteralOutOfRange { value, ty } => {
+                integer_literal_range_message(*value, &display(ty))
+            }
             SolveErrorKind::Ambiguous { context } => format!(
                 "ambiguous constraint at quiescence: {context}; add type information to select one canonical solution"
             ),
@@ -222,6 +229,10 @@ impl SolveError {
     pub fn is_ambiguity(&self) -> bool {
         matches!(self.kind, SolveErrorKind::Ambiguous { .. })
     }
+}
+
+pub(crate) fn integer_literal_range_message(value: i128, ty: &str) -> String {
+    format!("integer literal {value} is out of range for `{ty}`")
 }
 
 #[derive(Debug, Clone, Copy, Default)]

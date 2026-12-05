@@ -696,11 +696,21 @@ main = !->
 #[test]
 fn test_u64_show_formats_full_range() {
     let source = r#"
+largest: U64
+largest = -> 18446744073709551615
+
+identity: U64 -> U64
+identity = value -> value
+
 main = !->
     zero = 0 as U64
-    u64_max = zero.max_value!
-    signed_max = ((0 as I64).max_value!) as U64
-    above_signed_max = signed_max + (1 as U64)
+    big: U64 = 13787848793156543929
+    big.println!
+    u64_max = largest!
+    ((identity 18446744073709551615) == u64_max).println!
+    ((18446744073709551615 as U64) == u64_max).println!
+    signed_max: U64 = 9223372036854775807
+    above_signed_max: U64 = 9223372036854775808
     %println zero, "\n", (9 as U64), "\n", (10 as U64), "\n", signed_max, "\n", above_signed_max, "\n", u64_max
     u64_max.println!
     u64_max.show!.println!
@@ -708,7 +718,28 @@ main = !->
 "#;
     for opt_level in [0, 3] {
         assert_eq!(compile_and_run_at_opt(source, opt_level),
-            "0\n9\n10\n9223372036854775807\n9223372036854775808\n18446744073709551615\n18446744073709551615\n18446744073709551615\nmax=18446744073709551615\n");
+            "13787848793156543929\ntrue\ntrue\n0\n9\n10\n9223372036854775807\n9223372036854775808\n18446744073709551615\n18446744073709551615\n18446744073709551615\nmax=18446744073709551615\n");
+    }
+}
+
+#[test]
+fn test_integer_literals_must_fit_their_expected_type() {
+    for (binding, value, ty) in [
+        ("bad: U8 = 300", "300", "U8"),
+        ("bad = 300 as U8", "300", "U8"),
+        (
+            "bad: I64 = 13787848793156543929",
+            "13787848793156543929",
+            "I64",
+        ),
+        ("bad = 9223372036854775808", "9223372036854775808", "I64"),
+        ("bad: I8 = -129", "-129", "I8"),
+        ("bad: [U8; 1] = [300]", "300", "U8"),
+    ] {
+        compile_should_fail_with_source_diagnostic(
+            &format!("main = !->\n    {binding}\n    bad.println!\n"),
+            &format!("integer literal {value} is out of range for `{ty}`"),
+        );
     }
 }
 
@@ -716,7 +747,7 @@ main = !->
 fn test_integer_minimum_formatting_never_negates_the_minimum() {
     let source = r#"
 main = !->
-    smallest = (0 as I64).min_value!
+    smallest: I64 = -9223372036854775808
     smallest.println!
     smallest.show!.println!
     ((0 as I64).max_value!).println!

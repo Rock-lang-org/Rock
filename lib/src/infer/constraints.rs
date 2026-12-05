@@ -69,8 +69,12 @@ pub enum Constraint {
         span: Span,
         context: String,
     },
-    /// The type variable must resolve to some integer type (from integer literals)
-    IntLiteral { var: TypeVarId, span: Span },
+    /// Integer evidence, with an exact value when the source is a literal.
+    IntLiteral {
+        var: TypeVarId,
+        value: Option<i128>,
+        span: Span,
+    },
     /// The type variable must resolve to some float type (from float literals)
     #[allow(dead_code)]
     FloatLiteral { var: TypeVarId, span: Span },
@@ -195,8 +199,14 @@ impl ConstraintStore {
         }
     }
 
-    pub fn add_int_literal(&mut self, var: TypeVarId, span: Span) -> ObligationId {
-        self.constraints.push(Constraint::IntLiteral { var, span });
+    pub fn add_int_literal(
+        &mut self,
+        var: TypeVarId,
+        value: Option<i128>,
+        span: Span,
+    ) -> ObligationId {
+        self.constraints
+            .push(Constraint::IntLiteral { var, value, span });
         self.push_obligation()
     }
 

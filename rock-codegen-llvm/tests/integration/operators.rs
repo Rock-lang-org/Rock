@@ -559,6 +559,6 @@ fn test_numeric_literal_operands_take_the_other_operand_type() {
 fn test_out_of_range_literal_operand_is_rejected() {
     compile_should_fail(
         "main = !->\n    x = 5 as U8\n    (x < 300).println!\n",
-        "No implementation found for operator '<' on type U8",
+        "integer literal 300 is out of range for `U8`",
     );
 }

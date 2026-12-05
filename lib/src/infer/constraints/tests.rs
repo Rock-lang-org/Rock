@@ -4,7 +4,7 @@ use crate::ids::TypeVarId;
 #[test]
 fn obligations_have_stable_ids_and_pending_initial_state() {
     let mut store = ConstraintStore::new();
-    let first = store.add_int_literal(TypeVarId(0), Span::test());
+    let first = store.add_int_literal(TypeVarId(0), None, Span::test());
     let second = store.add_float_literal(TypeVarId(1), Span::test());
 
     assert_eq!(first.raw(), 0);
@@ -58,7 +58,7 @@ fn try_obligation_tracks_all_linked_type_variables() {
 #[test]
 fn obligation_state_transitions_are_stable() {
     let mut store = ConstraintStore::new();
-    let id = store.add_int_literal(TypeVarId(0), Span::test());
+    let id = store.add_int_literal(TypeVarId(0), None, Span::test());
 
     store.set_state(id, ObligationState::Solved);
     assert_eq!(store.obligation_state(id), Some(ObligationState::Solved));
@@ -66,7 +66,7 @@ fn obligation_state_transitions_are_stable() {
     assert_eq!(store.obligation_state(id), Some(ObligationState::Solved));
     assert_eq!(store.obligation_state(id), Some(ObligationState::Solved));
 
-    let failed = store.add_int_literal(TypeVarId(1), Span::test());
+    let failed = store.add_int_literal(TypeVarId(1), None, Span::test());
     store.set_state(failed, ObligationState::Failed);
     store.set_state(failed, ObligationState::Ambiguous);
     assert_eq!(
@@ -78,12 +78,12 @@ fn obligation_state_transitions_are_stable() {
 #[test]
 fn obligations_record_body_owner_without_cross_owner_visibility() {
     let mut store = ConstraintStore::new();
-    let first = store.add_int_literal(TypeVarId(0), Span::test());
+    let first = store.add_int_literal(TypeVarId(0), None, Span::test());
     let previous = store.replace_owner(ConstraintOwner::Body(crate::ids::DefId::new(
         crate::ids::CrateId(0),
         crate::ids::LocalDefId(1),
     )));
-    let second = store.add_int_literal(TypeVarId(1), Span::test());
+    let second = store.add_int_literal(TypeVarId(1), None, Span::test());
 
     assert_eq!(previous, ConstraintOwner::Global);
     assert_eq!(store.owner(first), Some(ConstraintOwner::Global));

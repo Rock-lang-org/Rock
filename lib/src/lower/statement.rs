@@ -71,21 +71,18 @@ impl Lowerer {
         body.stmts.splice(0..0, prelude);
         // A literal returned from an inferred callable carries numeric evidence,
         // not a committed I64: callers may supply its expected integer type.
-        let inferred_return = self
-            .current_body_return_type()
-            .is_some_and(|ty| matches!(self.engine.resolve(&ty), Type::TypeVar(_)));
-        if inferred_return && !matches!(lambda.arrow_kind, ast::LambdaArrowKind::Unit) {
-            if let Some(HirStmt::Expr(value)) = body.stmts.last_mut() {
-                if matches!(value.kind, HirExprKind::IntLiteral(_)) {
-                    let ty = self.engine.fresh_type_var_at(value.span.clone());
-                    if let Type::TypeVar(var) = ty {
-                        self.constraint_store
-                            .add_int_literal(var, value.span.clone());
-                    }
-                    value.ty = ty.clone();
-                    body.ty = ty;
-                }
+        if let (false, Some(HirStmt::Expr(value)), Some(expected)) = (
+            matches!(lambda.arrow_kind, ast::LambdaArrowKind::Unit),
+            body.stmts.last_mut(),
+            self.current_body_return_type(),
+        ) {
+            let expected = self.engine.resolve(&expected);
+            if expected.is_type_var() {
+                self.infer_integer_literal_type(value);
+            } else {
+                self.check_numeric_literal(value, &expected);
             }
+            body.ty = value.ty.clone();
         }
         if matches!(lambda.arrow_kind, ast::LambdaArrowKind::Unit) {
             let span = lambda.span.clone();
@@ -274,7 +271,11 @@ impl Lowerer {
                 HirStmt::Expr(hir_expr)
             }
             ast::Statement::Return(Some(expr), _) => {
-                let hir_expr = self.lower_expression(expr);
+                let mut hir_expr = self.lower_expression(expr);
+                if let Some(expected) = self.current_body_return_type() {
+                    let expected = self.engine.resolve(&expected);
+                    self.check_numeric_literal(&mut hir_expr, &expected);
+                }
                 self.check_return_type(&hir_expr.ty, &hir_expr.span);
                 HirStmt::Return(Some(self.wrap_fold_return(hir_expr)))
             }
@@ -339,6 +340,8 @@ impl Lowerer {
                         .as_ref()
                         .map(|binding| binding.ty.clone())
                         .unwrap_or_else(|| rhs.ty.clone());
+                    let expected = self.engine.resolve(&lhs_ty);
+                    self.check_numeric_literal(&mut rhs, &expected);
                     if let Err(e) = self.engine.unify(&rhs.ty, &lhs_ty) {
                         let span = rhs.span.clone();
                         self.diagnostics.push_type_with_span(
@@ -375,7 +378,7 @@ impl Lowerer {
                     let ann_ty = self.lower_annotation_type(ann);
                     // An unsuffixed literal takes an annotated numeric type.
                     let resolved_ann_ty = self.engine.resolve(&ann_ty);
-                    self.coerce_numeric_literal(&mut rhs, &resolved_ann_ty);
+                    self.check_numeric_literal(&mut rhs, &resolved_ann_ty);
                     ty = rhs.ty.clone();
                     if let Err(e) = self.engine.unify(&ty, &ann_ty) {
                         self.diagnostics.push_type_with_span(
@@ -420,6 +423,8 @@ impl Lowerer {
             ast::AssignmentLHS::Expression(unary_expr) => {
                 // This is a reassignment (e.g., x = 5 or x.field = 5)
                 let lhs_expr = self.lower_unary_expr_with_use(unary_expr, ExprUse::AssignmentPlace);
+                let expected = self.engine.resolve(&lhs_expr.ty);
+                self.check_numeric_literal(&mut rhs, &expected);
                 // For *ptr = val, unify the pointer's element type with the value type.
                 // This is critical for generic impls: e.g. in `impl Vec T`, the deref
                 // `*(~PtrAdd new_ptr, self.len)` has type `Generic("T")`, and after
