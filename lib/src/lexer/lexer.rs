@@ -376,7 +376,14 @@ impl<'src> Lexer<'src> {
             end += 1;
         }
 
-        if self.peek(end - start) == '.' {
+        // A number right after an access dot (`pair.1.0`) is a tuple index:
+        // stop before its `.` so `1.0` lexes as two indices, not a float.
+        // Range dots (`0..1.0`) still allow a float.
+        let bytes = self.input.as_bytes();
+        let after_access_dot =
+            start >= 1 && bytes[start - 1] == b'.' && (start < 2 || bytes[start - 2] != b'.');
+
+        if !after_access_dot && self.peek(end - start) == '.' {
             let old_end = end;
             end += 1;
 

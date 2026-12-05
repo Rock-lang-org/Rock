@@ -919,3 +919,20 @@ main = ->
 
     assert_eq!(output.trim(), "cd");
 }
+
+#[test]
+fn nested_tuple_indices_chain_without_parentheses() {
+    let output = compile_and_run(
+        r#"
+main = !->
+    pair = (1, (2, 3))
+    pair.1.0.println!
+    t = (1, (2, (3, 4)))
+    t.1.1.0.println!
+    x = 1.5
+    (x * 2.0).println!
+"#,
+    );
+
+    assert_eq!(output.trim(), "2\n3\n3");
+}

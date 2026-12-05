@@ -529,7 +529,7 @@ impl Keys K, V
 
 impl FoldableValue &K for Keys K, V
     ~@try_fold = mut step, initial ->
-        self.entries.try_fold (pair -> step (pair.0, (pair.1).0)), initial
+        self.entries.try_fold (pair -> step (pair.0, pair.1.0)), initial
 
 // Borrowing iterator over a map's values.
 < struct Values K, V
@@ -545,4 +545,4 @@ impl Values K, V
 
 impl FoldableValue &V for Values K, V
     ~@try_fold = mut step, initial ->
-        self.entries.try_fold (pair -> step (pair.0, (pair.1).1)), initial
+        self.entries.try_fold (pair -> step (pair.0, pair.1.1)), initial
