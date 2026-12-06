@@ -10,8 +10,7 @@ use super::{
     matching_close_paren_len, mut_prefix, native_operator, operator, operator_token, parenthesis,
     r#loop, r#match,
 };
-use super::{indent_token, parse_if, parse_type};
-use super::{literal, stuck_operator_token};
+use super::{indent_token, literal, parse_if, parse_type};
 
 pub fn expression(stream: Input) -> IResult<Expression> {
     expression_from(stream, None)
@@ -266,7 +265,7 @@ fn infix_rhs(mut stream: Input) -> IResult<Expression> {
     Ok((stream, rhs))
 }
 
-/// Applies a stuck prefix operator. The lexer reads a run of `*` as one
+/// Applies a prefix operator. The lexer reads a run of `*` as one
 /// operator; as a prefix it is one dereference per `*` (`**r` is `*(*r)`).
 fn prefix_operator(op: Operator, operand: UnaryExpr) -> UnaryExpr {
     if op.value.len() < 2 || !op.value.bytes().all(|byte| byte == b'*') {
@@ -287,17 +286,15 @@ fn prefix_operator(op: Operator, operand: UnaryExpr) -> UnaryExpr {
 }
 
 pub fn unary_expr(stream: Input) -> IResult<UnaryExpr> {
-    // Try: stuck_operator, `&mut`, `&`, or primary_expr
-    (stuck_operator_token, unary_expr)
-        .map(|(op, unary)| prefix_operator(op, unary))
-        .or(
-            (ampersand_token, mut_prefix.opt(), unary_expr).map(|(mut op, mut_tok, unary)| {
-                if mut_tok.is_some() {
-                    op.value = "&mut".to_string();
-                }
-                UnaryExpr::UnaryExpr(op, Box::new(unary))
-            }),
-        )
+    // At the start of an operand, even a spaced operator can be prefix.
+    // Recognize borrows first so that `&&` still builds two reference layers.
+    (ampersand_token, mut_prefix.opt(), unary_expr)
+        .map(|(mut op, mut_tok, unary)| {
+            if mut_tok.is_some() {
+                op.value = "&mut".to_string();
+            }
+            UnaryExpr::UnaryExpr(op, Box::new(unary))
+        })
         .or((double_ampersand_token, mut_prefix.opt(), unary_expr).map(
             |((outer, mut inner), mut_tok, unary)| {
                 if mut_tok.is_some() {
@@ -309,6 +306,7 @@ pub fn unary_expr(stream: Input) -> IResult<UnaryExpr> {
                 )
             },
         ))
+        .or((operator, unary_expr).map(|(op, unary)| prefix_operator(op, unary)))
         .or(primary_expr.map(UnaryExpr::PrimaryExpr))
         .process(stream)
         .map_err(|e| e.with_context("unary expression"))
@@ -824,6 +822,15 @@ impl Parser for ExpressionWithIndentRestore {
         stream.indent_level = self.target_indent;
 
         let (stream, _) = indent.process(stream)?;
+        // A spaced operator on a continuation line belongs to the enclosing
+        // expression. Keep accepting `&&` as a double borrow.
+        if matches!(
+            stream.tokens.first().map(|token| &token.token_type),
+            Some(TokenType::Operator(_) | TokenType::Caret)
+        ) && double_ampersand_token(stream).is_err()
+        {
+            return Err(ParseError::Fail);
+        }
         let (mut stream, expr) = call_hole_expression.or(expression).process(stream)?;
 
         // Restore again after parsing the expression

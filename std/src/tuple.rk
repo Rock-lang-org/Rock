@@ -26,14 +26,17 @@ macro impl_tuple
                         $( push_separated &mut out, $rest )*
                         out.push_str ")"
                         out
+
         impl PartialEq for ($first_type $( , $rest_type )*) where $first_type: PartialEq $( , $rest_type: PartialEq )*
             @== = other ->
                 match self
                     ($first $( , $rest )*) =>
                         match other
                             ($first_other $( , $rest_other )*) =>
-                                (elements_equal $first, $first_other) $( && (elements_equal $rest, $rest_other) )*
+                                (*$first == *$first_other) $( && (*$rest == *$rest_other) )*
+
         impl Eq for ($first_type $( , $rest_type )*) where $first_type: Eq $( , $rest_type: Eq )*
+
         impl Hash for ($first_type $( , $rest_type )*) where $first_type: Hash $( , $rest_type: Hash )*
             @hash = ->
                 match self
@@ -41,9 +44,6 @@ macro impl_tuple
                         mut hash = $first.hash!
                         $( hash = combine_hash hash, $rest.hash! )*
                         hash
-
-elements_equal: &T -> &T -> Bool where T: PartialEq
-elements_equal = left, right -> *left == *right
 
 push_shown: &mut String -> &T -> () where T: Show
 push_shown = out, value ->
