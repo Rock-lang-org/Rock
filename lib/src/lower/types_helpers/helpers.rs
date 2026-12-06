@@ -345,6 +345,7 @@ impl Lowerer {
             }
         };
 
+        // Keep the original receiver first: Rock tries reference impls before dereferencing (#368).
         let can_autoref_mut = self.expr_can_autoref_mut_receiver(&expr);
         push_candidate(
             self,

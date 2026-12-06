@@ -1114,10 +1114,10 @@ main = ->
     assert_eq!(output.trim(), "6 6 6\n6 6 6");
 }
 
-// A bound call in generic code resolves on the bound's type: `T = &I64`
-// reaches `impl … for &T`, not the `I64` impl behind the reference (#360).
+// Direct calls try the reference impl first (#368); generic calls resolve
+// the bound on `T = &I64` and reach the same impl (#360).
 #[test]
-fn test_trait_bound_call_on_reference_type_uses_reference_impl() {
+fn test_direct_and_trait_bound_calls_on_reference_type_use_reference_impl() {
     let output = compile_and_run(
         r#"
 trait Measure
@@ -1136,13 +1136,14 @@ main = !->
     x: I64 = 5
     r = &x
     rr = &r
+    r.measure!.println!
     (generic x).println!
     (generic r).println!
     (generic rr).println!
 "#,
     );
 
-    assert_eq!(output, "1\n101\n201\n");
+    assert_eq!(output, "101\n1\n101\n201\n");
 }
 
 // A trait default method reached through a bound runs with `Self = &I64`

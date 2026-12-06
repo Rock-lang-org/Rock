@@ -129,6 +129,41 @@ main = !->
 
 `@read` shared-borrows, `^@set` requires a mutable binding and writes in place, and `~@take` consumes the receiver. The output is `1`, `9`, and `9`; `counter` cannot be used after `take!`.
 
+## Calling Trait Methods on References
+
+When you call a method on a reference, Rock first looks for an implementation for the reference type itself. If no applicable implementation is found there, Rock can dereference the receiver and try the type it points to.
+
+```rock
+trait Measure
+    @measure: I64
+
+impl Measure for I64
+    @measure = -> 1
+
+impl Measure for &T where T: Measure
+    @measure = -> (**self).measure! + 100
+
+measure_value: T -> I64 where T: Measure
+measure_value = value -> value.measure!
+
+main = !->
+    x: I64 = 5
+    r = &x
+    x.measure!.println!
+    r.measure!.println!
+    (measure_value r).println!
+```
+
+```text
+1
+101
+101
+```
+
+The call on `x` uses `impl Measure for I64`. The call on `r` finds `impl Measure for &T` before dereferencing `r`. That implementation explicitly calls `measure!` on the value behind the reference and adds `100`. In `measure_value r`, the bound `T: Measure` is resolved for `T = &I64`, so the generic call uses the same reference implementation as the direct call.
+
+Rust's method lookup differs here: it compares the method's `self` parameter type to the receiver type. A method declared with `&self` in an implementation for `i64` already accepts `&i64`, so Rust finds that method before borrowing the reference again for the implementation on `&i64`. Rock gives the implementation written for the reference type priority.
+
 ## Associated Types
 
 An associated type lets an implementation choose one output type for a trait.
