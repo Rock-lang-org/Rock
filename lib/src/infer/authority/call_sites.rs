@@ -11,12 +11,12 @@ use std::collections::{HashMap, HashSet};
 use crate::hir::{HirBlock, HirExpr, HirExprKind, HirStmt, HirVarRef, HirVarTarget};
 use crate::ids::{DefId, TypeVarId};
 use crate::infer::{InferenceEngine, PartialHir};
+use crate::lexer::Span;
+use crate::lower::ResolveError;
 use crate::types::Type;
 
 /// Argument types of every direct call, keyed by callee.
-fn collect_call_arguments(
-    hir: &PartialHir,
-) -> HashMap<DefId, Vec<Vec<(Type, crate::lexer::Span)>>> {
+fn collect_call_arguments(hir: &PartialHir) -> HashMap<DefId, Vec<Vec<(Type, Span)>>> {
     let mut calls = HashMap::<DefId, Vec<Vec<(Type, crate::lexer::Span)>>>::new();
     for function in all_functions(hir) {
         block(&function.body, &mut |node| {
@@ -172,19 +172,46 @@ fn expr(node: &HirExpr, calls: &mut dyn FnMut(&HirExpr)) {
     }
 }
 
-/// Record the instance type and caller argument span each source variable takes
-/// in one caller argument.
+/// One caller argument that binds a signature variable.
+#[derive(Debug, Clone)]
+struct CallerSite {
+    /// The type the argument supplies for the variable.
+    ty: Type,
+    /// The caller argument.
+    span: Span,
+    /// The variable is the whole parameter type, so `ty` is the argument's own
+    /// type rather than a part of it.
+    whole_argument: bool,
+}
+
+/// Record the instance type each source variable takes in one caller argument,
+/// with that argument as its call site.
 fn match_instance(
     engine: &InferenceEngine,
     source: &Type,
     instance: &Type,
-    span: &crate::lexer::Span,
-    out: &mut HashMap<TypeVarId, Vec<(Type, crate::lexer::Span)>>,
+    span: &Span,
+    out: &mut HashMap<TypeVarId, Vec<CallerSite>>,
+) {
+    match_instance_at(engine, source, instance, span, true, out);
+}
+
+fn match_instance_at(
+    engine: &InferenceEngine,
+    source: &Type,
+    instance: &Type,
+    span: &Span,
+    whole_argument: bool,
+    out: &mut HashMap<TypeVarId, Vec<CallerSite>>,
 ) {
     let source = engine.resolve(source);
     let instance = engine.resolve(instance);
     match (&source, &instance) {
-        (Type::TypeVar(id), _) => out.entry(*id).or_default().push((instance, span.clone())),
+        (Type::TypeVar(id), _) => out.entry(*id).or_default().push(CallerSite {
+            ty: instance,
+            span: span.clone(),
+            whole_argument,
+        }),
         (
             Type::Reference { inner: source, .. },
             Type::Reference {
@@ -194,7 +221,7 @@ fn match_instance(
         | (Type::Pointer(source), Type::Pointer(instance))
         | (Type::Slice(source), Type::Slice(instance))
         | (Type::Array(source, _), Type::Array(instance, _)) => {
-            match_instance(engine, source, instance, span, out)
+            match_instance_at(engine, source, instance, span, false, out)
         }
         (Type::Tuple(sources), Type::Tuple(instances))
         | (
@@ -210,7 +237,7 @@ fn match_instance(
             },
         ) => {
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance(engine, source, instance, span, out);
+                match_instance_at(engine, source, instance, span, false, out);
             }
         }
         (
@@ -226,9 +253,9 @@ fn match_instance(
             },
         ) => {
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance(engine, source, instance, span, out);
+                match_instance_at(engine, source, instance, span, false, out);
             }
-            match_instance(engine, source_ret, instance_ret, span, out);
+            match_instance_at(engine, source_ret, instance_ret, span, false, out);
         }
         // `F A` against `Vec I64` or `Result I64, E`: like the unifier, the
         // arguments take the leading instance arguments and the constructor
@@ -252,9 +279,9 @@ fn match_instance(
             ) else {
                 return;
             };
-            match_instance(engine, constructor, &head, span, out);
+            match_instance_at(engine, constructor, &head, span, false, out);
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance(engine, source, instance, span, out);
+                match_instance_at(engine, source, instance, span, false, out);
             }
         }
         _ => {}
@@ -305,22 +332,23 @@ pub(super) fn field_receiver_vars(
 }
 
 /// Caller-agreement check for inferred (signatureless) headers.
-pub(super) struct CallerConflicts {
+struct CallerConflicts {
     /// Signature variables whose direct callers disagree or cannot yet be
     /// proved to agree. Such variables must not be seeded from a particular
     /// caller.
-    pub vars: HashSet<TypeVarId>,
+    vars: HashSet<TypeVarId>,
     /// Definite conflicts: variables every direct caller binds with mutually
     /// incompatible concrete types, with the call site of each supplied type.
-    /// Used to name both call sites in the undetermined-receiver diagnostic
-    /// (issue #209).
-    pub sites: HashMap<TypeVarId, Vec<(Type, crate::lexer::Span)>>,
+    sites: HashMap<TypeVarId, Vec<CallerSite>>,
 }
 
 /// Signature variables whose direct callers disagree or cannot yet be proved
-/// to agree, plus the definite conflicts and their call sites. Such variables
-/// must not be seeded from a particular caller.
-pub(super) fn caller_conflicts(hir: &PartialHir) -> CallerConflicts {
+/// to agree. Such variables must not be seeded from a particular caller.
+pub(super) fn conflicting_caller_vars(hir: &PartialHir) -> HashSet<TypeVarId> {
+    caller_conflicts(hir).vars
+}
+
+fn caller_conflicts(hir: &PartialHir) -> CallerConflicts {
     let calls = collect_call_arguments(hir);
     let mut conflicting = HashSet::new();
     let mut sites = HashMap::new();
@@ -335,13 +363,13 @@ pub(super) fn caller_conflicts(hir: &PartialHir) -> CallerConflicts {
             continue;
         }
         let struct_bound = field_receiver_vars(hir, function);
-        let mut instances = HashMap::<TypeVarId, Vec<(Type, crate::lexer::Span)>>::new();
+        let mut instances = HashMap::<TypeVarId, Vec<CallerSite>>::new();
         // Calls that bound each variable. A variable can occur in several
         // parameters, so counting its instances would let one caller that
         // binds it twice hide another caller that binds it not at all.
         let mut binding_calls = HashMap::<TypeVarId, HashSet<usize>>::new();
         for (call_index, args) in call_args.iter().enumerate() {
-            let mut call_instances = HashMap::<TypeVarId, Vec<(Type, crate::lexer::Span)>>::new();
+            let mut call_instances = HashMap::<TypeVarId, Vec<CallerSite>>::new();
             for (param, (arg, span)) in function.params.iter().zip(args) {
                 match_instance(&hir.engine, &param.ty, arg, span, &mut call_instances);
             }
@@ -361,7 +389,7 @@ pub(super) fn caller_conflicts(hir: &PartialHir) -> CallerConflicts {
                 .get(&var)
                 .is_some_and(|calls| calls.len() == call_args.len());
             if !every_call_binds
-                || typed_instances.iter().any(|(ty, _)| {
+                || typed_instances.iter().any(|CallerSite { ty, .. }| {
                     crate::type_services::visit::type_any(ty, |nested| {
                         matches!(nested, Type::TypeVar(_) | Type::Projection { .. })
                     })
@@ -372,13 +400,13 @@ pub(super) fn caller_conflicts(hir: &PartialHir) -> CallerConflicts {
             }
             let mut probe = hir.engine.clone_for_probe();
             let mut iter = typed_instances.iter();
-            let Some((first, _)) = iter.next() else {
+            let Some(CallerSite { ty: first, .. }) = iter.next() else {
                 continue;
             };
-            if iter.any(|(other, _)| probe.unify(first, other).is_err()) {
+            if iter.any(|CallerSite { ty: other, .. }| probe.unify(first, other).is_err()) {
                 conflicting.insert(var);
                 let mut sorted = typed_instances;
-                sorted.sort_by_key(|(_, span)| (span.file_path.clone(), span.start));
+                sorted.sort_by_key(|site| (site.span.file_path.clone(), site.span.start));
                 sites.insert(var, sorted);
             }
         }
@@ -389,46 +417,129 @@ pub(super) fn caller_conflicts(hir: &PartialHir) -> CallerConflicts {
     }
 }
 
+/// Name the callers behind undetermined receivers (issue #209). The strict pass
+/// reports a receiver nothing fixed as "no caller fixes it"; when its direct
+/// callers do fix it, but with incompatible types, that is the real cause, so
+/// the error says so and labels each call site with the type it supplies.
+/// Runs once, on the error path, with every body back in place.
+pub(in crate::infer) fn name_conflicting_callers(hir: &PartialHir, errors: &mut [ResolveError]) {
+    if !errors
+        .iter()
+        .any(|error| error.unfixed_receiver().is_some())
+    {
+        return;
+    }
+    let sites = caller_conflicts(hir).sites;
+    if sites.is_empty() {
+        return;
+    }
+    let mut keys = sites.keys().copied().collect::<Vec<_>>();
+    keys.sort();
+    for error in errors {
+        let Some(receiver) = error.unfixed_receiver() else {
+            continue;
+        };
+        let target = hir.engine.resolve(&Type::TypeVar(receiver.var));
+        let Some(key) = keys
+            .iter()
+            .find(|key| hir.engine.resolve(&Type::TypeVar(**key)) == target)
+        else {
+            continue;
+        };
+        error.message = format!(
+            "cannot infer the receiver type of '{}': callers supply conflicting types",
+            receiver.method
+        );
+        error.labels = sites[key]
+            .iter()
+            .map(|site| {
+                let ty = hir.engine.display_type(&site.ty);
+                // A type matched inside the argument is not the argument's own
+                // type, so do not call it that.
+                let message = if site.whole_argument {
+                    format!("called with `{ty}` here")
+                } else {
+                    format!("this argument supplies `{ty}`")
+                };
+                crate::diagnostic::DiagnosticLabel::new(message, site.span.clone())
+            })
+            .collect();
+    }
+}
+
 /// After inference, every direct call to a non-generic function must agree with
 /// its final parameter types. Caller seeding is unchecked, so a disagreement
 /// that inference could not generalize away is reported here, not in codegen.
-pub(in crate::infer) fn check_monomorphic_call_arguments(
-    hir: &PartialHir,
-) -> Vec<crate::lower::ResolveError> {
+/// The error also names the first call whose argument agrees with the parameter
+/// type, since that caller is what fixed it (issue #209).
+pub(in crate::infer) fn check_monomorphic_call_arguments(hir: &PartialHir) -> Vec<ResolveError> {
     let mut errors = Vec::new();
     let mut calls = collect_call_arguments(hir).into_iter().collect::<Vec<_>>();
     calls.sort_by_key(|(id, _)| *id);
-    for (function_id, call_args) in calls {
+    let unresolved = |ty: &Type| {
+        crate::type_services::visit::type_any(ty, |ty| {
+            matches!(ty, Type::TypeVar(_) | Type::Generic(_))
+        })
+    };
+    for (function_id, mut call_args) in calls {
         let Some(function) = hir.functions.get(&function_id) else {
             continue;
         };
         if !function.generic_params.is_empty() {
             continue;
         }
-        for args in call_args {
-            for (param, (arg, span)) in function.params.iter().zip(args) {
-                let expected = hir.engine.resolve(&param.ty);
-                let actual = hir.engine.resolve(&arg);
-                let unresolved = |ty: &Type| {
-                    crate::type_services::visit::type_any(ty, |ty| {
-                        matches!(ty, Type::TypeVar(_) | Type::Generic(_))
-                    })
+        // Source order, so "the first agreeing call" is stable.
+        call_args.sort_by_key(|args| {
+            args.first()
+                .map(|(_, span)| (span.file_path.clone(), span.start))
+        });
+        for (index, param) in function.params.iter().enumerate() {
+            let expected = hir.engine.resolve(&param.ty);
+            if unresolved(&expected) {
+                continue;
+            }
+            let mut agreeing = None;
+            let mut mismatches = Vec::new();
+            for args in &call_args {
+                let Some((arg, span)) = args.get(index) else {
+                    continue;
                 };
-                if unresolved(&expected) || unresolved(&actual) {
+                let actual = hir.engine.resolve(arg);
+                if unresolved(&actual) {
                     continue;
                 }
                 let mut probe = hir.engine.clone_for_probe();
-                if let Err(error) = probe.unify(&expected, &actual) {
-                    errors.push(crate::lower::ResolveError::with_span_code(
-                        format!(
-                            "argument to '{}' does not match its inferred parameter type: {}",
-                            function.name,
-                            error.render(&hir.engine)
-                        ),
-                        span,
-                        crate::diagnostic::DiagnosticCode::Type,
-                    ));
+                match probe.unify(&expected, &actual) {
+                    Ok(_) => {
+                        agreeing.get_or_insert_with(|| span.clone());
+                    }
+                    Err(error) => mismatches.push((error.render(&hir.engine), span.clone())),
                 }
+            }
+            for (rendered, span) in mismatches {
+                let message = format!(
+                    "argument to '{}' does not match its inferred parameter type: {}",
+                    function.name, rendered
+                );
+                let labels = agreeing
+                    .iter()
+                    .map(|fixed_by| {
+                        crate::diagnostic::DiagnosticLabel::new(
+                            format!(
+                                "parameter type `{}` comes from this call",
+                                hir.engine.display_type(&expected)
+                            ),
+                            fixed_by.clone(),
+                        )
+                    })
+                    .collect();
+                let mut error = ResolveError::with_span_code(
+                    message,
+                    span,
+                    crate::diagnostic::DiagnosticCode::Type,
+                );
+                error.labels = labels;
+                errors.push(error);
             }
         }
     }

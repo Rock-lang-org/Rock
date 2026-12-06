@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use crate::ids::{IdGen, TypeVarId};
-use crate::lexer::Span;
 use crate::type_services::kind::Kind;
 use crate::types::Type;
 
@@ -22,7 +21,6 @@ impl InferenceEngine {
             type_display_context: Default::default(),
             generic_defaults: Vec::new(),
             deferred_const_equalities: Vec::new(),
-            conflicting_receiver_sites: HashMap::new(),
         }
     }
 
@@ -45,7 +43,6 @@ impl InferenceEngine {
             type_display_context: Default::default(),
             generic_defaults: Vec::new(),
             deferred_const_equalities: Vec::new(),
-            conflicting_receiver_sites: HashMap::new(),
         }
     }
 
@@ -63,24 +60,11 @@ impl InferenceEngine {
             type_display_context: self.type_display_context.clone(),
             generic_defaults: self.generic_defaults.clone(),
             deferred_const_equalities: self.deferred_const_equalities.clone(),
-            conflicting_receiver_sites: self.conflicting_receiver_sites.clone(),
         }
     }
 
     pub(crate) fn take_deferred_const_equalities(&mut self) -> Vec<(Type, Type)> {
         std::mem::take(&mut self.deferred_const_equalities)
-    }
-
-    /// Definite receiver conflicts cached from caller propagation (issue #209).
-    pub(crate) fn conflicting_receiver_sites(&self) -> &HashMap<TypeVarId, Vec<(Type, Span)>> {
-        &self.conflicting_receiver_sites
-    }
-
-    pub(crate) fn set_conflicting_receiver_sites(
-        &mut self,
-        sites: HashMap<TypeVarId, Vec<(Type, Span)>>,
-    ) {
-        self.conflicting_receiver_sites = sites;
     }
 
     pub fn set_type_display_context(

@@ -89,12 +89,17 @@ Implemented:
 - A receiver nothing fixed reports `cannot infer the receiver type of 'area': no
   caller fixes it; add a type annotation`, instead of `Ambiguous selection for
   'area' on type _`.
-- When two callers fix the receiver with incompatible types, the diagnostic names
-  both call sites with spans and the type each supplies (issue #209):
+- When callers fix the receiver with incompatible types, the diagnostic names
+  each call site with its span and the type it supplies (issue #209):
   `cannot infer the receiver type of 'area': callers supply conflicting types`,
-  labelled `called with `Circle` here` and `called with `Square` here`. Caller
-  propagation records the definite conflicts and their call sites
-  (`caller_conflicts`, cached on the engine) so the error can name both.
+  labelled `called with `Circle` here` and `called with `Square` here`. When the
+  receiver is only part of the argument (`Option::Some circle` matched by
+  `Option::Some shape => shape.area!`), the label reads
+  `this argument supplies `Circle``.
+- A field or tuple-index receiver stays caller-seeded, so conflicting callers
+  there are reported at the disagreeing call (`argument to 'area_of' does not
+  match its inferred parameter type`), with a label at the first call that fixed
+  the parameter type: `parameter type `(Circle, I64)` comes from this call`.
 - Undetermined-receiver errors (including the strict pass's "receiver remains
   unresolved" errors) are consequences. The strict pass holds them back, keeps
   checking the remaining components, and reports a definite failure found
@@ -124,17 +129,25 @@ Implemented:
    errors back behind definite ones.
 4. `infer/solve/worklist.rs` + `impl_lookup.rs`: impossible callable bounds fail
    immediately, for concrete and partly inferred callables.
-5. Conflicting-callers diagnostic (issue #209): `authority/call_sites.rs`
-   records the definite receiver conflicts and their call sites
-   (`caller_conflicts`), cached on the engine during caller propagation;
-   `authority/deferred_method.rs` names both call sites, with the type each
-   supplies, in the undetermined-receiver error.
+5. Conflicting-callers diagnostic (issue #209): `deferred_method.rs` attaches
+   the receiver variable and method to the undetermined-receiver error
+   (`ResolveError::undetermined_receiver_of`). Only when quiescence is about to
+   return such errors does `call_sites::name_conflicting_callers` run the caller
+   agreement check (`caller_conflicts`) once, with every body in place, and
+   rewrite the errors whose receiver every caller fixes with incompatible types.
+   The check walks every body, so it stays off the success path; caller
+   propagation still runs it lazily, only when a callee has shared variables.
+   `check_monomorphic_call_arguments` labels the call that fixed a parameter type.
 6. Tests: `rock-codegen-llvm/tests/integration/receiver_inference.rs`.
 
 ## Open questions
 
 - Chained undecided calls (`x.foo!.bar!`) and undecided receivers inside
   closures: add tests.
+- Conflicting callers of a callable parameter (`area_of = make -> make!.area!`
+  called with `-> circle` and `-> square`) still report "no caller fixes it":
+  the receiver is the result of a pending callable call, so no substitution
+  links it to the parameter variable the callers bind.
 
 ## Validation
 

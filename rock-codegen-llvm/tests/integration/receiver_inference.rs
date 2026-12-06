@@ -64,22 +64,6 @@ impl Square
     @area = -> self.s
 "#;
 
-fn compile_messages(source: &str) -> Vec<String> {
-    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
-    let dir = test_temp_dir(id);
-    std::fs::create_dir_all(&dir).unwrap();
-    let entry = dir.join("test.rk");
-    std::fs::write(&entry, source).unwrap();
-    let result = rock_codegen_llvm::compile(&test_config(entry, dir.clone()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let diagnostics = result.expect_err("expected compilation to fail");
-    diagnostics
-        .0
-        .iter()
-        .map(|diagnostic| diagnostic.message.clone())
-        .collect()
-}
-
 fn compile_diagnostics(source: &str) -> Vec<rock_lib::diagnostic::Diagnostic> {
     let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
     let dir = test_temp_dir(id);
@@ -89,6 +73,51 @@ fn compile_diagnostics(source: &str) -> Vec<rock_lib::diagnostic::Diagnostic> {
     let result = rock_codegen_llvm::compile(&test_config(entry, dir.clone()));
     let _ = std::fs::remove_dir_all(&dir);
     result.expect_err("expected compilation to fail").0
+}
+
+fn compile_messages(source: &str) -> Vec<String> {
+    compile_diagnostics(source)
+        .into_iter()
+        .map(|diagnostic| diagnostic.message)
+        .collect()
+}
+
+/// The diagnostic whose message contains `message`.
+fn find_diagnostic<'a>(
+    diagnostics: &'a [rock_lib::diagnostic::Diagnostic],
+    message: &str,
+) -> &'a rock_lib::diagnostic::Diagnostic {
+    diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.message.contains(message))
+        .unwrap_or_else(|| {
+            panic!(
+                "expected a diagnostic containing {message:?}, got {:?}",
+                diagnostics
+                    .iter()
+                    .map(|diagnostic| &diagnostic.message)
+                    .collect::<Vec<_>>()
+            )
+        })
+}
+
+/// The secondary labels of `diagnostic`, each with the source text it spans.
+fn spanned_labels(diagnostic: &rock_lib::diagnostic::Diagnostic) -> Vec<(String, String)> {
+    let text = &diagnostic
+        .source
+        .as_ref()
+        .expect("diagnostic carries its source")
+        .text;
+    diagnostic
+        .secondary
+        .iter()
+        .map(|label| {
+            (
+                label.message.clone(),
+                text[label.span.start..label.span.end].to_string(),
+            )
+        })
+        .collect()
 }
 
 #[test]
@@ -157,59 +186,99 @@ main = !->
 "
     );
     let diagnostics = compile_diagnostics(&source);
-    let diagnostic = diagnostics
-        .iter()
-        .find(|diagnostic| {
-            diagnostic
-                .message
-                .contains("cannot infer the receiver type of 'area'")
-        })
-        .expect("expected an undetermined-receiver diagnostic");
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    // Each conflicting call site is named, with the argument and its type.
+    assert_eq!(
+        spanned_labels(diagnostic),
+        [
+            (
+                "called with `Circle` here".to_string(),
+                "circle".to_string()
+            ),
+            (
+                "called with `Square` here".to_string(),
+                "square".to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_receiver_nested_in_conflicting_arguments_is_reported() {
+    let source = format!(
+        "{SHAPES}
+area_of = option ->
+    match option
+        Option::Some shape => shape.area!
+        Option::None => 0
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (Option::Some circle)).println!
+    (area_of (Option::Some square)).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    // The receiver is only part of each argument, so the labels do not claim
+    // the argument itself has that type.
+    let labels = spanned_labels(diagnostic)
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        [
+            "this argument supplies `Circle`",
+            "this argument supplies `Square`"
+        ]
+    );
+}
+
+#[test]
+fn test_conflicting_field_receiver_names_the_fixing_call() {
+    let source = format!(
+        "{SHAPES}
+area_of = pair -> pair.0.area!
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (circle, 1)).println!
+    (area_of (square, 1)).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "argument to 'area_of' does not match its inferred parameter type",
+    );
+    let text = &diagnostic.source.as_ref().unwrap().text;
+    let primary = diagnostic.primary.as_ref().expect("primary label");
     assert!(
-        diagnostic
-            .message
-            .contains("callers supply conflicting types"),
+        text[primary.span.start..].starts_with("square"),
         "{:?}",
-        diagnostic.message
+        &text[primary.span.start..primary.span.end]
     );
-    // Both conflicting call sites are named with the type each supplies.
-    let labels: Vec<&str> = diagnostic
-        .secondary
-        .iter()
-        .map(|label| label.message.as_str())
-        .collect();
-    assert_eq!(labels.len(), 2, "{labels:?}");
-    assert!(
-        labels
-            .iter()
-            .any(|label| label.contains("called with `Circle` here")),
-        "{labels:?}"
+    // The call that fixed the parameter type is named too.
+    let labels = spanned_labels(diagnostic);
+    assert_eq!(labels.len(), 1, "{labels:?}");
+    assert_eq!(
+        labels[0].0,
+        "parameter type `(Circle, I64)` comes from this call"
     );
-    assert!(
-        labels
-            .iter()
-            .any(|label| label.contains("called with `Square` here")),
-        "{labels:?}"
-    );
-    // Each label's span points at the call site argument that supplies the type.
-    let text = diagnostic
-        .source
-        .as_ref()
-        .expect("diagnostic carries its source")
-        .text
-        .clone();
-    for (message, argument) in [
-        ("called with `Circle` here", "circle"),
-        ("called with `Square` here", "square"),
-    ] {
-        let label = diagnostic
-            .secondary
-            .iter()
-            .find(|label| label.message == message)
-            .unwrap_or_else(|| panic!("missing label {message:?}"));
-        let spanned = &text[label.span.start..label.span.end];
-        assert_eq!(spanned, argument, "label {message:?} span");
-    }
+    assert!(labels[0].1.starts_with("circle"), "{labels:?}");
 }
 
 #[test]

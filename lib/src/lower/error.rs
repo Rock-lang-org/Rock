@@ -20,6 +20,16 @@ pub struct ResolveError {
     pub(crate) help: Option<String>,
     /// A method receiver no caller fixed; usually a consequence of another error.
     undetermined_receiver: bool,
+    /// The receiver variable and method of an undetermined receiver, so the
+    /// error can later name callers that fix it with conflicting types.
+    unfixed_receiver: Option<UnfixedReceiver>,
+}
+
+/// The receiver of a method call whose type nothing fixed.
+#[derive(Debug, Clone)]
+pub(crate) struct UnfixedReceiver {
+    pub var: crate::ids::TypeVarId,
+    pub method: String,
 }
 
 #[derive(Debug, Clone)]
@@ -42,6 +52,7 @@ impl ResolveError {
             labels: Vec::new(),
             help: None,
             undetermined_receiver: false,
+            unfixed_receiver: None,
         }
     }
 
@@ -53,6 +64,7 @@ impl ResolveError {
             labels,
             help: None,
             undetermined_receiver: false,
+            unfixed_receiver: None,
         }
     }
 
@@ -64,18 +76,21 @@ impl ResolveError {
         }
     }
 
-    /// A method call whose receiver type conflicting callers fix differently;
-    /// the labels name each call site and the type it supplies (issue #209).
-    pub fn undetermined_receiver_with_labels(
+    /// A method call whose receiver type variable `var` nothing fixed.
+    pub(crate) fn undetermined_receiver_of(
         message: String,
         span: Span,
-        labels: Vec<DiagnosticLabel>,
+        var: crate::ids::TypeVarId,
+        method: String,
     ) -> Self {
         Self {
-            labels,
-            undetermined_receiver: true,
-            ..Self::with_span_code(message, span, DiagnosticCode::Type)
+            unfixed_receiver: Some(UnfixedReceiver { var, method }),
+            ..Self::undetermined_receiver(message, span)
         }
+    }
+
+    pub(crate) fn unfixed_receiver(&self) -> Option<&UnfixedReceiver> {
+        self.unfixed_receiver.as_ref()
     }
 
     /// Marks an error as caused by a receiver type nothing fixed.
@@ -101,6 +116,7 @@ impl ResolveError {
             labels: Vec::new(),
             help: None,
             undetermined_receiver: false,
+            unfixed_receiver: None,
         }
     }
 

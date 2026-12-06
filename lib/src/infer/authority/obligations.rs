@@ -190,10 +190,7 @@ pub(in crate::infer) fn propagate_function_instances_for_owners_with_progress(
         }
     }
     // Snapshot before propagation mutates the engine; agreement still considers all callers.
-    // The definite conflicts and their call sites are cached on the engine so the
-    // undetermined-receiver diagnostic can name both call sites (issue #209).
-    let conflicts = super::call_sites::caller_conflicts(hir);
-    hir.engine.set_conflicting_receiver_sites(conflicts.sites);
+    let conflicting = std::cell::OnceCell::new();
     for id in callees {
         let Some(function) = function_for_owner(hir, ConstraintOwner::Body(id)) else {
             continue;
@@ -216,7 +213,9 @@ pub(in crate::infer) fn propagate_function_instances_for_owners_with_progress(
             constrained_signature_vars(hir, function)
         };
         if !shared.is_empty() {
-            shared.retain(|var| !conflicts.vars.contains(var));
+            let conflicts =
+                conflicting.get_or_init(|| super::call_sites::conflicting_caller_vars(hir));
+            shared.retain(|var| !conflicts.contains(var));
         }
         shared.extend(super::call_sites::field_receiver_vars(hir, function));
         if !shared.is_empty() {

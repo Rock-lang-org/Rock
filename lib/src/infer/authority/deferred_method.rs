@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::diagnostic::DiagnosticLabel;
 use crate::hir::{HirExpr, HirExprKind};
 use crate::lower::ResolveError;
 use crate::selection::{type_pattern_matches, ReceiverAdjustment, SelectedMethod, SelectedOrigin};
@@ -361,41 +360,18 @@ impl MethodAuthorityContext<'_> {
                     }
                 }
                 if let Type::TypeVar(id) = self.resolved_type(&receiver.ty) {
-                    // Callers that fix this receiver with incompatible types are
-                    // the real cause; name both call sites (issue #209).
-                    let sites = self
-                        .engine
-                        .borrow()
-                        .conflicting_receiver_sites()
-                        .get(&id)
-                        .cloned();
-                    if let Some(sites) = sites {
-                        let mut labels = Vec::with_capacity(sites.len());
-                        for (ty, span) in &sites {
-                            labels.push(DiagnosticLabel::new(
-                                format!("called with `{}` here", self.display_type(ty)),
-                                span.clone(),
-                            ));
-                        }
-                        errors.push(ResolveError::undetermined_receiver_with_labels(
-                            format!(
-                                "cannot infer the receiver type of '{}': callers supply \
-                                 conflicting types",
-                                method_name
-                            ),
-                            receiver.span.clone(),
-                            labels,
-                        ));
-                    } else {
-                        errors.push(ResolveError::undetermined_receiver(
-                            format!(
-                                "cannot infer the receiver type of '{}': no caller fixes it; \
-                                 add a type annotation",
-                                method_name
-                            ),
-                            receiver.span.clone(),
-                        ));
-                    }
+                    // Quiescence later names callers that fix this receiver with
+                    // conflicting types, if any (issue #209).
+                    errors.push(ResolveError::undetermined_receiver_of(
+                        format!(
+                            "cannot infer the receiver type of '{}': no caller fixes it; \
+                             add a type annotation",
+                            method_name
+                        ),
+                        receiver.span.clone(),
+                        id,
+                        method_name.to_string(),
+                    ));
                 } else {
                     errors.push(ResolveError::with_span(
                         format!(
