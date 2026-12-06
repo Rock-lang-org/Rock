@@ -66,6 +66,9 @@ fn hir_method_target_is_codegen_concrete(target: &HirMethodCallTarget) -> bool {
         .iter()
         .all(Type::is_concrete_type_argument)
         && target
+            .trait_self_ty()
+            .is_none_or(Type::is_concrete_type_argument)
+        && target
             .owner_substitution
             .iter()
             .chain(target.method_substitution.iter())

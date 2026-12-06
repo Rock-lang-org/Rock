@@ -773,3 +773,113 @@ fn accepted_hir_rejects_ambiguous_concrete_projection_impls() {
             && error.contains(&format!("{concrete_impl_id:?}"))
     }));
 }
+
+/// A `main` whose body calls the receiver trait member `run` of trait
+/// `Runner` through a bound-selected target with the given `self_ty`.
+fn program_with_trait_bound_call(self_ty: Type) -> HirProgram {
+    let function_id = def_id(400);
+    let trait_id = def_id(401);
+    let member_id = def_id(402);
+    let target = HirMethodCallTarget::trait_method(
+        trait_id,
+        member_id,
+        Vec::new(),
+        HirTraitDispatchKind::TraitBound,
+    )
+    .with_trait_self_ty(self_ty);
+    let mut function = empty_function(function_id, "main");
+    function.body.stmts.push(HirStmt::Expr(HirExpr {
+        kind: HirExprKind::MethodCall(
+            Box::new(HirExpr {
+                kind: HirExprKind::Unit,
+                ty: Type::Unit,
+                span: crate::lexer::Span::test(),
+            }),
+            "run".to_string(),
+            Vec::new(),
+            Some(crate::types::ReceiverMode::Move),
+            Some(target),
+        ),
+        ty: Type::Unit,
+        span: crate::lexer::Span::test(),
+    }));
+    let trait_def = HirTrait {
+        target: None,
+        predicates: Vec::new(),
+        id: trait_id,
+        name: "Runner".to_string(),
+        generic_params: Vec::new(),
+        associated_types: Vec::new(),
+        methods: HashMap::new(),
+        signatures: HashMap::from([(
+            "run".to_string(),
+            crate::hir::HirFunctionSig {
+                id: member_id,
+                name: "run".to_string(),
+                generic_params: Vec::new(),
+                params: vec![Type::Unit],
+                ret: Type::Unit,
+                generic_bounds: HashMap::new().into(),
+                self_receiver: Some(crate::types::ReceiverMode::Move),
+                is_unsafe: false,
+            },
+        )]),
+    };
+    program(
+        HashMap::from([(function_id, function)]),
+        HashMap::new(),
+        HashMap::new(),
+        HashMap::from([(trait_id, trait_def)]),
+        HashMap::new(),
+        HashMap::new(),
+        HirNameTables {
+            functions_by_name: HashMap::from([("main".to_string(), function_id)]),
+            traits_by_name: HashMap::from([("Runner".to_string(), trait_id)]),
+            ..HirNameTables::default()
+        },
+        HashMap::new(),
+    )
+}
+
+#[test]
+fn accepted_hir_accepts_resolved_trait_method_self_type() {
+    let program = program_with_trait_bound_call(Type::Reference {
+        mutable: false,
+        inner: Box::new(Type::I64),
+    });
+
+    AcceptedHirProgram::try_from(program).expect("resolved self type is accepted");
+}
+
+#[test]
+fn accepted_hir_rejects_unresolved_trait_method_self_type() {
+    let program = program_with_trait_bound_call(Type::Reference {
+        mutable: false,
+        inner: Box::new(Type::TypeVar(crate::ids::TypeVarId(0))),
+    });
+
+    let errors = AcceptedHirProgram::try_from(program).unwrap_err();
+
+    assert!(errors
+        .iter()
+        .any(|error| error.contains("method authority trait self type is unresolved")));
+    assert!(errors.iter().any(|error| {
+        error.contains("accepted HIR contains unresolved type at MethodCallSelfType")
+    }));
+}
+
+#[test]
+fn hir_function_with_generic_trait_method_self_type_is_not_codegen_concrete() {
+    let concrete = program_with_trait_bound_call(Type::I64);
+    let generic = program_with_trait_bound_call(Type::Generic(GenericParamId {
+        owner: def_id(403),
+        index: 0,
+    }));
+
+    assert!(crate::hir::hir_function_is_codegen_concrete(
+        &concrete.functions[&def_id(400)]
+    ));
+    assert!(!crate::hir::hir_function_is_codegen_concrete(
+        &generic.functions[&def_id(400)]
+    ));
+}

@@ -183,8 +183,6 @@ fn collect_expr<P: HirPhase>(
                     &target.owner_ty,
                 );
                 collect_method_target_types(
-                    owner,
-                    &path,
                     &target.method,
                     context,
                     ids,
@@ -192,6 +190,10 @@ fn collect_expr<P: HirPhase>(
                         owner,
                         path: path.clone(),
                         index,
+                    },
+                    || HirTypeLocation::StaticCallSelfType {
+                        owner,
+                        path: path.clone(),
                     },
                     |index| HirTypeLocation::StaticCallOwnerSubstitution {
                         owner,
@@ -213,8 +215,6 @@ fn collect_expr<P: HirPhase>(
         HirExprKind::MethodCall(receiver, _, args, _, target) => {
             if let Some(target) = P::method_authority(target) {
                 collect_method_target_types(
-                    owner,
-                    &path,
                     target,
                     context,
                     ids,
@@ -222,6 +222,10 @@ fn collect_expr<P: HirPhase>(
                         owner,
                         path: path.clone(),
                         index,
+                    },
+                    || HirTypeLocation::MethodCallSelfType {
+                        owner,
+                        path: path.clone(),
                     },
                     |index| HirTypeLocation::MethodCallOwnerSubstitution {
                         owner,
@@ -264,8 +268,6 @@ fn collect_expr<P: HirPhase>(
                     &target.owner_ty,
                 );
                 collect_method_target_types(
-                    owner,
-                    &branch_path,
                     &target.method,
                     context,
                     ids,
@@ -273,6 +275,10 @@ fn collect_expr<P: HirPhase>(
                         owner,
                         path: branch_path.clone(),
                         index,
+                    },
+                    || HirTypeLocation::StaticCallSelfType {
+                        owner,
+                        path: branch_path.clone(),
                     },
                     |index| HirTypeLocation::StaticCallOwnerSubstitution {
                         owner,
@@ -315,8 +321,6 @@ fn collect_expr<P: HirPhase>(
             );
             if let Some(target) = P::method_authority(branch_method) {
                 collect_method_target_types(
-                    owner,
-                    &path,
                     target,
                     context,
                     ids,
@@ -324,6 +328,10 @@ fn collect_expr<P: HirPhase>(
                         owner,
                         path: path.clone(),
                         index,
+                    },
+                    || HirTypeLocation::TryBranchSelfType {
+                        owner,
+                        path: path.clone(),
                     },
                     |index| HirTypeLocation::TryBranchOwnerSubstitution {
                         owner,
@@ -350,8 +358,6 @@ fn collect_expr<P: HirPhase>(
                     &target.owner_ty,
                 );
                 collect_method_target_types(
-                    owner,
-                    &path,
                     &target.method,
                     context,
                     ids,
@@ -359,6 +365,10 @@ fn collect_expr<P: HirPhase>(
                         owner,
                         path: path.clone(),
                         index,
+                    },
+                    || HirTypeLocation::TryFromResidualStaticCallSelfType {
+                        owner,
+                        path: path.clone(),
                     },
                     |index| HirTypeLocation::TryFromResidualStaticCallOwnerSubstitution {
                         owner,
@@ -493,17 +503,19 @@ pub(super) fn collect_generic_bound_args(
 }
 
 fn collect_method_target_types(
-    _owner: DefId,
-    _path: &[usize],
     target: &crate::hir::HirMethodCallTarget,
     context: &mut TypeContext,
     ids: &mut HirTypeIds,
     trait_location: impl Fn(usize) -> HirTypeLocation,
+    self_type_location: impl FnOnce() -> HirTypeLocation,
     owner_substitution_location: impl Fn(usize) -> HirTypeLocation,
     method_substitution_location: impl Fn(usize) -> HirTypeLocation,
 ) {
     for (index, ty) in target.trait_args().iter().enumerate() {
         record_type(context, ids, trait_location(index), ty);
+    }
+    if let Some(self_ty) = target.trait_self_ty() {
+        record_type(context, ids, self_type_location(), self_ty);
     }
     for (index, binding) in target.owner_substitution.iter().enumerate() {
         record_type(

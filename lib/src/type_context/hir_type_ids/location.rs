@@ -28,20 +28,24 @@ impl HirTypeLocation {
             | Self::ClosureParam { owner, .. }
             | Self::CastTarget { owner, .. }
             | Self::MethodCallTraitArg { owner, .. }
+            | Self::MethodCallSelfType { owner, .. }
             | Self::MethodCallOwnerSubstitution { owner, .. }
             | Self::MethodCallMethodSubstitution { owner, .. }
             | Self::StaticCallOwner { owner, .. }
             | Self::StaticCallTraitArg { owner, .. }
+            | Self::StaticCallSelfType { owner, .. }
             | Self::StaticCallOwnerSubstitution { owner, .. }
             | Self::StaticCallMethodSubstitution { owner, .. }
             | Self::TryOutput { owner, .. }
             | Self::TryResidual { owner, .. }
             | Self::TryReturn { owner, .. }
             | Self::TryBranchTraitArg { owner, .. }
+            | Self::TryBranchSelfType { owner, .. }
             | Self::TryBranchOwnerSubstitution { owner, .. }
             | Self::TryBranchMethodSubstitution { owner, .. }
             | Self::TryFromResidualStaticCallOwner { owner, .. }
             | Self::TryFromResidualStaticCallTraitArg { owner, .. }
+            | Self::TryFromResidualStaticCallSelfType { owner, .. }
             | Self::TryFromResidualStaticCallOwnerSubstitution { owner, .. }
             | Self::TryFromResidualStaticCallMethodSubstitution { owner, .. }
             | Self::StructPatternArg { owner, .. } => *owner,
@@ -167,6 +171,11 @@ pub enum HirTypeLocation {
         path: Vec<usize>,
         index: usize,
     },
+    /// `self_ty` of a trait-method target: the type the trait is selected on.
+    MethodCallSelfType {
+        owner: DefId,
+        path: Vec<usize>,
+    },
     MethodCallOwnerSubstitution {
         owner: DefId,
         path: Vec<usize>,
@@ -185,6 +194,10 @@ pub enum HirTypeLocation {
         owner: DefId,
         path: Vec<usize>,
         index: usize,
+    },
+    StaticCallSelfType {
+        owner: DefId,
+        path: Vec<usize>,
     },
     StaticCallOwnerSubstitution {
         owner: DefId,
@@ -213,6 +226,10 @@ pub enum HirTypeLocation {
         path: Vec<usize>,
         index: usize,
     },
+    TryBranchSelfType {
+        owner: DefId,
+        path: Vec<usize>,
+    },
     TryBranchOwnerSubstitution {
         owner: DefId,
         path: Vec<usize>,
@@ -231,6 +248,10 @@ pub enum HirTypeLocation {
         owner: DefId,
         path: Vec<usize>,
         index: usize,
+    },
+    TryFromResidualStaticCallSelfType {
+        owner: DefId,
+        path: Vec<usize>,
     },
     TryFromResidualStaticCallOwnerSubstitution {
         owner: DefId,
