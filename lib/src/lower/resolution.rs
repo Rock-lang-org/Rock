@@ -277,6 +277,20 @@ impl<'a> LowerResolutionContext<'a> {
             .collect::<Vec<_>>();
         matches.sort_by_key(|(imp, _)| imp.id);
         matches.dedup_by_key(|(imp, _)| imp.id);
+        // An inherent associated function shadows same-named trait members on
+        // a path call, as in Rust; trait members stay reachable through
+        // `Owner::Trait::name` or `Trait::name`. Several inherent candidates
+        // remain ambiguous.
+        if matches.len() > 1 {
+            let inherent = matches
+                .iter()
+                .filter(|(imp, _)| imp.trait_id.is_none())
+                .copied()
+                .collect::<Vec<_>>();
+            if let [single] = inherent.as_slice() {
+                matches = vec![*single];
+            }
+        }
         let (imp, method) = match matches.as_slice() {
             [] => {
                 if has_named_owner_method {

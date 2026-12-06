@@ -216,17 +216,30 @@ impl Lowerer {
                     })
                     .map(|imp| imp.trait_id)
                     .collect::<Vec<_>>();
-                let Some(Some(trait_id)) = matching_traits.first().copied() else {
-                    return Ok(None);
+                let trait_id = if let Some(required) = required_trait_id {
+                    // `Owner::Trait::member` names its trait, so inherent
+                    // functions and other traits' members do not compete.
+                    if !matching_traits.contains(&Some(required)) {
+                        return Ok(None);
+                    }
+                    required
+                } else {
+                    // Only several impls of one trait need inference to pick
+                    // the impl. A single impl, or any inherent function (which
+                    // wins over trait members), is left to
+                    // `resolve_static_method_path`.
+                    let Some(Some(trait_id)) = matching_traits.first().copied() else {
+                        return Ok(None);
+                    };
+                    if matching_traits.len() < 2
+                        || matching_traits
+                            .iter()
+                            .any(|candidate| *candidate != Some(trait_id))
+                    {
+                        return Ok(None);
+                    }
+                    trait_id
                 };
-                if required_trait_id.is_some_and(|required| required != trait_id)
-                    || matching_traits.len() < 2
-                    || matching_traits
-                        .iter()
-                        .any(|candidate| *candidate != Some(trait_id))
-                {
-                    return Ok(None);
-                }
                 // Resolve the shared trait member now, but let argument inference choose
                 // its implementation (and the owner's type arguments) rather than
                 // selecting an arbitrary overload.

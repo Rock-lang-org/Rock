@@ -49,6 +49,7 @@ mod receiver_inference;
 mod return_loans;
 mod returns;
 mod signatureless_inference;
+mod static_method_paths;
 mod std_cache;
 mod std_conversions;
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
