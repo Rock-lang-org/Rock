@@ -96,6 +96,16 @@ pub enum HirVariantFields {
     Unit,
 }
 
+impl HirVariantFields {
+    pub(crate) fn arity(&self) -> usize {
+        match self {
+            Self::Named(fields) => fields.len(),
+            Self::Positional(fields) => fields.len(),
+            Self::Unit => 0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HirTraitFor<P: HirPhase> {
     pub id: DefId,

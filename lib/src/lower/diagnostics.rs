@@ -62,6 +62,12 @@ impl LowerDiagnosticSink {
         self.push_with_code(message, span, DiagnosticCode::Type);
     }
 
+    pub(crate) fn push_type_with_help(&mut self, message: String, span: Span, help: &str) {
+        let mut error = ResolveError::with_span_code(message, span, DiagnosticCode::Type);
+        error.help = Some(help.to_string());
+        self.diagnostics.errors.push(error);
+    }
+
     pub(crate) fn push_type_with_span_and_labels(
         &mut self,
         message: String,
@@ -170,6 +176,7 @@ impl crate::diagnostic::Diagnostic {
                 .notes
                 .extend(error.labels.iter().map(|label| label.message.clone()));
         }
+        diagnostic.help.extend(error.help.iter().cloned());
         diagnostic
     }
 }

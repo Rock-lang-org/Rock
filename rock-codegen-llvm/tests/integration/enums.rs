@@ -4,6 +4,161 @@ use std::sync::atomic::Ordering;
 use crate::support::*;
 
 #[test]
+fn variant_arity_rejects_extra_std_payload_values() {
+    let diagnostic = variant_arity_diagnostic(
+        r#"
+main = !->
+    value = Some 1, 2
+    ()
+"#,
+        "variant `Some` takes 1 value but 2 were supplied",
+    );
+    assert!(diagnostic.help.is_empty());
+}
+
+#[test]
+fn variant_arity_rejects_missing_user_payload_values() {
+    compile_should_fail(
+        r#"
+enum Shape
+    Circle I64
+    Rect I64, I64
+
+main = !->
+    shape = Shape::Rect 1
+    ()
+"#,
+        "variant `Shape::Rect` takes 2 values but 1 was supplied",
+    );
+}
+
+#[test]
+fn variant_arity_rejects_extra_user_payload_values() {
+    compile_should_fail(
+        r#"
+enum Shape
+    Circle I64
+    Rect I64, I64
+
+main = !->
+    shape = Shape::Circle 1, 2
+    ()
+"#,
+        "variant `Shape::Circle` takes 1 value but 2 were supplied",
+    );
+}
+
+#[test]
+fn variant_arity_in_parentheses_suggests_grouping_the_variant_call() {
+    let source = r#"
+main = !->
+    ok = 2
+    pair = (Some 1, ok)
+    pair.println!
+"#;
+    let diagnostic =
+        variant_arity_diagnostic(source, "variant `Some` takes 1 value but 2 were supplied");
+    let rock_lib::diagnostic::DiagnosticLocation::Source(span) = &diagnostic.location else {
+        unreachable!("variant arity diagnostics must have a source span");
+    };
+    assert_eq!(&source[span.start..span.end], "Some 1, ok");
+
+    for expr in ["(Some 1, ok)", "(ok, Some 1, ok)", "(Some 1, ok).println!"] {
+        let source = format!("main = !->\n    ok = 2\n    pair = {expr}\n    ()\n");
+        let diagnostic =
+            variant_arity_diagnostic(&source, "variant `Some` takes 1 value but 2 were supplied");
+        assert!(diagnostic
+            .help
+            .iter()
+            .any(|help| help.contains("to build a tuple")));
+    }
+}
+
+#[test]
+fn variant_arity_rejects_unit_variant_payloads_without_tuple_help() {
+    let diagnostic = variant_arity_diagnostic(
+        "main = !->\n    value = (None 1, 2)\n    ()\n",
+        "variant `None` takes 0 values but 2 were supplied",
+    );
+    assert!(diagnostic.help.is_empty());
+}
+
+#[test]
+fn variant_arity_rejects_missing_named_payload_values() {
+    for (fields, message) in [
+        (
+            "",
+            "variant `Record::Pair` takes 2 values but 0 were supplied",
+        ),
+        (
+            " first: 1",
+            "variant `Record::Pair` takes 2 values but 1 was supplied",
+        ),
+    ] {
+        let source = format!(
+            "enum Record\n    Pair\n        first: I64\n        second: I64\n\n\
+             main = !->\n    pair = Record::Pair{fields}\n    ()\n"
+        );
+        compile_should_fail(&source, message);
+    }
+}
+
+#[test]
+fn variant_arity_rejects_capitalized_payload_to_unit_variant() {
+    compile_should_fail(
+        r#"
+struct Off
+
+enum Signal
+    Empty
+
+main = !->
+    signal = Signal::Empty Off
+    ()
+"#,
+        "variant `Signal::Empty` takes 0 values but 1 was supplied",
+    );
+}
+
+#[test]
+fn variant_arity_does_not_replace_a_grouped_capitalized_payload() {
+    compile_should_fail(
+        r#"
+struct Off
+
+main = !->
+    value = (Option::Some Off) 2
+    ()
+"#,
+        "is not callable with these arguments",
+    );
+}
+
+fn variant_arity_diagnostic(source: &str, message: &str) -> rock_lib::diagnostic::Diagnostic {
+    use rock_lib::diagnostic::{DiagnosticCode, DiagnosticLocation};
+
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let dir = test_temp_dir(id);
+    std::fs::create_dir_all(&dir).unwrap();
+    let _cleanup = TestDirCleanup(dir.clone());
+    let path = dir.join("test.rk");
+    std::fs::write(&path, source).unwrap();
+    let diagnostics = rock_codegen_llvm::compile(&test_config(path.clone(), dir))
+        .expect_err("expected compilation to fail");
+    let diagnostic = diagnostics
+        .0
+        .iter()
+        .find(|diagnostic| diagnostic.message == message)
+        .unwrap_or_else(|| panic!("expected diagnostic {message:?}, got {diagnostics:?}"));
+    assert_eq!(diagnostic.code, Some(DiagnosticCode::Type));
+    let DiagnosticLocation::Source(span) = &diagnostic.location else {
+        panic!("expected a source diagnostic, got {diagnostic:?}");
+    };
+    assert_eq!(span.file_path, path);
+    diagnostic.clone()
+}
+
+#[test]
 fn test_enum_constructor_values_pipe_and_map() {
     let output = compile_and_run(
         r#"
@@ -17,7 +172,7 @@ main = !->
     (wrap 'c').println!
     values: Vec _ = [1, 2].into!
     (values <&> Option::Some).println!
-    empty: Option I64 = None
+    empty: Option I64 = (None)!
     empty.println!
     make = constructor!
     (make 9).println!

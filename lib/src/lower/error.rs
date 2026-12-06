@@ -17,6 +17,7 @@ pub struct ResolveError {
     origin: ResolveErrorOrigin,
     pub code: DiagnosticCode,
     pub labels: Vec<DiagnosticLabel>,
+    pub(crate) help: Option<String>,
     /// A method receiver no caller fixed; usually a consequence of another error.
     undetermined_receiver: bool,
 }
@@ -39,6 +40,7 @@ impl ResolveError {
             origin: ResolveErrorOrigin::Source(span),
             code,
             labels: Vec::new(),
+            help: None,
             undetermined_receiver: false,
         }
     }
@@ -49,6 +51,7 @@ impl ResolveError {
             origin: ResolveErrorOrigin::Source(span),
             code: DiagnosticCode::Resolve,
             labels,
+            help: None,
             undetermined_receiver: false,
         }
     }
@@ -82,6 +85,7 @@ impl ResolveError {
             origin: ResolveErrorOrigin::NonSource,
             code,
             labels: Vec::new(),
+            help: None,
             undetermined_receiver: false,
         }
     }

@@ -493,6 +493,36 @@ fn lowers_known_enum_variant_constructor_with_resolved_variant_location() {
 }
 
 #[test]
+fn positional_variant_bang_reports_missing_payload_before_building_hir() {
+    let mut lowerer = Lowerer::new_for_test();
+    lowerer.items.insert_enumeration(option_enum());
+    register_item_path(&mut lowerer, "Maybe", def_id(20));
+
+    let expr = Expression::UnaryExpr(UnaryExpr::PrimaryExpr(PrimaryExpr {
+        operand: Operand::Ident(ast::IdentifierPath {
+            path: vec![
+                IdentOrType::Ident(ident("Maybe")),
+                IdentOrType::Ident(ident("Some")),
+            ],
+        }),
+        secondaries: Some(vec![ast::SecondaryExpr::Arguments(Vec::new())]),
+        type_annotation: None,
+    }));
+    let lowered = lowerer.lower_expression(&expr);
+
+    assert_eq!(lowered.ty, Type::Error);
+    let [error] = lowerer.diagnostics.errors() else {
+        panic!("expected one error, got {:?}", lowerer.diagnostics.errors());
+    };
+    assert_eq!(error.code, crate::diagnostic::DiagnosticCode::Type);
+    assert_eq!(
+        error.message,
+        "variant `Maybe::Some` takes 1 value but 0 were supplied"
+    );
+    assert!(error.help.is_none());
+}
+
+#[test]
 fn lowers_named_enum_variant_fields_in_variant_definition_order() {
     let mut lowerer = Lowerer::new_for_test();
     lowerer.items.insert_enumeration(record_enum());

@@ -16,11 +16,20 @@ impl Lowerer {
         primary: &ast::PrimaryExpr,
         use_kind: ExprUse,
     ) -> HirExpr {
+        self.lower_primary_expr_with_context(primary, use_kind, false)
+    }
+
+    pub(super) fn lower_primary_expr_with_context(
+        &mut self,
+        primary: &ast::PrimaryExpr,
+        use_kind: ExprUse,
+        parenthesized: bool,
+    ) -> HirExpr {
         if let Some(lambda) = Self::desugar_call_holes(primary) {
             return self.lower_lambda(&lambda);
         }
         if let Some(rewritten) = self.variant_payload_call(primary) {
-            return self.lower_primary_expr_with_use(&rewritten, use_kind);
+            return self.lower_primary_expr_with_context(&rewritten, use_kind, parenthesized);
         }
 
         let mut result = if use_kind == ExprUse::Value {
@@ -39,7 +48,7 @@ impl Lowerer {
                 Some(ast::SecondaryExpr::Arguments(_))
             )
         {
-            result = self.enum_constructor_value(result);
+            result = self.enum_constructor_value(result, Self::bare_variant_path(&primary.operand));
         }
 
         // Apply type annotation if present
@@ -60,6 +69,25 @@ impl Lowerer {
         // Apply secondaries (function calls, field access, indexing)
         if let Some(secondaries) = &primary.secondaries {
             for (index, secondary) in secondaries.iter().enumerate() {
+                if let (
+                    0,
+                    ast::SecondaryExpr::Arguments(args),
+                    HirExprKind::EnumVariant(_, _, payload, _),
+                ) = (index, secondary, &result.kind)
+                {
+                    if let (true, Some(path)) = (
+                        payload.is_empty(),
+                        Self::bare_variant_path(&primary.operand),
+                    ) {
+                        result = self.apply_variant_arguments(
+                            result,
+                            args,
+                            path,
+                            parenthesized && secondaries.len() == 1,
+                        );
+                        continue;
+                    }
+                }
                 let secondary_use = if use_kind == ExprUse::AssignmentPlace
                     && secondaries[index..].iter().all(|secondary| {
                         matches!(
@@ -82,6 +110,24 @@ impl Lowerer {
         }
 
         result
+    }
+
+    fn bare_variant_path(operand: &ast::Operand) -> Option<&[ast::IdentOrType]> {
+        match operand {
+            ast::Operand::Ident(path) => Some(&path.path),
+            ast::Operand::Instance(instance) if instance.fields.is_empty() => {
+                Some(&instance.name.path)
+            }
+            ast::Operand::Expression(expr) => match expr.as_ref() {
+                ast::Expression::UnaryExpr(ast::UnaryExpr::PrimaryExpr(primary))
+                    if primary.secondaries.is_none() && primary.type_annotation.is_none() =>
+                {
+                    Self::bare_variant_path(&primary.operand)
+                }
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     fn desugar_call_holes(primary: &ast::PrimaryExpr) -> Option<ast::LambdaDecl> {
@@ -321,7 +367,9 @@ impl Lowerer {
             ast::Operand::If(if_expr) => self.lower_if(if_expr),
             ast::Operand::Match(match_expr) => self.lower_match(match_expr),
             ast::Operand::Loop(loop_expr) => self.lower_loop(loop_expr),
-            ast::Operand::Expression(expr) => self.lower_expression_with_use(expr, use_kind),
+            ast::Operand::Expression(expr) => {
+                self.lower_expression_with_context(expr, use_kind, true)
+            }
             ast::Operand::Unsafe(block, span) => {
                 let body = self.with_unsafe(|s| s.lower_block(block));
                 let ty = body.ty.clone();

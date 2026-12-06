@@ -1,13 +1,19 @@
 //! Positional enum constructors used as function values.
 
+use crate::ast;
 use crate::hir::{
     HirBlock, HirExpr, HirExprKind, HirParam, HirStmt, HirVarRef, HirVarTarget, HirVariantFields,
 };
+use crate::lexer::Span;
 use crate::lower::Lowerer;
 use crate::types::{FunctionSafety, Type};
 
 impl Lowerer {
-    pub(crate) fn enum_constructor_value(&mut self, mut expr: HirExpr) -> HirExpr {
+    pub(crate) fn enum_constructor_value(
+        &mut self,
+        mut expr: HirExpr,
+        path: Option<&[ast::IdentOrType]>,
+    ) -> HirExpr {
         let HirExprKind::EnumVariant(_, _, args, Some(location)) = &expr.kind else {
             return expr;
         };
@@ -30,8 +36,15 @@ impl Lowerer {
         else {
             return expr;
         };
-        let HirVariantFields::Positional(fields) = &variant.fields else {
-            return expr;
+        let fields = match &variant.fields {
+            HirVariantFields::Positional(fields) => fields,
+            HirVariantFields::Named(fields) if !fields.is_empty() => {
+                if let Some(path) = path {
+                    return self.report_variant_arity(path, fields.len(), 0, expr.span, false);
+                }
+                return expr;
+            }
+            _ => return expr,
         };
         if fields.is_empty() {
             return expr;
@@ -82,5 +95,31 @@ impl Lowerer {
             },
             span,
         }
+    }
+
+    pub(crate) fn report_variant_arity(
+        &mut self,
+        path: &[ast::IdentOrType],
+        expected: usize,
+        supplied: usize,
+        span: Span,
+        parenthesized: bool,
+    ) -> HirExpr {
+        let name = crate::lower::path_names(path).join("::");
+        let noun = if expected == 1 { "value" } else { "values" };
+        let verb = if supplied == 1 { "was" } else { "were" };
+        let message =
+            format!("variant `{name}` takes {expected} {noun} but {supplied} {verb} supplied");
+        if parenthesized && expected > 0 && supplied > expected {
+            self.diagnostics.push_type_with_help(
+                message,
+                span.clone(),
+                "a call takes every comma-separated argument after it; to build a tuple, \
+                 put parentheses around the variant call before the separating comma",
+            );
+        } else {
+            self.diagnostics.push_type_with_span(message, span.clone());
+        }
+        self.error_expression_at(span)
     }
 }
