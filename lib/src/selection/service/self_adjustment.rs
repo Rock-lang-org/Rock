@@ -144,6 +144,7 @@ impl<'a> SelectionService<'a> {
             } = receiver_ty
             {
                 if !allow_reference_receiver {
+                    // A borrowed-self method on the referent must wait for dereference (#368).
                     return None;
                 }
 

@@ -274,6 +274,7 @@ impl MethodAuthorityContext<'_> {
     ) -> Vec<ReceiverCandidate> {
         let mut candidates = Vec::new();
         let mut seen = HashSet::new();
+        // Keep the original receiver first: Rock tries reference impls before dereferencing (#368).
         let can_autoref_mut = self.expr_can_autoref_mut_receiver(&expr);
         self.push_receiver_candidate(
             &mut candidates,
