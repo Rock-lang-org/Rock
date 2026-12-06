@@ -391,6 +391,13 @@ fn hir_type_ids_collect_downstream_required_payload_types() {
         })
         .is_some());
 
+    assert!(ids
+        .get(&HirTypeLocation::MethodCallSelfType {
+            owner,
+            path: vec![0, 0, 0],
+        })
+        .is_none());
+
     let mut pattern_context = TypeContext::new();
     let mut pattern_ids = HirTypeIds::new();
     collect_pattern_type_ids(
@@ -407,4 +414,124 @@ fn hir_type_ids_collect_downstream_required_payload_types() {
             index: 0,
         })
         .is_some());
+}
+
+#[test]
+fn hir_type_ids_record_trait_method_self_type_in_every_call_context() {
+    let owner = def_id(210);
+    let trait_id = def_id(211);
+    let member_id = def_id(212);
+    let control_flow = def_id(213);
+    let target = |self_ty: Type| {
+        HirMethodCallTarget::trait_method(
+            trait_id,
+            member_id,
+            Vec::new(),
+            crate::hir::HirTraitDispatchKind::TraitBound,
+        )
+        .with_trait_self_ty(self_ty)
+    };
+    let static_target = |self_ty: Type| {
+        crate::hir::HirCallTarget::StaticMethod(crate::hir::HirStaticMethodTarget {
+            owner_ty: Type::Unit,
+            method: target(self_ty),
+        })
+    };
+    let unit = || HirExpr {
+        kind: HirExprKind::Unit,
+        ty: Type::Unit,
+        span: crate::lexer::Span::test(),
+    };
+    let variant = |index: u32, name: &str| crate::hir::HirVariantLocation {
+        owner: control_flow,
+        variant_id: VariantId(index),
+        name: name.to_string(),
+    };
+    let stmt = |kind: HirExprKind| {
+        HirStmt::Expr(HirExpr {
+            kind,
+            ty: Type::Unit,
+            span: crate::lexer::Span::test(),
+        })
+    };
+    let method_call_self_ty = Type::I64;
+    let static_call_self_ty = Type::Bool;
+    let try_branch_self_ty = Type::U8;
+    let try_branch_static_self_ty = Type::U16;
+    let try_from_residual_self_ty = Type::U32;
+    let body = HirBlock {
+        stmts: vec![
+            stmt(HirExprKind::MethodCall(
+                Box::new(unit()),
+                "run".to_string(),
+                Vec::new(),
+                None,
+                Some(target(method_call_self_ty.clone())),
+            )),
+            stmt(HirExprKind::Call(
+                Box::new(unit()),
+                Vec::new(),
+                Some(static_target(static_call_self_ty.clone())),
+            )),
+            stmt(HirExprKind::Try {
+                expr: Box::new(unit()),
+                branch_method: Some(target(try_branch_self_ty.clone())),
+                branch_target: Some(static_target(try_branch_static_self_ty.clone())),
+                branch_self_receiver: None,
+                from_residual_target: Some(static_target(try_from_residual_self_ty.clone())),
+                output_ty: Type::Unit,
+                residual_ty: Type::Unit,
+                return_ty: Type::Unit,
+                control_flow_enum: control_flow,
+                break_variant: variant(0, "Break"),
+                continue_variant: variant(1, "Continue"),
+            }),
+        ],
+        ty: Type::Unit,
+    };
+    let program = program_with_function_body(owner, body);
+    let mut context = TypeContext::new();
+    let ids = collect_hir_type_ids(&program, &mut context);
+    let recorded = |location: HirTypeLocation| {
+        context.type_for(
+            ids.get(&location)
+                .unwrap_or_else(|| panic!("missing {location:?}")),
+        )
+    };
+
+    assert_eq!(
+        recorded(HirTypeLocation::MethodCallSelfType {
+            owner,
+            path: vec![0, 0],
+        }),
+        method_call_self_ty
+    );
+    assert_eq!(
+        recorded(HirTypeLocation::StaticCallSelfType {
+            owner,
+            path: vec![1, 0],
+        }),
+        static_call_self_ty
+    );
+    assert_eq!(
+        recorded(HirTypeLocation::TryBranchSelfType {
+            owner,
+            path: vec![2, 0],
+        }),
+        try_branch_self_ty
+    );
+    assert_eq!(
+        recorded(HirTypeLocation::StaticCallSelfType {
+            owner,
+            path: vec![2, 0, 2],
+        }),
+        try_branch_static_self_ty
+    );
+    assert_eq!(
+        recorded(HirTypeLocation::TryFromResidualStaticCallSelfType {
+            owner,
+            path: vec![2, 0],
+        }),
+        try_from_residual_self_ty
+    );
 }

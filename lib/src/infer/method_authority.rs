@@ -130,6 +130,13 @@ fn validate_method_target_authority(
     {
         errors.push("method authority contains an unresolved trait argument".to_string());
     }
+    if let Some(self_ty) = target.trait_self_ty() {
+        if type_contains_backend_forbidden_sentinel(self_ty) {
+            errors.push(format!(
+                "method authority trait self type is unresolved: {self_ty:?}"
+            ));
+        }
+    }
 
     let expected_bindings = match &target.target {
         HirSelectedMethodTarget::ImplMethod {
