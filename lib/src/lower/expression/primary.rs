@@ -199,14 +199,20 @@ impl Lowerer {
         else {
             return None;
         };
-        let ast::ParseType::Type(head) = application.constructor.as_ref() else {
-            return None;
-        };
-        if !instance.fields.is_empty() || !head.generics.is_empty() {
+        if !instance.fields.is_empty() {
             return None;
         }
         let mut path = prefix.to_vec();
-        path.push(ast::IdentOrType::Type(ast::ParseType::Type(head.clone())));
+        match application.constructor.as_ref() {
+            ast::ParseType::Type(head) if head.generics.is_empty() => {
+                path.push(ast::IdentOrType::Type(ast::ParseType::Type(head.clone())));
+            }
+            ast::ParseType::Associated { base, member } if base.generics.is_empty() => {
+                path.push(ast::IdentOrType::Type(ast::ParseType::Type(base.clone())));
+                path.push(ast::IdentOrType::Ident(member.clone()));
+            }
+            _ => return None,
+        }
         crate::lower::resolution::LowerResolutionContext::new(self)
             .resolve_enum_variant_path(&crate::lower::path_names(&path))?;
         let arguments = application
