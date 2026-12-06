@@ -8,5 +8,7 @@ mod standalone_call;
 mod static_call;
 mod trait_call;
 
+pub(super) use static_call::StaticCall;
+
 #[cfg(test)]
 mod tests;

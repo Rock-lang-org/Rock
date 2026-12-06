@@ -22,6 +22,7 @@ pub enum ArithmeticSummary {
     If(Box<Self>, Box<Self>, Box<Self>),
     TupleIndex(Box<Self>, u32),
     Sequence(Vec<Self>),
+    Float(f64),
 }
 
 /// Only scalar types are admitted; summaries cannot smuggle nominal identities.
@@ -36,6 +37,8 @@ pub enum ArithmeticType {
     U32,
     U64,
     Bool,
+    F32,
+    F64,
 }
 
 impl ArithmeticType {
@@ -50,6 +53,8 @@ impl ArithmeticType {
             Type::U32 => Self::U32,
             Type::U64 => Self::U64,
             Type::Bool => Self::Bool,
+            Type::F32 => Self::F32,
+            Type::F64 => Self::F64,
             _ => return None,
         })
     }
@@ -65,6 +70,8 @@ impl ArithmeticType {
             Self::U32 => Type::U32,
             Self::U64 => Type::U64,
             Self::Bool => Type::Bool,
+            Self::F32 => Type::F32,
+            Self::F64 => Type::F64,
         }
     }
 }
@@ -128,7 +135,9 @@ impl ArithmeticSummary {
                 ArithmeticSummary::Integer(value) => {
                     (i64::MIN as i128..=u64::MAX as i128).contains(value)
                 }
-                ArithmeticSummary::Bool(_) | ArithmeticSummary::OverflowChecks => true,
+                ArithmeticSummary::Bool(_)
+                | ArithmeticSummary::Float(_)
+                | ArithmeticSummary::OverflowChecks => true,
                 ArithmeticSummary::Ref(inner)
                 | ArithmeticSummary::Deref(inner)
                 | ArithmeticSummary::TupleIndex(inner, 0..=1) => {
@@ -165,6 +174,7 @@ impl ArithmeticSummary {
         Ok(match self {
             Self::Argument(index) => args.get(*index).cloned(),
             Self::Integer(value) => Some(Constant::Integer(*value)),
+            Self::Float(value) => Some(Constant::Float(*value)),
             Self::Bool(value) => Some(Constant::Bool(*value)),
             Self::OverflowChecks => Some(Constant::Bool(overflow_checks)),
             Self::Ref(inner) => eval(inner)?.map(|value| Constant::Ref(Box::new(value))),

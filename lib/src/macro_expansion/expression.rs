@@ -32,6 +32,11 @@ pub(super) fn expand_module_expressions(
     for top_level in &mut module.top_levels {
         match top_level {
             TopLevel::FunctionDecl(function) => expander.function(function),
+            TopLevel::ConstDecl(decl) => {
+                if let Some(value) = &mut decl.value {
+                    expander.expression(value, 0, None);
+                }
+            }
             TopLevel::StructDecl(structure) => expander.fields(&mut structure.fields),
             TopLevel::EnumDecl(enumeration) => {
                 for variant in &mut enumeration.variants {

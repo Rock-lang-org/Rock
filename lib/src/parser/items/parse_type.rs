@@ -335,6 +335,15 @@ pub fn parse_array_type(stream: Input) -> IResult<ParseType> {
 pub(super) fn parse_array_len(stream: Input) -> IResult<ParseArrayLen> {
     if matches!(peek_token(&stream), Some(TokenType::Type(_))) {
         let (stream, ident) = type_token_with_span(stream)?;
+        if matches!(peek_token(&stream), Some(TokenType::DoubleColon)) {
+            return Err(ParseError::HardError(
+                format!(
+                    "an associated const such as '{}::...' cannot be an array length; only const items and const generic parameters can",
+                    ident.name
+                ),
+                ident.span,
+            ));
+        }
         return Ok((stream, ParseArrayLen::Param(ident)));
     }
     let (stream, len) = primitives::int(stream)?;

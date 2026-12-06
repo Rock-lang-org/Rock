@@ -56,6 +56,10 @@ pub struct ProductInterface {
     /// Prelude aliases of exported macros, such as `format` -> `fmt::format`.
     #[serde(default)]
     pub prelude_macros: BTreeMap<String, String>,
+    /// The evaluated value of every `const`, keyed by the id of the
+    /// zero-argument function (or associated function) the const is.
+    #[serde(default)]
+    pub consts: BTreeMap<ProductDefId, crate::hir::HirConst>,
 }
 
 /// A declarative macro exported with `< macro name`.

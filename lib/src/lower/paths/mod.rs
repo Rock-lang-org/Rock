@@ -1,6 +1,7 @@
 //! Path, instance, lambda, and tuple lowering
 
 mod capture_liveness;
+mod const_values;
 mod constructor_members;
 mod enum_constructor_values;
 mod identifier_path;

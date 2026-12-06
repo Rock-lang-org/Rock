@@ -111,6 +111,7 @@ pub(crate) fn monomorphize_with_crates(
         normalization_env,
         source_map,
         root_crate_id,
+        consts,
         ..
     } = program;
     let mut mono = Monomorphizer::with_type_context(type_context);
@@ -121,6 +122,7 @@ pub(crate) fn monomorphize_with_crates(
     mono.env.normalization_env = normalization_env.into();
     mono.env.identity_context = identity_context;
     mono.env.resolver = resolver;
+    mono.env.consts = consts;
     let program = mono.process_with_crates(program.into_program(), crate_ctx);
     // Shipped bodies decode on first use; one that failed was skipped there.
     for dependency in crate_ctx.extern_crates() {
@@ -191,6 +193,8 @@ struct MonoEnv {
     drop_trait_id: Option<DefId>,
     /// Canonical Drop member identity from the effective language item registry.
     drop_method_id: Option<DefId>,
+    /// Evaluated values keyed by the selected associated const's method ID.
+    consts: HashMap<DefId, crate::hir::HirConst>,
 }
 
 /// Accumulated specialization outputs, interned types, diagnostics, and source spans.
@@ -277,6 +281,7 @@ impl Monomorphizer {
                 nominal_field_spans: HashMap::new(),
                 drop_trait_id: None,
                 drop_method_id: None,
+                consts: HashMap::new(),
             },
             state: MonoState {
                 instances: InstanceRegistry::new(),

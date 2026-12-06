@@ -20,6 +20,9 @@ pub(crate) fn collect_exports(module: &ast::Module) -> HashMap<String, Option<St
             ast::TopLevel::FunctionDecl(fd) if fd.exported => {
                 exports.insert(fd.name.name.clone(), None);
             }
+            ast::TopLevel::ConstDecl(decl) if decl.exported => {
+                exports.insert(decl.name.name.clone(), None);
+            }
             ast::TopLevel::Extern(sig) if sig.exported => {
                 exports.insert(sig.name.name.clone(), None);
             }

@@ -197,6 +197,19 @@ impl Lowerer {
         match len {
             ast::ParseArrayLen::Literal(n) => ArrayLen::Value(*n),
             ast::ParseArrayLen::Param(ident) => {
+                use crate::type_lowering::TypeLoweringContext;
+                match self.const_item_length(&ident.name, ident.span.clone()) {
+                    Some(crate::type_lowering::ConstLength::Value(len)) => {
+                        return ArrayLen::Value(len)
+                    }
+                    Some(crate::type_lowering::ConstLength::Invalid(message)) => {
+                        self.diagnostics
+                            .push_type_with_span(message, ident.span.clone());
+                        return ArrayLen::Error;
+                    }
+                    Some(crate::type_lowering::ConstLength::Reported) => return ArrayLen::Error,
+                    None => {}
+                }
                 let param = self.traversal.body.context().and_then(|context| {
                     let id = context.generic_param_id(&ident.name)?;
                     (context.generic_param_kind(id)

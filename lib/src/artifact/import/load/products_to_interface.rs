@@ -112,10 +112,20 @@ pub(super) fn remap_owned_products(
         effective_trait_methods: raw_effective_trait_methods,
         macros,
         prelude_macros,
+        consts: raw_consts,
         ..
     } = raw_interface;
 
-    let interface = build_remapped_interface(
+    let consts = raw_consts
+        .into_iter()
+        .map(|(id, value)| {
+            Ok((
+                remap.def_id(id)?,
+                super::id_remap::remap_const_ids(value, remap, &type_validator)?,
+            ))
+        })
+        .collect::<Result<BTreeMap<_, _>, String>>()?;
+    let mut interface = build_remapped_interface(
         root_export_ids,
         canonical_names,
         raw_functions,
@@ -132,6 +142,7 @@ pub(super) fn remap_owned_products(
         ctx,
         language_items,
     )?;
+    interface.consts = consts;
 
     append_interface_prelude_exports(
         &mut prelude_export_ids,
@@ -378,6 +389,7 @@ fn build_remapped_interface(
         externs,
         effective_trait_methods,
         infix_precedence,
+        consts: BTreeMap::new(),
     };
 
     // Standalone validated artifacts were coherence-checked at build time;

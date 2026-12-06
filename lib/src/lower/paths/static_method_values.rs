@@ -173,6 +173,9 @@ impl Lowerer {
         callee: HirExpr,
         target: HirStaticMethodTarget,
     ) -> HirExpr {
+        if let Some(value) = self.static_const_member(&callee, &target) {
+            return value;
+        }
         let span = callee.span.clone();
         let Type::Function {
             params,

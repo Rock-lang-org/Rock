@@ -99,6 +99,18 @@ pub(crate) fn is_known_nominal_type_name(context: &CollectContext, name: &str) -
         return true;
     }
 
+    // A const used as a length or const generic argument is no generic name.
+    if context
+        .resolve_const_path(
+            &[name.to_string()],
+            &context.current_const_module_path(),
+            &crate::collect::consts::ConstOwner::Module,
+        )
+        .is_some()
+    {
+        return true;
+    }
+
     // A submodule registers its private types only under their qualified
     // names, so `Hidden` in `impl Bye for Hidden T` is looked up there too
     // rather than taken for an implicit generic parameter.

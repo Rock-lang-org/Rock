@@ -43,7 +43,7 @@ impl<'a> LoweringPipeline<'a> {
         lowerer.refresh_type_display_context();
         self.prepare_traits(&mut lowerer);
         self.lower_current_crate_bodies(&mut lowerer);
-        self.finish(lowerer)
+        finish_lowering(lowerer)
     }
 
     fn prepare_traits(&self, lowerer: &mut Lowerer) {
@@ -69,6 +69,11 @@ impl<'a> LoweringPipeline<'a> {
         );
         lowerer.lower_loaded_module_trait_defaults();
         TraitConformancePhase::run(lowerer);
+        for (&(_, member), &method) in &lowerer.env.imported_effective_trait_methods {
+            if let Some(value) = lowerer.env.consts.get(&member).cloned() {
+                lowerer.env.consts.entry(method).or_insert(value);
+            }
+        }
         CoherencePhase::run(lowerer);
     }
 
@@ -76,7 +81,9 @@ impl<'a> LoweringPipeline<'a> {
         BodyLowerer::new(lowerer).lower_root_and_loaded_modules(&self.program.module);
     }
 
-    fn finish(self, lowerer: Lowerer) -> Result<PartialHir, Vec<ResolveError>> {
+}
+
+pub(crate) fn finish_lowering(lowerer: Lowerer) -> Result<PartialHir, Vec<ResolveError>> {
         if lowerer.has_errors() {
             return Err(lowerer.diagnostics.into_errors());
         }
@@ -105,8 +112,8 @@ impl<'a> LoweringPipeline<'a> {
             inference_scc_order: lowerer.env.inference_scc_order,
             source_map: lowerer.source_map,
             body_slots: Default::default(),
+            consts: lowerer.env.consts,
         })
-    }
 }
 
 #[cfg(test)]

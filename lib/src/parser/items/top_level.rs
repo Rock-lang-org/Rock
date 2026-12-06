@@ -12,7 +12,7 @@ use crate::{
 };
 
 use super::{
-    enum_decl, extern_sig, function_decl, function_sig, macro_decl, macro_invoc, module, operator,
+    const_decl, enum_decl, extern_sig, function_decl, function_sig, macro_decl, macro_invoc, module, operator,
     parse_type, path, primitives, r#impl, r#trait, struct_decl,
 };
 
@@ -227,6 +227,7 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
         indent,
         language_item_top_level.or(function_decl
             .map(TopLevel::FunctionDecl)
+            .or(const_decl.map(TopLevel::ConstDecl))
             .or(struct_decl.map(TopLevel::StructDecl))
             .or(macro_decl.map(TopLevel::MacroDecl))
             .or(macro_invoc.map(TopLevel::MacroInvoc))
@@ -280,6 +281,14 @@ pub fn top_level(stream: Input) -> IResult<TopLevel> {
                 }),
             )
             .map(TopLevel::FunctionDecl))
+            .or(preceded(
+                op("<"),
+                const_decl.map(|mut decl| {
+                    decl.exported = true;
+                    decl
+                }),
+            )
+            .map(TopLevel::ConstDecl))
             .or(preceded(
                 op("<"),
                 struct_decl.map(|mut sd| {

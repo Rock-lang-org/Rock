@@ -103,7 +103,10 @@ fn is_known_nominal_type_name(lowerer: &Lowerer, name: &str) -> bool {
 }
 
 fn is_registered_nominal_type_id(lowerer: &Lowerer, id: DefId) -> bool {
-    lowerer.items.structure(id).is_some() || lowerer.items.enumeration(id).is_some()
+    // A const used as a const generic argument is no generic name either.
+    lowerer.items.structure(id).is_some()
+        || lowerer.items.enumeration(id).is_some()
+        || lowerer.env.consts.contains_key(&id)
 }
 
 fn rehome_static_impl_type_generics(
@@ -378,6 +381,15 @@ impl Lowerer {
     }
 
     pub(crate) fn lower_impl_bodies(&mut self, imp: &ast::Impl, impl_id: DefId) {
+        self.lower_impl_methods(imp, impl_id, None);
+    }
+
+    pub(crate) fn lower_impl_methods(
+        &mut self,
+        imp: &ast::Impl,
+        impl_id: DefId,
+        only: Option<DefId>,
+    ) {
         let mut impl_generic_params = Vec::new();
         if let Some(for_type) = imp.for_.as_ref() {
             for generic in for_type.generics() {
@@ -436,7 +448,9 @@ impl Lowerer {
                 ));
                 continue;
             };
-            methods.push((method_id, method_ident, fd));
+            if only.is_none_or(|id| id == method_id) {
+                methods.push((method_id, method_ident, fd));
+            }
         }
         methods.sort_unstable_by_key(|(method_id, _, _)| *method_id);
 

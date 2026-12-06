@@ -50,6 +50,8 @@ pub(in crate::artifact) struct SerializedProductInterface {
     pub macros: Vec<crate::artifact::ProductMacroExport>,
     #[serde(default)]
     pub prelude_macros: BTreeMap<String, String>,
+    #[serde(default)]
+    pub consts: BTreeMap<ProductDefId, super::const_conversion::SerializedHirConst>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

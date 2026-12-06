@@ -141,6 +141,14 @@ impl TypeLoweringContext for CollectContext {
         CollectContext::generic_type_for_name(self, name, span)
     }
 
+    fn const_item_length(
+        &mut self,
+        name: &str,
+        span: Span,
+    ) -> Option<crate::type_lowering::ConstLength> {
+        self.const_length_for_name(name, span)
+    }
+
     fn const_generic_for_name(&mut self, name: &str, _span: Span) -> Option<GenericParamId> {
         let owner = self.generics.owner()?;
         let index = match self.generics.position(name) {

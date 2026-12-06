@@ -36,7 +36,7 @@ pub(crate) fn finalize_with_crates(
     finalize_with_constant_methods(hir, summaries, overflow_checks)
 }
 
-fn finalize_with_constant_methods(
+pub(super) fn finalize_with_constant_methods(
     mut hir: PartialHir,
     summaries: HashMap<DefId, constants::ArithmeticSummary>,
     overflow_checks: bool,
@@ -57,6 +57,7 @@ fn finalize_with_constant_methods(
         return Err(errors);
     }
     let canonical_names_by_id = canonical_names_for_hir(&hir);
+    let consts = std::mem::take(&mut hir.consts);
     let normalization_env = hir.engine.normalization_env();
     let (program, resolver, current_def_ids, root_crate_id, local_def_ids, source_map) =
         hir_program_from_partial(hir, &canonical_names_by_id);
@@ -94,7 +95,7 @@ fn finalize_with_constant_methods(
             .map(ResolveError::non_source)
             .collect::<Vec<_>>()
     })?;
-    Ok(ResolvedHirProgram::from_accepted_with_normalization_env(
+    let mut resolved = ResolvedHirProgram::from_accepted_with_normalization_env(
         program,
         resolver,
         current_def_ids,
@@ -103,5 +104,7 @@ fn finalize_with_constant_methods(
         normalization_env,
         source_map,
         summaries,
-    ))
+    );
+    resolved.consts = consts;
+    Ok(resolved)
 }

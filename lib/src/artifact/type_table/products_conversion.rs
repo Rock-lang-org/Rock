@@ -3,6 +3,7 @@ use super::body_blobs::{
     SerializedBodyBlob,
 };
 use super::collection_codec::{decode_map, encode_map};
+use super::const_conversion::SerializedHirConst;
 use super::product_schema::{
     SerializedCompilerProducts, SerializedHirFunction, SerializedProductBodies,
     SerializedProductEnumInterface, SerializedProductExternInterface,
@@ -116,6 +117,7 @@ impl SerializedProductInterface {
             language_items: interface.language_items.clone(),
             macros: interface.macros.clone(),
             prelude_macros: interface.prelude_macros.clone(),
+            consts: encode_map(&interface.consts, encoder, SerializedHirConst::encode)?,
         })
     }
 
@@ -152,6 +154,7 @@ impl SerializedProductInterface {
             language_items: self.language_items,
             macros: self.macros,
             prelude_macros: self.prelude_macros,
+            consts: decode_map(self.consts, decoder, SerializedHirConst::decode)?,
         })
     }
 }

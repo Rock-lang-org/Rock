@@ -22,6 +22,11 @@ pub(super) fn evaluate(
             width(&expr.ty).map(|_| Constant::Integer(truncate(*value as i128, &expr.ty)))
         }
         HirExprKind::BoolLiteral(value) => Some(Constant::Bool(*value)),
+        HirExprKind::FloatLiteral(value) => match expr.ty {
+            Type::F32 => Some(Constant::Float(f64::from(*value as f32))),
+            Type::F64 => Some(Constant::Float(*value)),
+            _ => None,
+        },
         HirExprKind::ResolvedVar(reference) => match reference.target {
             HirVarTarget::Local(id) => env.get(&id).cloned(),
             _ => None,

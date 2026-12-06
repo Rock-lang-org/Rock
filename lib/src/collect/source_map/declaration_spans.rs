@@ -23,6 +23,12 @@ pub(super) fn top_level_declaration_span(top_level: &ast::TopLevel, name_span: &
         ast::TopLevel::FunctionSig(signature) | ast::TopLevel::Extern(signature) => {
             extend(signature.sig.span());
         }
+        ast::TopLevel::ConstDecl(decl) => {
+            extend(decl.ty.span());
+            if let Some(span) = decl.value.as_ref().and_then(ast_expression_span) {
+                extend(span);
+            }
+        }
         ast::TopLevel::StructDecl(structure) => {
             for generic in &structure.generic_params {
                 extend(generic.span.clone());

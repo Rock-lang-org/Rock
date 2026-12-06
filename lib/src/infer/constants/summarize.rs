@@ -8,9 +8,11 @@ use super::mechanisms::{truncate, width};
 use super::summary::{ArithmeticSummary, ArithmeticType};
 
 pub(super) fn scalar(ty: &Type) -> bool {
-    width(ty).is_some()
-        || *ty == Type::Bool
-        || matches!(ty, Type::Reference { mutable: false, inner } if width(inner).is_some() || **inner == Type::Bool)
+    let ty = match ty {
+        Type::Reference { mutable: false, inner } => inner.as_ref(),
+        ty => ty,
+    };
+    ArithmeticType::from_type(ty).is_some()
 }
 
 pub(super) struct SummaryContext<'a, P: HirPhase> {
@@ -74,6 +76,7 @@ fn substitute_arguments(
             value.clone()
         }
         ArithmeticSummary::Integer(value) => ArithmeticSummary::Integer(*value),
+        ArithmeticSummary::Float(value) => ArithmeticSummary::Float(*value),
         ArithmeticSummary::Bool(value) => ArithmeticSummary::Bool(*value),
         ArithmeticSummary::OverflowChecks => ArithmeticSummary::OverflowChecks,
         ArithmeticSummary::Ref(value) => ArithmeticSummary::Ref(inner(value, fuel)?),
@@ -159,6 +162,14 @@ fn summarize<P: HirPhase>(
             ArithmeticSummary::Integer(truncate(*value as i128, &expr.ty))
         }
         HirExprKindFor::BoolLiteral(value) => ArithmeticSummary::Bool(*value),
+        HirExprKindFor::FloatLiteral(value) => {
+            let value = match expr.ty {
+                Type::F32 => f64::from(*value as f32),
+                Type::F64 => *value,
+                _ => return None,
+            };
+            ArithmeticSummary::Float(value)
+        }
         HirExprKindFor::ResolvedVar(reference) => match reference.target {
             HirVarTarget::Local(id) => {
                 let summary = env.get(&id)?;

@@ -29,6 +29,15 @@ impl Lowerer {
                         .define_alias_to_existing(short.clone(), &qualified)
                     {}
                 }
+                ast::TopLevel::ConstDecl(decl) => {
+                    if !include_local_items || prefix.is_empty() {
+                        continue;
+                    }
+                    let short = decl.name.name.clone();
+                    let qualified = qualify_module_local_name(prefix, &short);
+                    self.scope
+                        .define_alias_to_existing(short.clone(), &qualified);
+                }
                 ast::TopLevel::Extern(sig) => {
                     if !include_local_items || prefix.is_empty() {
                         continue;

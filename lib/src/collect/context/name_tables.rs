@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::ids::DefId;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct NameTables {
     /// Import name to the qualified path it was imported from.
     import_aliases: HashMap<String, String>,
@@ -79,6 +79,10 @@ impl NameTables {
 
     pub(crate) fn default_canonical_name(&mut self, id: DefId, name: String) {
         self.canonical_names_by_id.entry(id).or_insert(name);
+    }
+
+    pub(crate) fn scoped_module_alias(&self, module: &str, alias: &str) -> Option<DefId> {
+        self.scoped_module_aliases.get(module)?.get(alias).copied()
     }
 
     pub(crate) fn record_scoped_module_alias(&mut self, module: &str, alias: String, id: DefId) {

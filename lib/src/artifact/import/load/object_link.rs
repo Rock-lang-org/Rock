@@ -15,7 +15,8 @@ pub(super) fn validate_object_link_records(products: &CompilerProducts) -> Resul
     }
 
     for (id, function) in &products.interface.functions {
-        if product_function_requires_object_link_record(function)
+        if !products.interface.consts.contains_key(id)
+            && product_function_requires_object_link_record(function)
             && !products.link.records.contains_key(id)
         {
             return Err(format!(

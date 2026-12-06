@@ -101,6 +101,9 @@ impl SemanticSourceMap {
                     }
                 }
             }
+            ast::TopLevel::ConstDecl(decl) => {
+                record_type_references(&decl.ty, &generic_ids, resolver, self);
+            }
             ast::TopLevel::FunctionSig(signature) | ast::TopLevel::Extern(signature) => {
                 record_type_references(&signature.sig, &generic_ids, resolver, self);
                 for clause in &signature.where_clauses {

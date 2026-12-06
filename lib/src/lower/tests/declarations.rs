@@ -2,6 +2,7 @@ use super::*;
 
 fn declarations_with_items(resolver: ResolverTables, items: DeclarationItems) -> Declarations {
     Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::new(),
         resolver,
@@ -159,6 +160,7 @@ fn lowerer_from_declarations_preserves_real_local_extern_id_zero() {
         .insert(extern_id, "demo::puts".to_string());
 
     let decls = Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::new(),
         resolver,

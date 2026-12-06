@@ -49,6 +49,28 @@ impl LocalCollector {
                     };
                     self.collect_function_header(fd, qualified_name, id);
                 }
+                ast::TopLevel::ConstDecl(decl) => {
+                    let qualified_name = format!("{}::{}", prefix, decl.name.name);
+                    if self.context.functions.contains_key(&qualified_name) {
+                        continue;
+                    }
+                    let Some(id) = self.item_id_at_source(
+                        module_id,
+                        top_level_index,
+                        top_level,
+                        &decl.name.span,
+                    ) else {
+                        continue;
+                    };
+                    self.collect_function_signature(
+                        &decl.function_sig(),
+                        qualified_name.clone(),
+                        id,
+                    );
+                    if let Some(body) = decl.function_decl() {
+                        self.collect_function_header(&body, qualified_name, id);
+                    }
+                }
                 ast::TopLevel::StructDecl(sd) => {
                     let qualified_name = format!("{}::{}", prefix, sd.name.name);
                     let Some(id) = self.item_id_at_source(
@@ -358,6 +380,9 @@ impl LocalCollector {
                     };
                     let hir_trait =
                         headers::build_trait_with_id(&mut self.context, td, id, &member_ids);
+                    let module_path = self.context.current_const_module_path();
+                    self.context
+                        .register_trait_consts(td, &member_ids.methods, &module_path);
                     self.context
                         .traits
                         .insert(qualified_name, hir_trait.clone());
@@ -414,9 +439,40 @@ impl LocalCollector {
                     let Some(method_ids) = self.impl_method_ids_for(id, prefix, imp) else {
                         continue;
                     };
-                    let hir_impl =
-                        headers::build_impl_with_id(&mut self.context, imp, id, &method_ids);
-                    self.context.impls.push(hir_impl);
+                    let hir_impl = self
+                        .context
+                        .impls
+                        .iter()
+                        .find(|implementation| implementation.id == id)
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            headers::build_impl_with_id(&mut self.context, imp, id, &method_ids)
+                        });
+                    let module_path = self.context.current_const_module_path();
+                    self.context
+                        .register_impl_consts(imp, &hir_impl, &method_ids, &module_path);
+                    if !self.context.impls.iter().any(|implementation| implementation.id == id) {
+                        self.context.impls.push(hir_impl);
+                    }
+                }
+                ast::TopLevel::ConstDecl(decl) => {
+                    let qualified_name = format!("{}::{}", prefix, decl.name.name);
+                    let Some(id) = self.item_id_at_source(
+                        module_id,
+                        top_level_index,
+                        top_level,
+                        &decl.name.span,
+                    ) else {
+                        continue;
+                    };
+                    self.collect_function_signature(
+                        &decl.function_sig(),
+                        qualified_name.clone(),
+                        id,
+                    );
+                    if let Some(body) = decl.function_decl() {
+                        self.collect_function_header(&body, qualified_name, id);
+                    }
                 }
                 ast::TopLevel::InfixOperator(precedence, operator) => {
                     self.context.declare_infix_operator(*precedence, operator);

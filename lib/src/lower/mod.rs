@@ -69,6 +69,8 @@ pub(crate) struct LoweringEnv {
     pub(crate) inference_sccs: HashMap<DefId, DefId>,
     pub(crate) inference_scc_order: Vec<DefId>,
     pub(crate) empty_impl_bounds: HirGenericBounds,
+    /// Every const's value, evaluated during collection, by the const's id.
+    pub(crate) consts: HashMap<DefId, HirConst>,
 }
 
 impl Default for LoweringEnv {
@@ -84,6 +86,7 @@ impl Default for LoweringEnv {
             inference_sccs: HashMap::new(),
             inference_scc_order: Vec::new(),
             empty_impl_bounds: HirGenericBounds::new(),
+            consts: HashMap::new(),
         }
     }
 }

@@ -104,6 +104,11 @@ impl Lowerer {
                 if let Some(resolved) = crate::lower::resolution::LowerResolutionContext::new(self)
                     .resolve_identifier_value(name)
                 {
+                    if let Some(HirVarTarget::Function(id)) = &resolved.target {
+                        if let Some(value) = self.const_use_expr(*id, span.clone()) {
+                            return value;
+                        }
+                    }
                     let target = resolved.target.clone();
                     let ty = self.instantiate_resolved_value_type(&resolved, span.clone());
                     if let Some(target) = target.as_ref() {
@@ -408,6 +413,11 @@ impl Lowerer {
             if let Some(resolved) = crate::lower::resolution::LowerResolutionContext::new(self)
                 .resolve_qualified_value_path(&names)
             {
+                if let Some(HirVarTarget::Function(id)) = &resolved.target {
+                    if let Some(value) = self.const_use_expr(*id, span.clone()) {
+                        return value;
+                    }
+                }
                 let ty = self.instantiate_resolved_value_type(&resolved, span.clone());
                 if let Some(target) = resolved.target.as_ref() {
                     self.record_var_reference(span.clone(), target);
@@ -429,6 +439,11 @@ impl Lowerer {
             if let Some(resolved) = crate::lower::resolution::LowerResolutionContext::new(self)
                 .resolve_qualified_value_path(&names)
             {
+                if let Some(HirVarTarget::Function(id)) = &resolved.target {
+                    if let Some(value) = self.const_use_expr(*id, span.clone()) {
+                        return value;
+                    }
+                }
                 let ty = self.instantiate_resolved_value_type(&resolved, span.clone());
                 if let Some(target) = resolved.target.as_ref() {
                     self.record_var_reference(span.clone(), target);

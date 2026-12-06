@@ -89,11 +89,8 @@ fn lowering_pipeline_preserves_deferred_impl_and_extern_ids() {
     lowerer.items.insert_impl(test_impl(first)).unwrap();
     lowerer.items.insert_extern(test_extern(second));
     lowerer.items.insert_extern(test_extern(first));
-    let parsed = crate::parser::parse_string("main = -> 0\n", &crate::Config::default())
-        .expect("test program should parse");
 
-    let lowered = LoweringPipeline::new(&parsed, &CrateContext::new(), None)
-        .finish(lowerer)
+    let lowered = finish_lowering(lowerer)
         .expect("pipeline should finish deferred externs");
 
     assert!(lowered.impls.contains_key(&first));

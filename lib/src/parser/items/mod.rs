@@ -1,6 +1,7 @@
 mod array;
 mod block;
 mod cfg;
+mod const_decl;
 mod do_expr;
 mod enum_decl;
 mod expression;
@@ -32,6 +33,7 @@ pub use array::*;
 pub use block::*;
 pub use cfg::source_has_cfg_block;
 pub(crate) use cfg::{source_item, SourceItem, SourceItemKind};
+pub use const_decl::*;
 pub use do_expr::do_expression;
 pub use enum_decl::*;
 pub use expression::*;

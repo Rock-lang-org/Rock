@@ -18,6 +18,7 @@ mod borrowck;
 mod closures;
 mod const_generics;
 mod const_generics_body_lengths;
+mod const_items;
 mod copy;
 mod default_type_arguments;
 mod destructuring;

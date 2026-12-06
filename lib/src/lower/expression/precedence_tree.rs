@@ -96,7 +96,7 @@ impl Lowerer {
         self.lower_binary_operator(left, right, &operators[split_at], None)
     }
 
-    fn lower_binary_operator(
+    pub(crate) fn lower_binary_operator(
         &mut self,
         mut left: HirExpr,
         mut right: HirExpr,

@@ -201,6 +201,7 @@ impl FormatNode for TopLevel {
                 sig.fmt_with(context, f)
             }
             TopLevel::FunctionDecl(decl) => decl.fmt_with(context, f),
+            TopLevel::ConstDecl(decl) => decl.fmt_with(context, f),
             TopLevel::StructDecl(decl) => decl.fmt_with(context, f),
             TopLevel::TraitDecl(decl) => decl.fmt_with(context, f),
             TopLevel::EnumDecl(decl) => decl.fmt_with(context, f),

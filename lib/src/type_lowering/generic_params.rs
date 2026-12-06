@@ -86,6 +86,13 @@ pub(crate) fn lower_param_defaults<C: TypeLoweringContext + ?Sized>(
         fn constructor_params(&self, id: crate::ids::DefId) -> Option<Vec<GenericParamDecl>> {
             self.context.constructor_params(id)
         }
+        fn const_item_length(
+            &mut self,
+            name: &str,
+            span: crate::lexer::Span,
+        ) -> Option<super::ConstLength> {
+            self.context.const_item_length(name, span)
+        }
         fn scoped_generic_type(&mut self, name: &str, span: crate::lexer::Span) -> Option<Type> {
             if self.params.iter().any(|param| param.name == name)
                 || self

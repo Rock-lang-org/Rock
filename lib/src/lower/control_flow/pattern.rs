@@ -194,6 +194,9 @@ impl Lowerer {
                 HirPattern::Tuple(patterns)
             }
             ast::PatternKind::Instance(inst_pat) => {
+                if let Some(pattern) = self.const_pattern(inst_pat, expected_ty) {
+                    return pattern;
+                }
                 // As in expressions, `Some Off` may have parsed as a type
                 // application. For an imported variant, retain those words
                 // as payload patterns instead of silently discarding them.

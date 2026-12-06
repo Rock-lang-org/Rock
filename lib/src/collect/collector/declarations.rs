@@ -154,6 +154,9 @@ impl LocalCollector {
                     };
                     let hir_trait =
                         headers::build_trait_with_id(&mut self.context, td, id, &member_ids);
+                    let module_path = self.context.current_const_module_path();
+                    self.context
+                        .register_trait_consts(td, &member_ids.methods, &module_path);
                     if local_prefix.is_none() && self.context.current_crate_name.is_some() {
                         let names = &mut self.context.names;
                         names.record_canonical_alias(td.name.name.clone(), id, true);
@@ -196,24 +199,28 @@ impl LocalCollector {
                         continue;
                     };
                     self.collect_function_header(fd, lookup_name, id);
-                    if local_prefix.is_some() && !had_short_function {
-                        if let Some(func) = self.context.functions.get(&fd.name.name).cloned() {
-                            let func_type = func.fn_type();
-                            self.context
-                                .scope
-                                .define(fd.name.name.clone(), func_type, false);
-                        } else if let Some(func) = self
-                            .context
-                            .functions
-                            .get(&local_item_lookup_name(local_prefix, &fd.name.name))
-                            .cloned()
-                        {
-                            let func_type = func.fn_type();
-                            self.context
-                                .scope
-                                .define(fd.name.name.clone(), func_type, false);
-                            self.context.functions.insert(fd.name.name.clone(), func);
-                        }
+                    if !had_short_function {
+                        self.define_short_function_name(local_prefix, &fd.name.name);
+                    }
+                }
+                ast::TopLevel::ConstDecl(decl) => {
+                    // A const is the zero-argument function that returns its value.
+                    let lookup_name = local_item_lookup_name(local_prefix, &decl.name.name);
+                    let had_short_function = self.context.functions.contains_key(&decl.name.name);
+                    let Some(id) = self.item_id_at_source(
+                        module_id,
+                        top_level_index,
+                        top_level,
+                        &decl.name.span,
+                    ) else {
+                        continue;
+                    };
+                    self.collect_function_signature(&decl.function_sig(), lookup_name.clone(), id);
+                    if let Some(body) = decl.function_decl() {
+                        self.collect_function_header(&body, lookup_name, id);
+                    }
+                    if !had_short_function {
+                        self.define_short_function_name(local_prefix, &decl.name.name);
                     }
                 }
                 ast::TopLevel::Extern(sig) => {
@@ -245,9 +252,21 @@ impl LocalCollector {
                     let Some(method_ids) = self.impl_method_ids_for(id, "impl", imp) else {
                         continue;
                     };
-                    let hir_impl =
-                        headers::build_impl_with_id(&mut self.context, imp, id, &method_ids);
-                    self.context.impls.push(hir_impl);
+                    let hir_impl = self
+                        .context
+                        .impls
+                        .iter()
+                        .find(|implementation| implementation.id == id)
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            headers::build_impl_with_id(&mut self.context, imp, id, &method_ids)
+                        });
+                    let module_path = self.context.current_const_module_path();
+                    self.context
+                        .register_impl_consts(imp, &hir_impl, &method_ids, &module_path);
+                    if !self.context.impls.iter().any(|implementation| implementation.id == id) {
+                        self.context.impls.push(hir_impl);
+                    }
                 }
                 ast::TopLevel::Module(module_decl) => {
                     let inner_module = &module_decl.0;
@@ -319,6 +338,27 @@ impl LocalCollector {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// Makes a function declared in an inline module visible under its short
+    /// name inside that module, unless the short name is already taken.
+    fn define_short_function_name(&mut self, local_prefix: Option<&str>, name: &str) {
+        if local_prefix.is_none() {
+            return;
+        }
+        if let Some(func) = self.context.functions.get(name).cloned() {
+            let func_type = func.fn_type();
+            self.context.scope.define(name.to_string(), func_type, false);
+        } else if let Some(func) = self
+            .context
+            .functions
+            .get(&local_item_lookup_name(local_prefix, name))
+            .cloned()
+        {
+            let func_type = func.fn_type();
+            self.context.scope.define(name.to_string(), func_type, false);
+            self.context.functions.insert(name.to_string(), func);
         }
     }
 

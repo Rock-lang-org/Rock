@@ -53,6 +53,7 @@ fn hir(functions: HashMap<DefId, HirFunction>) -> PartialHir {
         inference_scc_order: Vec::new(),
         source_map: Default::default(),
         body_slots: Default::default(),
+        consts: Default::default(),
     }
 }
 

@@ -4,6 +4,7 @@ mod array;
 mod ast_validation;
 mod block;
 mod cfg;
+mod const_items;
 mod enum_decl;
 mod expression;
 mod function_decl;

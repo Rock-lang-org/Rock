@@ -41,6 +41,8 @@ fn primitive_suffix<'a>(name: &'a str, ty: &Type) -> Option<&'a str> {
         Type::U32 => "U32",
         Type::U64 => "U64",
         Type::Bool => "Bool",
+        Type::F32 => "F32",
+        Type::F64 => "F64",
         _ => return None,
     })
 }
@@ -52,7 +54,16 @@ pub(super) fn mechanism_arity(name: &str, ty: &Type) -> Option<usize> {
     if !crate::lower::intrinsics::is_intrinsic_name(name) {
         return None;
     }
-    Some(match primitive_suffix(name, ty)? {
+    let suffix = primitive_suffix(name, ty)?;
+    if matches!(ty, Type::F32 | Type::F64) {
+        return match suffix {
+            "Neg" => Some(1),
+            "Add" | "Sub" | "Mul" | "Div" | "Mod" | "Eq" | "Ne" | "Lt" | "Le"
+            | "Gt" | "Ge" => Some(2),
+            _ => None,
+        };
+    }
+    Some(match suffix {
         "Not" | "Neg" => 1,
         "Add" | "Sub" | "Mul" | "Div" | "Mod" | "Shl" | "Shr" | "And" | "Or" | "Xor" | "Eq"
         | "Ne" | "Lt" | "Le" | "Gt" | "Ge" => 2,
@@ -81,6 +92,13 @@ pub(super) fn mechanism(name: &str, ty: &Type, values: &[Constant]) -> Evaluatio
     let Some(op) = primitive_suffix(name, ty) else {
         return Ok(None);
     };
+    if let Constant::Float(left) = values[0] {
+        return Ok(match ty {
+            Type::F32 => float(op, left as f32, values.get(1)),
+            Type::F64 => float(op, left, values.get(1)),
+            _ => None,
+        });
+    }
     if let Constant::Bool(a) = values[0] {
         if *ty != Type::Bool {
             return Ok(None);
@@ -147,6 +165,60 @@ pub(super) fn mechanism(name: &str, ty: &Type, values: &[Constant]) -> Evaluatio
         "Ge" => Constant::Bool(a >= b),
         _ => return Ok(None),
     }))
+}
+
+// Perform the operation at its actual precision, including F32 rounding.
+fn float<F>(op: &str, left: F, right: Option<&Constant>) -> Option<Constant>
+where
+    F: Copy
+        + PartialOrd
+        + std::ops::Neg<Output = F>
+        + std::ops::Add<Output = F>
+        + std::ops::Sub<Output = F>
+        + std::ops::Mul<Output = F>
+        + std::ops::Div<Output = F>
+        + std::ops::Rem<Output = F>,
+    f64: From<F>,
+    F: FloatOperand,
+{
+    if op == "Neg" {
+        return Some(Constant::Float(f64::from(-left)));
+    }
+    let Some(Constant::Float(right)) = right else {
+        return None;
+    };
+    let right = F::from_literal(*right);
+    let value = match op {
+        "Add" => left + right,
+        "Sub" => left - right,
+        "Mul" => left * right,
+        "Div" => left / right,
+        "Mod" => left % right,
+        "Eq" => return Some(Constant::Bool(left == right)),
+        "Ne" => return Some(Constant::Bool(left != right)),
+        "Lt" => return Some(Constant::Bool(left < right)),
+        "Le" => return Some(Constant::Bool(left <= right)),
+        "Gt" => return Some(Constant::Bool(left > right)),
+        "Ge" => return Some(Constant::Bool(left >= right)),
+        _ => return None,
+    };
+    Some(Constant::Float(f64::from(value)))
+}
+
+trait FloatOperand {
+    fn from_literal(value: f64) -> Self;
+}
+
+impl FloatOperand for f32 {
+    fn from_literal(value: f64) -> Self {
+        value as Self
+    }
+}
+
+impl FloatOperand for f64 {
+    fn from_literal(value: f64) -> Self {
+        value
+    }
 }
 
 pub(super) fn integer(intrinsic: IntegerIntrinsic, ty: &Type, a: i128, b: i128) -> Evaluation {

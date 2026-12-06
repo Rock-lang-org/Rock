@@ -105,9 +105,38 @@ pub struct ItemIndex {
     items: Vec<ItemRecord>,
     modules: Vec<ModuleRecord>,
     by_name: HashMap<String, Vec<DefId>>,
+    /// Every top-level `const` with the path of its module, so a const can be
+    /// evaluated on first use, before the collector reaches its module.
+    consts: HashMap<DefId, IndexedConst>,
+    impl_sources: HashMap<DefId, IndexedImpl>,
+}
+
+#[derive(Debug, Clone)]
+pub struct IndexedConst {
+    pub decl: ast::ConstDecl,
+    /// Crate-relative module path segments.
+    pub module_path: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct IndexedImpl {
+    pub(crate) decl: ast::Impl,
+    pub(crate) module_path: Vec<String>,
 }
 
 impl ItemIndex {
+    pub(crate) fn impl_sources(&self) -> impl Iterator<Item = (DefId, &IndexedImpl)> {
+        self.impl_sources.iter().map(|(id, source)| (*id, source))
+    }
+
+    pub fn indexed_const(&self, def_id: DefId) -> Option<&IndexedConst> {
+        self.consts.get(&def_id)
+    }
+
+    pub fn indexed_consts(&self) -> impl Iterator<Item = (DefId, &IndexedConst)> {
+        self.consts.iter().map(|(id, decl)| (*id, decl))
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -480,9 +509,28 @@ fn index_module_contents(
                 let Some((name, kind, name_span)) = item_name_and_kind(top_level) else {
                     continue;
                 };
+                let def_id = ids.fresh_def_id();
+                if let ast::TopLevel::ConstDecl(decl) = top_level {
+                    index.consts.insert(
+                        def_id,
+                        IndexedConst {
+                            decl: decl.clone(),
+                            module_path: module_path.clone(),
+                        },
+                    );
+                }
+                if let ast::TopLevel::Impl(decl) = top_level {
+                    index.impl_sources.insert(
+                        def_id,
+                        IndexedImpl {
+                            decl: decl.clone(),
+                            module_path: module_path.clone(),
+                        },
+                    );
+                }
 
                 index.push(ItemRecord {
-                    def_id: ids.fresh_def_id(),
+                    def_id,
                     module_id,
                     source: ItemSourceId {
                         module_id,
@@ -521,6 +569,12 @@ fn item_name_and_kind(top_level: &ast::TopLevel) -> Option<(String, ItemKind, cr
             func.name.name.clone(),
             ItemKind::Function,
             func.name.span.clone(),
+        )),
+        // A const is indexed as the zero-argument function it lowers to.
+        ast::TopLevel::ConstDecl(decl) => Some((
+            decl.name.name.clone(),
+            ItemKind::Function,
+            decl.name.span.clone(),
         )),
         ast::TopLevel::StructDecl(strukt) => Some((
             strukt.name.name.clone(),

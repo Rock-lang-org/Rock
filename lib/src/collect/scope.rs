@@ -35,6 +35,14 @@ pub struct DeclarationTypeVars {
 }
 
 impl DeclarationTypeVars {
+    /// The probe's fresh variables are confined to its own inference engine.
+    pub(crate) fn fork_for_probe(&self) -> Self {
+        Self {
+            next_var: IdGen::with_next_raw(self.next_raw()),
+            var_spans: self.var_spans.clone(),
+        }
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             next_var: IdGen::new(),

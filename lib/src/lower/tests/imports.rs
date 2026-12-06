@@ -305,6 +305,7 @@ fn lowerer_from_declarations_preserves_dependency_import_alias_ids() {
         .insert(dependency_id, "dep::answer".to_string());
 
     let decls = Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::new(),
         resolver,
@@ -349,6 +350,7 @@ fn lowerer_from_declarations_import_alias_lowers_to_resolved_function() {
         .insert(dependency_id, "dep::answer".to_string());
 
     let decls = Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::new(),
         resolver,
@@ -397,6 +399,7 @@ fn lowerer_from_declarations_extern_import_alias_lowers_to_resolved_extern() {
         .insert(dependency_id, "dep::puts".to_string());
 
     let decls = Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::new(),
         resolver,

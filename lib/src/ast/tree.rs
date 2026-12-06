@@ -63,6 +63,7 @@ pub enum TopLevel {
     EnumDecl(EnumDecl),
     Impl(Impl),
     NewType(ParseTypeInner, Vec<GenericParamDecl>, ParseType),
+    ConstDecl(ConstDecl),
 }
 
 impl TopLevel {
@@ -77,8 +78,89 @@ impl TopLevel {
             TopLevel::MacroInvoc(mi) => Some(&mi.name.name),
             TopLevel::FunctionSig(fs) => Some(&fs.name.name),
             TopLevel::NewType(nt, _, _) => Some(&nt.name),
+            TopLevel::ConstDecl(decl) => Some(&decl.name.name),
             _ => None,
         }
+    }
+}
+
+/// `const NAME: Type = value`, at the top level, in an impl or in a trait.
+///
+/// Later phases treat a const as a zero-argument function whose uses are
+/// replaced by its compile-time value, so the item system (ids, imports,
+/// exports, artifacts) needs no separate const namespace. `function_sig` and
+/// `function_decl` give that view; `value` is `None` only for a trait const
+/// without a default.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConstDecl {
+    pub name: Ident,
+    pub ty: ParseType,
+    pub value: Option<Expression>,
+    pub exported: bool,
+    /// The `const` keyword.
+    pub span: Span,
+}
+
+/// Whether an impl or trait member named `name` is a const.
+///
+/// Member functions are lowercase identifier tokens, so only consts, which
+/// the parser stores as members (see `ConstDecl`), start with an uppercase
+/// letter.
+pub fn is_const_member_name(name: &str) -> bool {
+    name.starts_with(|ch: char| ch.is_ascii_uppercase())
+}
+
+impl ConstDecl {
+    /// Rebuilds the const written as an impl or trait member from its stored
+    /// signature and optional body.
+    pub fn from_member(signature: &FunctionSig, body: Option<&FunctionDecl>) -> Option<Self> {
+        if !is_const_member_name(&signature.name.name) {
+            return None;
+        }
+        let value = match body {
+            Some(body) => match body.lambda.body.statements.as_slice() {
+                [Statement::Expression(value)] => Some(value.clone()),
+                _ => return None,
+            },
+            None => None,
+        };
+        Some(Self {
+            name: signature.name.clone(),
+            ty: signature.sig.clone(),
+            value,
+            exported: false,
+            span: signature.name.span.clone(),
+        })
+    }
+
+    pub fn function_sig(&self) -> FunctionSig {
+        FunctionSig {
+            name: self.name.clone(),
+            sig: self.ty.clone(),
+            where_clauses: Vec::new(),
+            self_receiver: None,
+            is_unsafe: false,
+            exported: self.exported,
+            link_name: None,
+        }
+    }
+
+    pub fn function_decl(&self) -> Option<FunctionDecl> {
+        let value = self.value.clone()?;
+        Some(FunctionDecl {
+            name: self.name.clone(),
+            lambda: LambdaDecl {
+                parameters: Vec::new(),
+                body: Block {
+                    statements: vec![Statement::Expression(value)],
+                },
+                arrow_kind: LambdaArrowKind::Normal,
+                span: self.name.span.clone(),
+            },
+            self_receiver: None,
+            is_unsafe: false,
+            exported: self.exported,
+        })
     }
 }
 

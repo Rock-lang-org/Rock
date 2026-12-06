@@ -99,6 +99,7 @@ fn lowerer_from_declarations_populates_item_store() {
         .item_names_by_id
         .insert(function_id, "answer".to_string());
     let decls = Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::default(),
         resolver,
@@ -139,6 +140,7 @@ fn lowerer_items_are_keyed_by_declaration_ids_not_map_names() {
         .item_names_by_id
         .insert(function_id, "answer".to_string());
     let decls = Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::default(),
         resolver,
@@ -182,6 +184,7 @@ fn function_mutation_uses_resolved_id_when_alias_and_display_name_differ() {
         .import_aliases
         .insert("answer".to_string(), function_id);
     let decls = Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::default(),
         resolver,
@@ -409,6 +412,7 @@ fn lowerer_from_declarations_resumes_collection_type_var_allocator() {
         Type::TypeVar(crate::ids::TypeVarId(1))
     );
     let decls = Declarations {
+        consts: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::default(),
         resolver: ResolverTables::default(),
