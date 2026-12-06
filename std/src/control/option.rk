@@ -1,6 +1,8 @@
 // Option T - represents an optional value (Some or None)
 
 > std::show::Show
+> std::cmp::eq::PartialEq
+> std::cmp::eq::Eq
 > std::string::owned::String
 > std::control::result::Result
 > std::control::control_flow::ControlFlow
@@ -165,3 +167,15 @@ impl Show for Option T where T: Show
                 body.concat (String::from ")")
             Option::None =>
                 String::from "None"
+
+// Equal when both are `None`, or both are `Some` with equal values.
+impl PartialEq for Option T where T: PartialEq
+    @== = other ->
+        match self
+            Option::Some value =>
+                match other
+                    Option::Some other_value => *value == *other_value
+                    Option::None => false
+            Option::None => other.is_none!
+
+impl Eq for Option T where T: Eq

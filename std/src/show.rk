@@ -63,6 +63,9 @@ impl Show for Bool
 impl Show for ()
     @show = -> String::from "()"
 
+impl Show for &T where T: Show
+    @show = -> (**self).show!
+
 impl Show for String
     @show = -> self.clone!
 

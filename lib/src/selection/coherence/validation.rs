@@ -177,6 +177,13 @@ pub(crate) fn validate_coherence_with_ids<'a>(
         trait_args.insert(imp.id, args);
     }
 
+    let mut impls_by_trait = HashMap::<DefId, Vec<&HirImpl>>::new();
+    for imp in &impls {
+        if let Some(trait_id) = imp.trait_id {
+            impls_by_trait.entry(trait_id).or_default().push(imp);
+        }
+    }
+
     #[derive(Default)]
     struct Candidates<'a> {
         all: Vec<&'a HirImpl>,
@@ -223,6 +230,12 @@ pub(crate) fn validate_coherence_with_ids<'a>(
             {
                 continue;
             }
+            let witness = unifier.witness();
+            if [left, right].into_iter().any(|imp| {
+                own_bound_rules_out(imp, trait_id, &witness, &trait_by_id, &impls_by_trait)
+            }) {
+                continue;
+            }
             diagnostics.push(CoherenceError {
                 impl_id: left.id,
                 kind: CoherenceErrorKind::Overlapping {
@@ -231,7 +244,7 @@ pub(crate) fn validate_coherence_with_ids<'a>(
                     trait_id,
                     left_target: left_target.clone(),
                     right_target: right_target.clone(),
-                    witness: unifier.witness(),
+                    witness,
                 },
             });
         }
@@ -245,4 +258,53 @@ pub(crate) fn validate_coherence_with_ids<'a>(
     diagnostics.sort_by_key(coherence_error_sort_key);
     diagnostics.dedup();
     diagnostics
+}
+
+/// Whether `imp` requires `Param: Trait` of its own trait for a parameter the
+/// overlap witness binds to a local-or-upstream struct or enum with no impl of
+/// that trait, as `impl Show for &T where T: Show` against
+/// `impl Show for &Celsius` when `Celsius` is not `Show`.
+///
+/// Every impl of a trait for a nominal type lives in the type's crate or the
+/// trait's crate, and both are visible here, so this negative reasoning stays
+/// valid downstream. It is limited to the impl's own trait and to traits with
+/// methods, leaving structurally satisfied marker traits alone.
+fn own_bound_rules_out(
+    imp: &HirImpl,
+    trait_id: DefId,
+    witness: &[CoherenceWitnessBinding],
+    traits: &HashMap<DefId, &HirTrait>,
+    impls_by_trait: &HashMap<DefId, Vec<&HirImpl>>,
+) -> bool {
+    let has_methods = traits
+        .get(&trait_id)
+        .is_some_and(|trait_def| !trait_def.methods.is_empty() || !trait_def.signatures.is_empty());
+    if !has_methods {
+        return false;
+    }
+    imp.bounds.iter().any(|(param, bounds)| {
+        if !bounds.iter().any(|bound| bound.trait_id == trait_id) {
+            return false;
+        }
+        let Some(binding) = witness.iter().find(|binding| binding.parameter == *param) else {
+            return false;
+        };
+        let ty = &binding.value;
+        let mut generics = HashSet::new();
+        ty.collect_generic_params(&mut generics);
+        if !generics.is_empty() || !matches!(ty, Type::Struct { .. } | Type::Enum { .. }) {
+            return false;
+        }
+        !impls_by_trait
+            .get(&trait_id)
+            .into_iter()
+            .flatten()
+            .any(|candidate| match &candidate.receiver_pattern {
+                HirImplReceiverPattern::Exact(pattern) => {
+                    crate::selection::type_pattern_matches(pattern, ty, &mut HashMap::new())
+                }
+                // Constructor and slice targets: assume they may apply.
+                _ => true,
+            })
+    })
 }

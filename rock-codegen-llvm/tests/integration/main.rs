@@ -64,6 +64,7 @@ mod thread_capture_diagnostics;
 mod threads_sync;
 mod trait_bounds;
 mod trait_dispatch;
+mod tuples;
 mod try_protocol;
 mod type_checking;
 mod unsafe_callables;

@@ -37,6 +37,39 @@ fn canonical_nominal_receiver_pattern_matches_concrete_argument() {
 }
 
 #[test]
+fn blanket_reference_pattern_matches_only_reference_receivers() {
+    let param = GenericParamId {
+        owner: def_id(80),
+        index: 0,
+    };
+    let blanket = HirImplReceiverPattern::Exact(Type::Reference {
+        mutable: false,
+        inner: Box::new(Type::Generic(param)),
+    });
+    let borrowed = Type::Reference {
+        mutable: false,
+        inner: Box::new(Type::I64),
+    };
+
+    assert_eq!(
+        receiver_pattern_substitution(&blanket, &borrowed),
+        Some(HashMap::from([(param, Type::I64)])),
+    );
+    assert_eq!(receiver_pattern_substitution(&blanket, &Type::I64), None);
+    assert_eq!(
+        receiver_pattern_substitution(&blanket, &Type::Generic(param)),
+        None
+    );
+
+    // A concrete reference pattern still serves its referent.
+    let str_ref = HirImplReceiverPattern::Exact(Type::Reference {
+        mutable: false,
+        inner: Box::new(Type::Str),
+    });
+    assert!(receiver_pattern_substitution(&str_ref, &Type::Str).is_some());
+}
+
+#[test]
 fn ordinary_receiver_mismatches_do_not_visit_the_impl_registry() {
     let nominal = |id, args| Type::Struct {
         id: def_id(id),
