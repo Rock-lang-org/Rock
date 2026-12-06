@@ -81,6 +81,35 @@ impl Lowerer {
         self.trait_by_name(owner_name).cloned()
     }
 
+    /// Whether `trait_id` declares `member_name` as a static member of a
+    /// trait over plain types, so `Owner::Trait::member` can name it on any
+    /// owner and leave the impl to the trait obligation. Constructor traits
+    /// keep their own target selection.
+    fn trait_declares_static_member_on_types(
+        &self,
+        trait_id: crate::ids::DefId,
+        member_name: &str,
+    ) -> bool {
+        let Some(trait_def) = self.trait_by_id(trait_id) else {
+            return false;
+        };
+        let over_types = trait_def
+            .target
+            .as_ref()
+            .is_none_or(|target| matches!(target.kind, crate::type_services::kind::Kind::Type));
+        // Mirrors the candidate selection below, which falls back to the
+        // signature when the defined member is not static.
+        let declared_static = trait_def
+            .methods
+            .get(member_name)
+            .is_some_and(|method| !method.is_method)
+            || trait_def
+                .signatures
+                .get(member_name)
+                .is_some_and(|signature| signature.self_receiver.is_none());
+        over_types && declared_static
+    }
+
     fn resolve_static_bound_member_path(
         &mut self,
         owner_name: &str,
@@ -153,6 +182,12 @@ impl Lowerer {
                     .filter_map(|imp| imp.trait_id)
                     .filter(|id| required_trait_id.is_none_or(|required| required == *id))
                     .collect::<Vec<_>>();
+                // `I64::Trait::member` names its trait, so it resolves to that
+                // member even when no impl applies: the solver then reports the
+                // missing impl on the path instead of leaving it unresolved.
+                trait_ids.extend(required_trait_id.filter(|required| {
+                    self.trait_declares_static_member_on_types(*required, method_name)
+                }));
                 trait_ids.sort();
                 trait_ids.dedup();
                 let [trait_id] = trait_ids.as_slice() else {
@@ -219,7 +254,13 @@ impl Lowerer {
                 let trait_id = if let Some(required) = required_trait_id {
                     // `Owner::Trait::member` names its trait, so inherent
                     // functions and other traits' members do not compete.
-                    if !matching_traits.contains(&Some(required)) {
+                    // Whether an impl (blanket ones included) applies to the
+                    // owner is the trait obligation recorded below, so a
+                    // missing impl is reported on the path rather than leaving
+                    // it unresolved.
+                    if !matching_traits.contains(&Some(required))
+                        && !self.trait_declares_static_member_on_types(required, method_name)
+                    {
                         return Ok(None);
                     }
                     required
