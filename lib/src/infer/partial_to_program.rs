@@ -89,6 +89,10 @@ pub(super) fn hir_program_from_partial(
         inference_scc_order: _,
         source_map,
         body_slots: _,
+        // Taken by the caller before the program is built.
+        consts: _,
+        const_ids: _,
+        const_length_uses: _,
     } = hir;
 
     let names = hir_name_tables(

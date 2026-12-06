@@ -97,6 +97,8 @@ pub enum HirExprKindFor<P: HirPhase> {
     /// Const generic parameter (`N: usize`) read as a value; monomorphization rewrites it to
     /// an `IntLiteral` of the concrete length.
     ConstParam(crate::types::GenericParamId),
+    /// Reference to a `const` item, materialized to its compile-time value during inference.
+    Const(DefId),
     /// Float literal
     FloatLiteral(f64),
     /// Bool literal
@@ -293,6 +295,8 @@ pub enum HirPattern {
     Struct(String, Option<DefId>, Vec<Type>, Vec<HirStructPatternField>),
     /// Enum variant pattern
     Enum(String, String, Option<HirVariantLocation>, Vec<HirPattern>),
+    /// Reference to a `const` item in a pattern, materialized during inference.
+    Const(DefId),
     /// Or pattern (not yet used)
     Or(Vec<HirPattern>),
 }

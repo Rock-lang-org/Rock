@@ -50,6 +50,8 @@ pub struct ResolvedHirProgram {
     pub source_map: crate::source_map::SemanticSourceMap,
     pub(crate) normalization_env: TypeNormalizationEnv,
     pub(crate) constant_arithmetic: HashMap<DefId, constants::ArithmeticSummary>,
+    /// Every const's value by the const's id; current-crate entries export.
+    pub consts: HashMap<DefId, crate::hir::HirConst>,
 }
 
 impl ResolvedHirProgram {
@@ -96,6 +98,7 @@ impl ResolvedHirProgram {
             source_map,
             normalization_env,
             constant_arithmetic,
+            consts: HashMap::new(),
         }
     }
 
@@ -151,6 +154,13 @@ pub struct PartialHir {
     pub source_map: crate::source_map::SemanticSourceMap,
     /// Cached `DefId` lookup of the declaration owning each body.
     pub(crate) body_slots: BodySlotIndex,
+    /// Pre-evaluated dependency const values; current-crate consts are added
+    /// during inference and exported in artifacts.
+    pub consts: HashMap<DefId, crate::hir::HirConst>,
+    /// Current-crate `const` item IDs to evaluate during inference.
+    pub const_ids: HashSet<DefId>,
+    /// First type-position use span for each const used as a length or const generic arg.
+    pub const_length_uses: HashMap<DefId, crate::lexer::Span>,
 }
 
 #[cfg(test)]

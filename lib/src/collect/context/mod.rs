@@ -66,6 +66,8 @@ pub(crate) struct CollectContext {
     explicit_imports: HashMap<String, Option<VariantAlias>>,
     /// Where-clause bounds of the header being lowered, for `T::Assoc`.
     pub(crate) projection_bounds: crate::hir::HirGenericBounds,
+    /// `const` items: their sources and, once evaluated, their values.
+    pub(crate) consts: crate::collect::consts::ConstTable,
 }
 
 /// A variant import whose variant name is checked after collection.
@@ -96,6 +98,12 @@ pub(crate) struct LocalCollection {
     pub(crate) language_items: LanguageItems<DefId>,
     pub(crate) resolver: ResolverTables,
     pub(crate) errors: Vec<ResolveError>,
+    /// Pre-evaluated dependency const values, by item id.
+    pub(crate) consts: HashMap<DefId, crate::hir::HirConst>,
+    /// Current-crate const item IDs (evaluated later in `infer`).
+    pub(crate) const_ids: HashSet<DefId>,
+    /// First type-position use span for each const used as a length or const generic arg.
+    pub(crate) const_length_uses: HashMap<DefId, crate::lexer::Span>,
 }
 
 impl CollectContext {
@@ -127,6 +135,7 @@ impl CollectContext {
             pending_variant_imports: Vec::new(),
             explicit_imports: HashMap::new(),
             projection_bounds: crate::hir::HirGenericBounds::new(),
+            consts: Default::default(),
         }
     }
 
@@ -201,7 +210,9 @@ impl CollectContext {
             pending_variant_imports: _,
             explicit_imports: _,
             projection_bounds: _,
+            consts,
         } = self;
+        let (consts, const_ids, const_length_uses) = consts.into_parts();
         let (loaded_module_paths, module_file_cache) = modules.into_registry_and_cache();
         let ResolverNameTables {
             canonical_import_aliases,
@@ -248,6 +259,9 @@ impl CollectContext {
             language_items,
             resolver,
             errors,
+            consts,
+            const_ids,
+            const_length_uses,
         }
     }
 

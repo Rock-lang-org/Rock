@@ -22,6 +22,7 @@ use rock_lib::Config;
 mod std_cache_key;
 use std_cache_key::{std_cache_compiler_stamp, std_cache_key};
 
+mod const_items;
 mod generic_bodies;
 mod harness;
 mod inline_bodies;

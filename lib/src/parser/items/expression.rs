@@ -337,6 +337,22 @@ pub fn primary_expr(stream: Input) -> IResult<PrimaryExpr> {
                         IdentOrType::Ident(i) => i.name.clone(),
                     })
                     .unwrap_or_else(|| "Type".to_string());
+                // A SCREAMING_CASE name may be a const, whose fields and
+                // methods are read with a dot like any value's.
+                if type_name
+                    .rsplit("::")
+                    .next()
+                    .is_some_and(super::is_const_name)
+                {
+                    return Ok((
+                        stream,
+                        PrimaryExpr {
+                            operand,
+                            secondaries: Some(secondaries_vec),
+                            type_annotation,
+                        },
+                    ));
+                }
                 return Err(ParseError::HardError(
                     format!(
                         "Use '{}::{}' instead of '{}.{}' for associated function calls",

@@ -14,6 +14,9 @@ impl SerializedHirExprKind {
         Ok(match value {
             crate::hir::HirExprKindFor::IntLiteral(value) => Self::IntLiteral(*value),
             crate::hir::HirExprKindFor::ConstParam(param) => Self::ConstParam(*param),
+            crate::hir::HirExprKindFor::Const(id) => {
+                return Err(format!("unevaluated const expression {id:?} cannot be serialized"))
+            }
             crate::hir::HirExprKindFor::FloatLiteral(value) => Self::FloatLiteral(*value),
             crate::hir::HirExprKindFor::BoolLiteral(value) => Self::BoolLiteral(*value),
             crate::hir::HirExprKindFor::StringLiteral(value) => Self::StringLiteral(value.clone()),

@@ -38,6 +38,37 @@ impl Lowerer {
             }
         }
         let segments = path_names(&inst.name.path);
+        // A SCREAMING_CASE name parses like a unit struct; it may be a const
+        // (`EMPTY`, `limits::MAX_LEN`, `Meters::UNIT`, `T::MAX`), which is a
+        // value path. Avoid intercepting qualified enum variants or unit
+        // structs whose names happen to be SCREAMING_CASE.
+        let is_qualified_const_candidate = segments.len() >= 2
+            && segments
+                .last()
+                .is_some_and(|name| crate::parser::is_const_name(name))
+            && crate::lower::resolution::LowerResolutionContext::new(self)
+                .resolve_enum_variant_path(&segments)
+                .is_none()
+            && crate::lower::resolution::LowerResolutionContext::new(self)
+                .resolve_struct_literal_path(&segments)
+                .structure
+                .is_none();
+        if inst.fields.is_empty()
+            && (self.const_for_value_path(&segments).is_some() || is_qualified_const_candidate)
+        {
+            // `Owner::NAME` may have parsed as one associated-type segment.
+            let path = segments
+                .iter()
+                .map(|name| {
+                    ast::IdentOrType::Type(ast::ParseType::Type(ast::ParseTypeInner {
+                        name: name.clone(),
+                        generics: Vec::new(),
+                        span: span.clone(),
+                    }))
+                })
+                .collect();
+            return self.lower_identifier_path(&ast::IdentifierPath { path });
+        }
         self.record_path_head_reference(&inst.name.path);
 
         let struct_resolution = crate::lower::resolution::LowerResolutionContext::new(self)

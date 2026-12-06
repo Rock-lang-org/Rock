@@ -27,6 +27,8 @@ pub struct ArtifactCrateInterface {
     pub externs: BTreeMap<DefId, ProductExternInterface>,
     pub effective_trait_methods: BTreeMap<(DefId, DefId), DefId>,
     pub infix_precedence: BTreeMap<String, crate::artifact::ProductInfixOperator>,
+    /// Evaluated `const` values by the const's item id.
+    pub consts: BTreeMap<DefId, crate::hir::HirConst>,
 }
 
 impl ArtifactCrateInterface {

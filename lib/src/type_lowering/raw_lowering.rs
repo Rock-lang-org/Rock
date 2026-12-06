@@ -135,6 +135,22 @@ impl TypeLowerer {
                     Type::Error
                 }
             },
+            ast::ParseType::Associated { base, member }
+                if expected == Some(&Kind::Usize) && crate::parser::is_const_name(&member.name) =>
+            {
+                context.push_type_error(
+                    format!(
+                        "an associated const such as '{}::{}' cannot be a const generic argument; only const items and const generic parameters can",
+                        base.name, member.name
+                    ),
+                    crate::lexer::Span::new(
+                        base.span.file_path.clone(),
+                        base.span.start,
+                        member.span.end,
+                    ),
+                );
+                Type::Error
+            }
             ast::ParseType::Associated { base, member } => {
                 let base_ty = Self::lower_inner_raw(context, base, false, env, binders, holes);
                 if base.name != "Self" {
@@ -253,8 +269,20 @@ impl TypeLowerer {
                 let inner_ty = Self::lower_raw(context, inner, false, env, binders, value, holes);
                 let len = match len {
                     ast::ParseArrayLen::Literal(n) => crate::types::ArrayLen::Value(*n),
-                    ast::ParseArrayLen::Param(ident) => {
-                        match context.const_generic_for_name(&ident.name, ident.span.clone()) {
+                    ast::ParseArrayLen::Param(ident) => match context
+                        .const_item_length(&ident.name, ident.span.clone())
+                    {
+                        Some(super::ConstLength::Value(length)) => {
+                            crate::types::ArrayLen::Value(length)
+                        }
+                        Some(super::ConstLength::Const(id)) => crate::types::ArrayLen::Const(id),
+                        Some(super::ConstLength::Invalid(message)) => {
+                            context.push_type_error(message, ident.span.clone());
+                            crate::types::ArrayLen::Error
+                        }
+                        None => match context
+                            .const_generic_for_name(&ident.name, ident.span.clone())
+                        {
                             Some(param) => crate::types::ArrayLen::Param(param),
                             None => {
                                 context.push_type_error(
@@ -266,8 +294,8 @@ impl TypeLowerer {
                                 );
                                 crate::types::ArrayLen::Error
                             }
-                        }
-                    }
+                        },
+                    },
                 };
                 Type::Array(Box::new(inner_ty), len)
             }
@@ -409,6 +437,20 @@ impl TypeLowerer {
                                 id: enum_def.id,
                                 flavor: NominalTypeKind::Enum,
                             }
+                        }
+                    }
+                } else if let Some(length) = generics
+                    .is_empty()
+                    .then(|| context.const_item_length(name, inner.span.clone()))
+                    .flatten()
+                {
+                    // A const used as a const generic argument: `Buffer T, CAPACITY`.
+                    match length {
+                        super::ConstLength::Value(length) => Type::ConstValue(length),
+                        super::ConstLength::Const(id) => Type::ConstItem(id),
+                        super::ConstLength::Invalid(message) => {
+                            context.push_type_error(message, inner.span.clone());
+                            Type::Error
                         }
                     }
                 } else {

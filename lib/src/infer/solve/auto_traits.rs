@@ -204,6 +204,7 @@ pub(super) fn auto_trait_satisfied<P: HirPhase>(
         | Type::Lambda { .. }
         | Type::BoundVar { .. }
         | Type::ConstValue(_)
+        | Type::ConstItem(_)
         | Type::Error => false,
     };
     visiting.remove(ty);
@@ -244,6 +245,7 @@ pub(super) fn type_is_sized(ty: &Type) -> bool {
         | Type::Lambda { .. }
         | Type::BoundVar { .. }
         | Type::ConstValue(_)
+        | Type::ConstItem(_)
         | Type::Error => false,
     }
 }

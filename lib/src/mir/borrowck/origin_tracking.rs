@@ -495,6 +495,7 @@ fn type_id_tracks_origin_for_structural_type(
         | Type::Never
         | Type::Pointer(_)
         | Type::ConstValue(_)
+        | Type::ConstItem(_)
         | Type::Error => false,
     }
 }

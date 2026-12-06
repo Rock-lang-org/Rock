@@ -145,6 +145,9 @@ impl InferenceEngine {
             (Type::Slice(a), Type::Slice(b)) | (Type::Pointer(a), Type::Pointer(b)) => {
                 Self::same_unification_shape(a, b)
             }
+            (Type::ConstItem(_), Type::ConstValue(_))
+            | (Type::ConstValue(_), Type::ConstItem(_))
+            | (Type::ConstItem(_), Type::ConstItem(_)) => true,
             (Type::Array(a, a_len), Type::Array(b, b_len)) => {
                 // `unify_invariant` unifies both directions before this check, so a
                 // length variable is either bound (and resolved to a value) or shared
@@ -152,7 +155,9 @@ impl InferenceEngine {
                 // different concrete lengths: `Value(2)` vs `Value(3)` still fails.
                 (a_len == b_len
                     || matches!(a_len, crate::types::ArrayLen::Var(_))
-                    || matches!(b_len, crate::types::ArrayLen::Var(_)))
+                    || matches!(b_len, crate::types::ArrayLen::Var(_))
+                    || matches!(a_len, crate::types::ArrayLen::Const(_))
+                    || matches!(b_len, crate::types::ArrayLen::Const(_)))
                     && Self::same_unification_shape(a, b)
             }
             (Type::Tuple(a), Type::Tuple(b)) => {

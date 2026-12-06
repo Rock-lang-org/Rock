@@ -148,6 +148,22 @@ impl Analysis {
     }
 
     fn definition_hover(&self, id: DefId) -> Option<(String, HoverKind)> {
+        if let Some(constant) = self.hir.consts.get(&id) {
+            let name = self
+                .hir
+                .resolver
+                .canonical_name(id)
+                .or_else(|| self.function(id).map(|function| function.name.as_str()))?;
+            return Some((
+                format!(
+                    "const {}: {} = {}",
+                    crate::type_services::display::short_item_name(name),
+                    self.hir.display_type(&constant.ty),
+                    constant.value.display(&constant.ty),
+                ),
+                HoverKind::Variable,
+            ));
+        }
         if let Some(signature) = self.function_signature(id) {
             return Some((signature.label, HoverKind::Function));
         }
@@ -786,6 +802,7 @@ fn visit_expr_children(expr: &AcceptedHirExpr, visit: &mut impl FnMut(HirChild<'
         HirExprKindFor::Lambda { body, .. } => visit(HirChild::Block(body)),
         HirExprKindFor::IntLiteral(_)
         | HirExprKindFor::ConstParam(_)
+        | HirExprKindFor::Const(_)
         | HirExprKindFor::FloatLiteral(_)
         | HirExprKindFor::BoolLiteral(_)
         | HirExprKindFor::StringLiteral(_)

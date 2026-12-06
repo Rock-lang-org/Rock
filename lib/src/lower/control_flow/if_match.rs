@@ -581,7 +581,10 @@ impl Lowerer {
                     );
                 }
             }
-            HirPattern::Wildcard | HirPattern::Binding { .. } | HirPattern::Literal(_) => {}
+            HirPattern::Wildcard
+            | HirPattern::Binding { .. }
+            | HirPattern::Literal(_)
+            | HirPattern::Const(_) => {}
         }
     }
 
@@ -628,6 +631,7 @@ impl Lowerer {
             HirPattern::Deref(inner) => Self::enum_payload_pattern_has_unsupported_literal(inner),
             HirPattern::Wildcard
             | HirPattern::Binding { .. }
+            | HirPattern::Const(_)
             | HirPattern::Literal(
                 HirLiteralPattern::Int(_) | HirLiteralPattern::Bool(_) | HirLiteralPattern::Char(_),
             ) => false,
@@ -649,7 +653,7 @@ impl Lowerer {
                 .any(|field| Self::pattern_binds_payload(&field.pattern)),
             HirPattern::Enum(_, _, _, fields) => fields.iter().any(Self::pattern_binds_payload),
             HirPattern::Deref(inner) => Self::pattern_binds_payload(inner),
-            HirPattern::Wildcard | HirPattern::Literal(_) => false,
+            HirPattern::Wildcard | HirPattern::Literal(_) | HirPattern::Const(_) => false,
         }
     }
 }

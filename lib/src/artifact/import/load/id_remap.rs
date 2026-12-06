@@ -52,6 +52,38 @@ fn remap_function_interface_id_mut(
     Ok(())
 }
 
+pub(super) fn remap_const_ids(
+    mut value: crate::hir::HirConst,
+    remap: &ProductIdentityRemap,
+    type_validator: &ProductNominalTypeValidator,
+) -> Result<crate::hir::HirConst, String> {
+    fn remap_value(
+        value: &mut crate::hir::ConstValue,
+        remap: &ProductIdentityRemap,
+        type_validator: &ProductNominalTypeValidator,
+    ) -> Result<(), String> {
+        match value {
+            crate::hir::ConstValue::Struct { id, fields, .. } => {
+                *id = remap.def_id(ProductDefId::from(*id))?;
+                for field in fields {
+                    remap_type_def_ids(&mut field.ty, remap, type_validator)?;
+                    remap_value(&mut field.value, remap, type_validator)?;
+                }
+            }
+            crate::hir::ConstValue::Tuple(values) | crate::hir::ConstValue::Array(values) => {
+                for value in values {
+                    remap_value(value, remap, type_validator)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+    remap_type_def_ids(&mut value.ty, remap, type_validator)?;
+    remap_value(&mut value.value, remap, type_validator)?;
+    Ok(value)
+}
+
 pub(super) fn remap_struct_interface_id(
     mut strukt: ProductStructInterface,
     id: ProductDefId,

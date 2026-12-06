@@ -109,7 +109,10 @@ pub(crate) fn collect_pattern_type_ids(
         HirPattern::Deref(inner) => {
             collect_pattern_type_ids(owner, inner, child_path(&path, 0), context, ids);
         }
-        HirPattern::Wildcard | HirPattern::Binding { .. } | HirPattern::Literal(_) => {}
+        HirPattern::Wildcard
+        | HirPattern::Binding { .. }
+        | HirPattern::Literal(_)
+        | HirPattern::Const(_) => {}
     }
 }
 
@@ -475,6 +478,7 @@ fn collect_expr<P: HirPhase>(
         }
         HirExprKind::IntLiteral(_)
         | HirExprKind::ConstParam(_)
+        | HirExprKind::Const(_)
         | HirExprKind::FloatLiteral(_)
         | HirExprKind::BoolLiteral(_)
         | HirExprKind::StringLiteral(_)

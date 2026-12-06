@@ -106,8 +106,19 @@ impl Lowerer {
 
                 // Now lower function bodies (after impl methods are resolved)
                 for (ordinal, top_level) in module.top_levels.iter().enumerate() {
-                    let ast::TopLevel::FunctionDecl(fd) = top_level else {
-                        continue;
+                    // A const's initializer is type-checked as the body of
+                    // the zero-argument function the const is.
+                    let const_body;
+                    let fd = match top_level {
+                        ast::TopLevel::FunctionDecl(fd) => fd,
+                        ast::TopLevel::ConstDecl(decl) => {
+                            let Some(body) = decl.function_decl() else {
+                                continue;
+                            };
+                            const_body = body;
+                            &const_body
+                        }
+                        _ => continue,
                     };
                     let Some(record) = lowerer.env.item_index.item_at_source(module_id, ordinal)
                     else {

@@ -96,6 +96,7 @@ impl HirPhase for AcceptedHir {
 pub(crate) mod accepted;
 mod accepted_program;
 mod codegen_concrete;
+mod const_value;
 mod definition_indexes;
 mod definitions;
 mod expr;
@@ -114,6 +115,7 @@ pub use accepted::{
     AcceptedHirTrait,
 };
 pub use codegen_concrete::hir_function_is_codegen_concrete;
+pub use const_value::{ConstField, ConstValue, HirConst};
 pub(crate) use codegen_concrete::{
     function_is_object_provided_candidate, function_requires_downstream_specialization,
     impl_requires_downstream_specialization,

@@ -16,6 +16,7 @@ impl Lowerer {
         matches!(
             kind,
             HirExprKind::Var(_)
+                | HirExprKind::Const(_)
                 | HirExprKind::FieldAccess(_, _, _)
                 // Place produced by dereferencing a reference, such as the
                 // result of an index operation on a nested array.

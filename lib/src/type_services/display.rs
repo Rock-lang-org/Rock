@@ -195,11 +195,13 @@ pub fn write_type(ty: &Type, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Type::Unit => write!(f, "()"),
         Type::Never => write!(f, "!"),
         Type::ConstValue(n) => write!(f, "{n}"),
+        Type::ConstItem(id) => write!(f, "const#{}::{}", id.crate_id.0, id.local.0),
         Type::Slice(inner) => write!(f, "[{}]", display_type(inner)),
         Type::Array(inner, len) => {
             write!(f, "[{}; ", display_type(inner))?;
             match len {
                 ArrayLen::Value(n) => write!(f, "{n}")?,
+                ArrayLen::Const(id) => write!(f, "const#{}::{}", id.crate_id.0, id.local.0)?,
                 ArrayLen::Param(param) => write!(
                     f,
                     "generic#{}::{}.{}",
@@ -356,6 +358,7 @@ fn write_user_type(
         Type::Unit => write!(f, "()"),
         Type::Never => write!(f, "!"),
         Type::ConstValue(n) => write!(f, "{n}"),
+        Type::ConstItem(_) => write!(f, "_"),
         Type::Slice(inner) => {
             write!(f, "[")?;
             write_user_type(inner, context, f)?;
@@ -375,7 +378,10 @@ fn write_user_type(
                         .map(String::as_str)
                         .unwrap_or("_")
                 ),
-                ArrayLen::Var(_) | ArrayLen::Bound { .. } | ArrayLen::Error => write!(f, "; _]"),
+                ArrayLen::Var(_)
+                | ArrayLen::Const(_)
+                | ArrayLen::Bound { .. }
+                | ArrayLen::Error => write!(f, "; _]"),
             }
         }
         Type::Tuple(elements) => {

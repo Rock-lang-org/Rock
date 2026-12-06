@@ -37,7 +37,7 @@ The top-level shape is:
 
 ```text
 PROGRAM ::= TOP_LEVEL_ITEM*
-TOP_LEVEL_ITEM ::= IMPORT | MODULE | EXPORT | TYPE_DECLARATION | TRAIT_DECLARATION | IMPLEMENTATION | FUNCTION_DECLARATION | EXTERN_DECLARATION | MACRO_DECLARATION | OPERATOR_DECLARATION
+TOP_LEVEL_ITEM ::= IMPORT | MODULE | EXPORT | TYPE_DECLARATION | TRAIT_DECLARATION | IMPLEMENTATION | FUNCTION_DECLARATION | CONST_ITEM | EXTERN_DECLARATION | MACRO_DECLARATION | OPERATOR_DECLARATION
 ```
 
 ## Layout and comments
@@ -79,7 +79,7 @@ start with an uppercase letter, while functions and bindings conventionally
 start with a lowercase letter. The lexer reserves the following keywords:
 
 ```text
-KEYWORD ::= "struct" | "enum" | "trait" | "impl" | "if" | "then" | "else" | "for" | "in" | "while" | "loop" | "macro" | "mod" | "extern" | "match" | "unsafe" | "infix" | "return" | "continue" | "break" | "type" | "mut" | "where" | "as" | "do" | "true" | "false"
+KEYWORD ::= "struct" | "enum" | "trait" | "impl" | "if" | "then" | "else" | "for" | "in" | "while" | "loop" | "macro" | "mod" | "extern" | "match" | "unsafe" | "infix" | "return" | "continue" | "break" | "type" | "mut" | "where" | "as" | "do" | "true" | "false" | "const"
 ```
 
 Declaration punctuation has its own meaning:
@@ -88,6 +88,19 @@ Declaration punctuation has its own meaning:
 - `>` imports a path.
 - `@`, `^@`, and `~@` describe shared, mutable, and consuming receivers.
 - `%name` invokes a macro and `$name` names a macro fragment.
+
+## Constants
+
+```text
+CONST_ITEM ::= "<"? "const" CONST_NAME ":" TYPE "=" EXPRESSION
+IMPL_CONST ::= "const" CONST_NAME ":" TYPE "=" EXPRESSION
+TRAIT_CONST ::= "const" CONST_NAME ":" TYPE ("=" EXPRESSION)?
+```
+
+`CONST_NAME` is a `SCREAMING_CASE` name of at least two characters. The
+initializer is evaluated at compile time. See
+[Constants](../language/bindings.md#constants) for permitted expressions and
+where consts can be used.
 
 ## Literals
 

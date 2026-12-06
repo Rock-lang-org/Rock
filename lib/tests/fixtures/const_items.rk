@@ -1,0 +1,17 @@
+< const CAPACITY: U64 = 4
+const OTHER_SIZE: U64 = CAPACITY + 1
+
+trait Limits
+    const SIZE: U64 = CAPACITY
+
+struct Buffer
+    < data: [U8; CAPACITY]
+
+impl Limits for Buffer
+    const SIZE: U64 = OTHER_SIZE
+
+main = !->
+    size = Buffer::SIZE
+    match size
+        OTHER_SIZE => %println "default"
+        _ => %println size

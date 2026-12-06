@@ -160,6 +160,60 @@ main = !->
 
 A `!->` body evaluates every statement, including its trailing expression, then discards the trailing value and returns `()` automatically. Use an ordinary `->` body when the trailing value should become the function result.
 
+## Constants
+
+Use `const NAME: Type = value` for a named value computed at compile time.
+Const names use `SCREAMING_CASE` and contain at least two characters. For
+example, `BUFFER_SIZE` is a const name; `N` is reserved for implicit generic
+parameters. Prefix a top-level declaration with `<` to export it.
+
+An initializer can contain literals, arithmetic and bitwise operators,
+casts, other constants, and struct, tuple, or array literals of those values.
+The compiler rejects runtime calls and integer overflow in an initializer.
+Use a const by name, without `!`. Each use supplies the value; the const
+item itself has no address.
+
+```rock
+< const CAPACITY: U64 = 2 * 4
+const EMPTY: U8 = 255
+
+describe: U8 -> &Str
+describe = tag ->
+    match tag
+        EMPTY => "empty"
+        _ => "filled"
+
+main = !->
+    tags: [U8; CAPACITY] = [EMPTY; CAPACITY]
+    %println (describe tags[0])
+```
+
+In a match pattern, a const matches its value. A plain const item whose
+value is a non-negative integer can also be an array length or a const
+generic argument.
+
+An impl can define an associated const, and a trait can require one or
+provide a default. In expressions, use `Type::NAME` or `T::NAME` when the
+generic parameter `T` has the appropriate trait bound. Associated consts
+cannot be used in array lengths or const generic arguments, even when the
+owner is concrete. For example, `[U8; Meters::SIZE]` is invalid.
+
+```rock
+trait Units
+    const SYMBOL: &Str
+    const SCALE: I64 = 1
+
+struct Meters
+    < distance: I64
+
+impl Units for Meters
+    const SYMBOL: &Str = "m"
+
+main = !->
+    %println Meters::SYMBOL
+    %println Meters::SCALE
+```
+
 ## Common mistakes
 
 - Saying that every assignment requires `mut`; plain reassignment currently does not.

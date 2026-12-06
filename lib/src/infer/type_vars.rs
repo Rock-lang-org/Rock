@@ -15,6 +15,7 @@ fn replace_type_vars_in_pattern_composite(
     composite_types: &HashMap<TypeVarId, Type>,
 ) {
     match pattern {
+        HirPattern::Const(_) => {}
         HirPattern::Tuple(patterns)
         | HirPattern::Array { patterns, .. }
         | HirPattern::Or(patterns) => {

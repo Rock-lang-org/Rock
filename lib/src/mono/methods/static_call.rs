@@ -3,6 +3,12 @@ use crate::types::Type;
 
 use crate::mono::Monomorphizer;
 
+#[derive(Debug)]
+pub(in crate::mono) enum StaticCall {
+    Call(HirExpr, HirCallTarget, Type),
+    Const(HirExpr),
+}
+
 impl Monomorphizer {
     pub(in crate::mono) fn monomorphize_static_method_call(
         &mut self,
@@ -10,7 +16,7 @@ impl Monomorphizer {
         selected_target: &HirMethodCallTarget,
         args: &[HirExpr],
         span: crate::lexer::Span,
-    ) -> Result<(HirExpr, HirCallTarget, Type), crate::mono::MonoError> {
+    ) -> Result<StaticCall, crate::mono::MonoError> {
         let error = |kind| crate::mono::MonoError {
             kind,
             span: span.clone(),
@@ -110,6 +116,11 @@ impl Monomorphizer {
                     method_id: selected_target.method_id().expect("method selection"),
                 })
             })?;
+        if args.is_empty() {
+            if let Some(value) = self.env.consts.get(&method.id) {
+                return Ok(StaticCall::Const(value.value.to_expr(&value.ty, span)));
+            }
+        }
         let type_name = imp.type_name.clone();
         let selected_impl = selected_target
             .impl_id()
@@ -170,7 +181,11 @@ impl Monomorphizer {
                     self.register_impl_method_instance(&imp, &method.name, method)
                 });
             let callee = self.instance_callable_expr(display_name, instance_id, func_ty, span);
-            return Ok((callee, HirCallTarget::Instance(instance_id), ret_type));
+            return Ok(StaticCall::Call(
+                callee,
+                HirCallTarget::Instance(instance_id),
+                ret_type,
+            ));
         }
 
         let type_suffix = if type_args.is_empty() {
@@ -241,6 +256,10 @@ impl Monomorphizer {
         let ret_type = body.ret_type.clone();
         let func_ty = body.fn_type();
         let callee = self.instance_callable_expr(display_name, instance_id, func_ty, span);
-        Ok((callee, HirCallTarget::Instance(instance_id), ret_type))
+        Ok(StaticCall::Call(
+            callee,
+            HirCallTarget::Instance(instance_id),
+            ret_type,
+        ))
     }
 }

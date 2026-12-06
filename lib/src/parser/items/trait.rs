@@ -2,10 +2,11 @@ use crate::{
     ast::{LanguageItemMarker, LanguageItemMemberKind, LanguageItemMemberMarker},
     language_items::LanguageItemRole,
     lexer::TokenType,
-    parser::{engine::*, AssociatedTypeDecl, FunctionDecl, FunctionSig, TraitDecl},
+    parser::{engine::*, AssociatedTypeDecl, ConstDecl, FunctionDecl, FunctionSig, TraitDecl},
 };
 
 use super::{
+    trait_const_decl,
     empty_lines, empty_lines_permissive, function_decl, function_sig, indent, language_item_marker,
     parse_constructor_param, parse_parenthesized_constructor_param, parse_plain_generic_param,
     parse_type_name, parse_where_clause,
@@ -13,6 +14,7 @@ use super::{
 
 enum FnDeclOrSig {
     AssociatedType(AssociatedTypeDecl),
+    Const(ConstDecl),
     Decl(FunctionDecl),
     Sig(FunctionSig),
 }
@@ -24,6 +26,7 @@ impl FnDeclOrSig {
                 LanguageItemMemberKind::AssociatedType,
                 decl.name.name.clone(),
             ),
+            Self::Const(decl) => (LanguageItemMemberKind::Method, decl.name.name.clone()),
             Self::Decl(decl) => (LanguageItemMemberKind::Method, decl.name.name.clone()),
             Self::Sig(sig) => (LanguageItemMemberKind::Method, sig.name.name.clone()),
         }
@@ -84,6 +87,7 @@ fn trait_member(stream: Input) -> IResult<(FnDeclOrSig, Option<LanguageItemMarke
 
     let mut parser = associated_type_decl
         .map(FnDeclOrSig::AssociatedType)
+        .or(trait_const_decl.map(FnDeclOrSig::Const))
         .or(function_decl
             .map(FnDeclOrSig::Decl)
             .or(function_sig.map(FnDeclOrSig::Sig)));
@@ -141,6 +145,9 @@ pub fn r#trait(stream: Input) -> IResult<TraitDecl> {
         }
         match item {
             FnDeclOrSig::AssociatedType(decl) => associated_types.push(decl),
+            FnDeclOrSig::Const(decl) => {
+                super::r#impl::push_const_member(decl, &mut signatures, &mut methods)
+            }
             FnDeclOrSig::Decl(decl) => {
                 methods.push((decl.name.clone(), decl));
             }

@@ -152,6 +152,7 @@ fn apply_generated_default_self_type_in_expr(
         | HirExprKind::ResolvedVar(_)
         | HirExprKind::IntLiteral(_)
         | HirExprKind::ConstParam(_)
+        | HirExprKind::Const(_)
         | HirExprKind::FloatLiteral(_)
         | HirExprKind::BoolLiteral(_)
         | HirExprKind::StringLiteral(_)
@@ -245,7 +246,10 @@ fn resolve_generated_default_pattern_types(engine: &mut InferenceEngine, pattern
             }
         }
         HirPattern::Deref(inner) => resolve_generated_default_pattern_types(engine, inner),
-        HirPattern::Wildcard | HirPattern::Binding { .. } | HirPattern::Literal(_) => {}
+        HirPattern::Wildcard
+        | HirPattern::Binding { .. }
+        | HirPattern::Literal(_)
+        | HirPattern::Const(_) => {}
     }
 }
 
@@ -376,6 +380,7 @@ fn resolve_generated_default_expr_types(engine: &mut InferenceEngine, expr: &mut
         | HirExprKind::ResolvedVar(_)
         | HirExprKind::IntLiteral(_)
         | HirExprKind::ConstParam(_)
+        | HirExprKind::Const(_)
         | HirExprKind::FloatLiteral(_)
         | HirExprKind::BoolLiteral(_)
         | HirExprKind::StringLiteral(_)

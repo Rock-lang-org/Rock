@@ -88,6 +88,13 @@ impl InferenceEngine {
             (_, Type::TypeVar(id)) => self.bind_type_var(*id, a),
             (Type::Never, _) | (_, Type::Never) => Ok(()),
             (Type::Error, _) | (_, Type::Error) => Ok(()),
+            (Type::ConstItem(a_id), Type::ConstItem(b_id)) if a_id == b_id => Ok(()),
+            (Type::ConstItem(_), Type::ConstValue(_))
+            | (Type::ConstValue(_), Type::ConstItem(_))
+            | (Type::ConstItem(_), Type::ConstItem(_)) => {
+                self.deferred_const_equalities.push((a, b));
+                Ok(())
+            }
             (Type::Tuple(elements), Type::Unit) | (Type::Unit, Type::Tuple(elements))
                 if elements.is_empty() =>
             {

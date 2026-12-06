@@ -95,11 +95,15 @@ impl CompilerProducts {
             let original_id = function.id;
             function.id = product_def_id_to_def_id(id);
             remap_function_owned_type_ids(&mut function, original_id);
-            interface
-                .functions
-                .insert(id, ProductFunctionInterface::from(&function));
-            if function_requires_downstream_specialization(&function)
-                || !hir_function_is_codegen_concrete(&function)
+            let is_const = hir.consts.contains_key(&original_id);
+            let mut item = ProductFunctionInterface::from(&function);
+            if is_const {
+                item.compiled_downstream = false;
+            }
+            interface.functions.insert(id, item);
+            if !is_const
+                && (function_requires_downstream_specialization(&function)
+                    || !hir_function_is_codegen_concrete(&function))
             {
                 bodies.functions.insert(id, function);
             }
@@ -392,6 +396,16 @@ impl CompilerProducts {
                 .insert(id, ProductExternInterface::from(&ext));
         }
 
+        // Exported consts carry their values, so dependents never evaluate
+        // (or even see) the initializer.
+        for (id, value) in &hir.consts {
+            if !hir.current_def_ids.contains(id) {
+                continue;
+            }
+            for product_id in id_remap.get(&ProductDefId::from(*id)).into_iter().flatten() {
+                interface.consts.insert(*product_id, value.clone());
+            }
+        }
         remap_product_type_def_ids(&mut interface, &mut bodies, &id_remap);
         let summaries = hir
             .constant_arithmetic

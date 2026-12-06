@@ -295,10 +295,15 @@ impl Monomorphizer {
                         &args_for_mono,
                         func.span.clone(),
                     ) {
-                        Ok((callee, call_target, ret_ty)) => {
+                        Ok(super::methods::StaticCall::Call(callee, call_target, ret_ty)) => {
                             *func = Box::new(callee);
                             *target = Some(call_target);
                             expr.ty = ret_ty;
+                        }
+                        Ok(super::methods::StaticCall::Const(value)) => {
+                            *expr = value;
+                            self.process_expr(expr);
+                            return;
                         }
                         Err(error) => {
                             let diagnostic =
@@ -536,7 +541,15 @@ impl Monomorphizer {
                         &args,
                         carrier.span.clone(),
                     ) {
-                        Ok((_, call_target, _)) => *from_residual_target = call_target,
+                        Ok(super::methods::StaticCall::Call(_, call_target, _)) => {
+                            *from_residual_target = call_target;
+                        }
+                        Ok(super::methods::StaticCall::Const(_)) => {
+                            self.state.diagnostics.push(crate::diagnostic::Diagnostic::new(
+                                "the residual conversion must be a function".to_string(),
+                                carrier.span.clone(),
+                            ));
+                        }
                         Err(error) => {
                             let diagnostic =
                                 error.diagnostic_with_context(&self.diagnostic_context());

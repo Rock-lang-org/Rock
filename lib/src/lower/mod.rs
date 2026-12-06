@@ -69,6 +69,12 @@ pub(crate) struct LoweringEnv {
     pub(crate) inference_sccs: HashMap<DefId, DefId>,
     pub(crate) inference_scc_order: Vec<DefId>,
     pub(crate) empty_impl_bounds: HirGenericBounds,
+    /// Pre-evaluated dependency const values, by item id.
+    pub(crate) consts: HashMap<DefId, HirConst>,
+    /// Current-crate const item IDs (evaluated during inference).
+    pub(crate) const_ids: HashSet<DefId>,
+    /// First type-position use span for each const used as a length or const generic arg.
+    pub(crate) const_length_uses: HashMap<DefId, crate::lexer::Span>,
 }
 
 impl Default for LoweringEnv {
@@ -84,6 +90,9 @@ impl Default for LoweringEnv {
             inference_sccs: HashMap::new(),
             inference_scc_order: Vec::new(),
             empty_impl_bounds: HirGenericBounds::new(),
+            consts: HashMap::new(),
+            const_ids: HashSet::new(),
+            const_length_uses: HashMap::new(),
         }
     }
 }

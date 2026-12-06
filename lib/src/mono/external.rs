@@ -324,6 +324,9 @@ impl Monomorphizer {
         self.collect_impls(impls.iter().copied());
 
         for (name, func) in Self::take_functions_in_id_order(program) {
+            if self.env.consts.contains_key(&func.id) {
+                continue;
+            }
             if crate_ctx
                 .extern_crates()
                 .any(|dependency| dependency.body_providers().has_generic_function(func.id))

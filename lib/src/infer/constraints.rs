@@ -604,6 +604,7 @@ fn collect_type_vars(ty: &Type, output: &mut HashSet<TypeVarId>) {
         | Type::Constructor { .. }
         | Type::BoundVar { .. }
         | Type::ConstValue(_)
+        | Type::ConstItem(_)
         | Type::Error => {}
     }
 }

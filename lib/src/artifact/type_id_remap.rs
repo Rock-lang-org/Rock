@@ -46,6 +46,15 @@ pub(super) fn remap_product_type_def_ids(
         remap_function_body_location_product_ids(function, id_remap);
     }
 
+    for value in interface.consts.values_mut() {
+        remap_type(&mut value.ty);
+        value.value.remap_def_ids(&mut |id| {
+            unambiguous_product_id(ProductDefId::from(id), id_remap)
+                .map(product_def_id_to_def_id)
+                .unwrap_or(id)
+        });
+    }
+
     for strukt in interface.structs.values_mut() {
         remap_generic_param_decls_product_ids(&mut strukt.generic_params, id_remap);
         for field in &mut strukt.fields {

@@ -219,6 +219,8 @@ pub enum NominalTypeKind {
 pub enum ArrayLen {
     /// A concrete length.
     Value(u64),
+    /// A current-crate `const` item whose value is resolved during inference.
+    Const(DefId),
     /// A const generic parameter (e.g. `N` in `[T; N]`).
     Param(GenericParamId),
     /// An inference variable standing for a not-yet-known length.
@@ -236,6 +238,7 @@ impl ArrayLen {
     pub fn try_from_const_type(ty: &Type) -> Option<ArrayLen> {
         match ty {
             Type::ConstValue(n) => Some(ArrayLen::Value(*n)),
+            Type::ConstItem(id) => Some(ArrayLen::Const(*id)),
             Type::Generic(param) => Some(ArrayLen::Param(*param)),
             Type::TypeVar(var) => Some(ArrayLen::Var(*var)),
             Type::BoundVar { depth, index, .. } => Some(ArrayLen::Bound {
@@ -262,6 +265,7 @@ impl ArrayLen {
     pub fn to_const_type(&self) -> Type {
         match self {
             ArrayLen::Value(n) => Type::ConstValue(*n),
+            ArrayLen::Const(id) => Type::ConstItem(*id),
             ArrayLen::Param(param) => Type::Generic(*param),
             ArrayLen::Var(var) => Type::TypeVar(*var),
             ArrayLen::Bound { depth, index } => Type::BoundVar {
@@ -336,6 +340,8 @@ pub enum Type {
     Array(Box<Type>, ArrayLen),
     /// A const value of kind `usize` used as a type argument.
     ConstValue(u64),
+    /// A current-crate `const` item of kind `usize` before inference evaluates it.
+    ConstItem(DefId),
     /// Tuple of types
     Tuple(Vec<Type>),
     /// Function type: args -> ret

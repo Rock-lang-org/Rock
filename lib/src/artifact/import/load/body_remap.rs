@@ -107,7 +107,9 @@ fn add_pattern_local_ids(pattern: &crate::hir::HirPattern, local_scope: &mut Loc
             }
         }
         crate::hir::HirPattern::Deref(inner) => add_pattern_local_ids(inner, local_scope),
-        crate::hir::HirPattern::Wildcard | crate::hir::HirPattern::Literal(_) => {}
+        crate::hir::HirPattern::Wildcard
+        | crate::hir::HirPattern::Literal(_)
+        | crate::hir::HirPattern::Const(_) => {}
     }
 }
 
@@ -204,7 +206,8 @@ fn remap_expr_child_locations_with_scope<P: crate::hir::HirPhase>(
         | HirExprKindFor::StringLiteral(_)
         | HirExprKindFor::CharLiteral(_)
         | HirExprKindFor::Unit
-        | HirExprKindFor::Var(_) => Ok(()),
+        | HirExprKindFor::Var(_)
+        | HirExprKindFor::Const(_) => Ok(()),
         HirExprKindFor::ResolvedVar(reference) => {
             remap_var_target_child_location_with_scope(reference, remap, type_validator, |id| {
                 local_scope.contains(id)

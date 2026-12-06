@@ -1,5 +1,6 @@
 mod body_blobs;
 mod collection_codec;
+mod const_conversion;
 mod expr_conversion;
 mod generic_conversion;
 mod hir_body_conversion;

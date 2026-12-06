@@ -176,6 +176,7 @@ impl FormatNode for Impl {
 enum Member<'a> {
     Signature(&'a FunctionSig),
     Method(&'a FunctionDecl),
+    Const(ConstDecl),
 }
 
 impl Member<'_> {
@@ -183,6 +184,7 @@ impl Member<'_> {
         match self {
             Member::Signature(signature) => &signature.name,
             Member::Method(method) => &method.name,
+            Member::Const(decl) => &decl.name,
         }
     }
 
@@ -190,7 +192,32 @@ impl Member<'_> {
         match self {
             Member::Signature(signature) => signature.fmt_with(context, f),
             Member::Method(method) => method.fmt_with(context, f),
+            Member::Const(decl) => decl.fmt_with(context, f),
         }
+    }
+}
+
+fn member_body<'a>(methods: &'a [(Ident, FunctionDecl)], name: &Ident) -> Option<&'a FunctionDecl> {
+    methods
+        .iter()
+        .find(|(method_name, _)| method_name.name == name.name)
+        .map(|(_, method)| method)
+}
+
+impl FormatNode for ConstDecl {
+    fn fmt_with<W: Write>(&self, context: &mut FormatContext, f: &mut W) -> fmt::Result {
+        if self.exported {
+            write!(f, "< ")?;
+        }
+        write!(f, "const ")?;
+        self.name.fmt_with(context, f)?;
+        write!(f, ": ")?;
+        self.ty.fmt_with(context, f)?;
+        if let Some(value) = &self.value {
+            write!(f, " = ")?;
+            value.fmt_with(context, f)?;
+        }
+        writeln!(f)
     }
 }
 
@@ -200,8 +227,17 @@ fn members_in_source_order<'a>(
 ) -> Vec<Member<'a>> {
     let mut members: Vec<_> = signatures
         .iter()
-        .map(|(_, sig)| Member::Signature(sig))
-        .chain(methods.iter().map(|(_, method)| Member::Method(method)))
+        .map(|(_, sig)| match ConstDecl::from_member(sig, member_body(methods, &sig.name)) {
+            Some(decl) => Member::Const(decl),
+            None => Member::Signature(sig),
+        })
+        .chain(
+            methods
+                .iter()
+                // A const's body is printed with its signature.
+                .filter(|(name, _)| !is_const_member_name(&name.name))
+                .map(|(_, method)| Member::Method(method)),
+        )
         .collect();
     members.sort_by_key(|member| {
         let name = member.name();

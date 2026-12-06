@@ -561,6 +561,7 @@ fn validate_method_authorities_in_expr(
         }
         HirExprKindFor::IntLiteral(_)
         | HirExprKindFor::ConstParam(_)
+        | HirExprKindFor::Const(_)
         | HirExprKindFor::FloatLiteral(_)
         | HirExprKindFor::BoolLiteral(_)
         | HirExprKindFor::StringLiteral(_)

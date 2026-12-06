@@ -39,6 +39,16 @@ pub(crate) fn is_implicit_generic_name(name: &str) -> bool {
     matches!(chars.next(), Some(ch) if ch.is_ascii_uppercase()) && chars.next().is_none()
 }
 
+/// A const item named where a length is expected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ConstLength {
+    Value(u64),
+    /// A current-crate const item whose value is resolved during inference.
+    Const(crate::ids::DefId),
+    /// The const exists but is no length; the message says why.
+    Invalid(String),
+}
+
 #[derive(Debug, Clone)]
 pub(crate) enum ResolvedNominalType {
     Struct(HirStruct),
@@ -69,6 +79,15 @@ pub(crate) trait TypeLoweringContext {
         _name: &str,
         _span: crate::lexer::Span,
     ) -> Option<crate::types::GenericParamId> {
+        None
+    }
+    /// The value of the `const` item `name` used as an array length or const
+    /// generic argument; `None` when no const has that name.
+    fn const_item_length(
+        &mut self,
+        _name: &str,
+        _span: crate::lexer::Span,
+    ) -> Option<ConstLength> {
         None
     }
     fn populate_type_normalization_env(&self, env: &mut TypeNormalizationEnv);

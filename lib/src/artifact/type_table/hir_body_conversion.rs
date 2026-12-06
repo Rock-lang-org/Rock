@@ -421,6 +421,9 @@ impl SerializedHirPattern {
     ) -> Result<Self, String> {
         Ok(match value {
             crate::hir::HirPattern::Wildcard => Self::Wildcard,
+            crate::hir::HirPattern::Const(id) => {
+                return Err(format!("unevaluated const pattern {id:?} cannot be serialized"))
+            }
             crate::hir::HirPattern::Binding {
                 name,
                 local_id,

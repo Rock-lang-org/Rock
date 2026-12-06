@@ -48,10 +48,13 @@ impl Reachability {
             if let (Some(owner), crate::source_map::SourceSymbol::Definition(target)) =
                 (reference.lexical_owner, &reference.target)
             {
+                // A const's uses are inlined values, so its recorded source
+                // references are the only edges that keep it live.
                 if program.type_aliases.contains_key(target)
                     || program.structs.contains_key(target)
                     || program.enums.contains_key(target)
                     || program.traits.contains_key(target)
+                    || hir.consts.contains_key(target)
                 {
                     // A separate signature has a source item id of its own;
                     // the resolver's canonical path identifies its body item.
@@ -217,7 +220,14 @@ impl Reachability {
         let items = program
             .functions
             .values()
-            .map(|item| (item.id, item.name.as_str(), "function"))
+            .map(|item| {
+                let kind = if hir.consts.contains_key(&item.id) {
+                    "const"
+                } else {
+                    "function"
+                };
+                (item.id, item.name.as_str(), kind)
+            })
             .chain(
                 program
                     .structs

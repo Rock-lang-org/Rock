@@ -1,18 +1,35 @@
 use crate::{
-    ast::{AssociatedTypeDef, ParseType},
+    ast::{AssociatedTypeDef, ConstDecl, Ident, ParseType},
     lexer::TokenType,
     parser::{engine::*, parse_type, parse_type_inner, FunctionDecl, FunctionSig, Impl},
 };
 
 use super::{
-    empty_lines, function_decl, function_sig, indent, parse_constructor_param,
+    const_decl, empty_lines, function_decl, function_sig, indent, parse_constructor_param,
     parse_parenthesized_constructor_param, parse_plain_generic_param, parse_where_clause,
 };
 
 enum FnDeclOrSig {
     AssociatedType(AssociatedTypeDef),
+    Const(ConstDecl),
     Decl(FunctionDecl),
     Sig(FunctionSig),
+}
+
+/// Impl and trait consts are stored as a member signature plus, when they
+/// have a value, a zero-argument member body, so every phase that walks
+/// members handles them as associated functions. Only const names are
+/// SCREAMING_CASE type tokens (`ast::is_const_member_name`), which is how the
+/// formatter and the collector tell them apart again.
+pub(super) fn push_const_member(
+    decl: ConstDecl,
+    signatures: &mut Vec<(Ident, FunctionSig)>,
+    methods: &mut Vec<(Ident, FunctionDecl)>,
+) {
+    if let Some(body) = decl.function_decl() {
+        methods.push((decl.name.clone(), body));
+    }
+    signatures.push((decl.name.clone(), decl.function_sig()));
 }
 
 fn associated_type_def(stream: Input) -> IResult<AssociatedTypeDef> {
@@ -51,6 +68,7 @@ pub fn r#impl(stream: Input) -> IResult<Impl> {
                 indent,
                 associated_type_def
                     .map(FnDeclOrSig::AssociatedType)
+                    .or(const_decl.map(FnDeclOrSig::Const))
                     .or(function_decl
                         .map(FnDeclOrSig::Decl)
                         .or(function_sig.map(FnDeclOrSig::Sig))),
@@ -66,6 +84,7 @@ pub fn r#impl(stream: Input) -> IResult<Impl> {
             for item in items {
                 match item {
                     FnDeclOrSig::AssociatedType(assoc) => associated_types.push(assoc),
+                    FnDeclOrSig::Const(decl) => push_const_member(decl, &mut signatures, &mut methods),
                     FnDeclOrSig::Decl(decl) => {
                         methods.push((decl.name.clone(), decl));
                     }

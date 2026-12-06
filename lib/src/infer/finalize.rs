@@ -24,6 +24,7 @@ impl<'a> FinalizeCtx<'a> {
 
 fn finalize_pattern(ctx: &mut FinalizeCtx<'_>, pattern: &mut HirPattern) {
     match pattern {
+        HirPattern::Const(_) => {}
         HirPattern::Tuple(patterns)
         | HirPattern::Array { patterns, .. }
         | HirPattern::Or(patterns) => {
@@ -524,6 +525,7 @@ fn finalize_expr(ctx: &mut FinalizeCtx<'_>, expr: &mut HirExpr) {
         }
         HirExprKind::IntLiteral(_)
         | HirExprKind::ConstParam(_)
+        | HirExprKind::Const(_)
         | HirExprKind::FloatLiteral(_)
         | HirExprKind::BoolLiteral(_)
         | HirExprKind::StringLiteral(_)

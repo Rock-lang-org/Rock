@@ -67,6 +67,20 @@ impl TypeLoweringContext for Lowerer {
         self.items.type_alias(id).cloned()
     }
 
+    fn const_item_length(
+        &mut self,
+        name: &str,
+        span: crate::lexer::Span,
+    ) -> Option<crate::type_lowering::ConstLength> {
+        let id = self.const_for_value_path(&[name.to_string()])?;
+        self.record_source_reference(span.clone(), crate::source_map::SourceSymbol::Definition(id));
+        if let Some(value) = self.env.consts.get(&id) {
+            return Some(crate::collect::const_length(name, value));
+        }
+        self.env.const_length_uses.entry(id).or_insert(span);
+        Some(crate::type_lowering::ConstLength::Const(id))
+    }
+
     fn generic_type_for_name(&mut self, name: &str, span: crate::lexer::Span) -> Type {
         match self.current_generic_type_for_name(name, span.clone()) {
             Some(ty) => ty,

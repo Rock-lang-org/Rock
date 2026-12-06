@@ -165,11 +165,12 @@ impl FoldableValue (K, V) for HashMap K, V
 // The two multipliers of the splitmix64 finalizer (Steele, Lea and Flood,
 // 2014; the constants are Stafford's "Mix13"):
 // 0xbf58476d1ce4e5b9 and 0x94d049bb133111eb.
-splitmix_first: U64
-splitmix_first = -> 13787848793156543929
+const SPLITMIX_FIRST: U64 = 13787848793156543929
 
-splitmix_second: U64
-splitmix_second = -> 10723151780598845931
+const SPLITMIX_SECOND: U64 = 10723151780598845931
+
+const EMPTY: U8 = 255
+const DELETED: U8 = 128
 
 // Entries a table of `buckets` slots holds before it grows: 3/4 of it.
 max_load: I64 -> I64
@@ -267,19 +268,19 @@ impl RawTable K, V
         unsafe ctrl[slot] = tag
 
     @is_full: I64 -> Bool
-    @is_full = slot -> (self.tag_at slot) < 128
+    @is_full = slot -> (self.tag_at slot) < DELETED
 
     @is_empty_at: I64 -> Bool
-    @is_empty_at = slot -> (self.tag_at slot) == 255
+    @is_empty_at = slot -> (self.tag_at slot) == EMPTY
 
     @is_deleted: I64 -> Bool
-    @is_deleted = slot -> (self.tag_at slot) == 128
+    @is_deleted = slot -> (self.tag_at slot) == DELETED
 
     ^@mark_empty: I64 -> ()
-    ^@mark_empty = slot -> self.set_tag slot, 255
+    ^@mark_empty = slot -> self.set_tag slot, EMPTY
 
     ^@mark_deleted: I64 -> ()
-    ^@mark_deleted = slot -> self.set_tag slot, 128
+    ^@mark_deleted = slot -> self.set_tag slot, DELETED
 
     // Entries
 
@@ -335,8 +336,8 @@ impl RawTable K, V where K: Hash, K: Eq
     @hash_of: &K -> U64
     @hash_of = key ->
         x = key.hash! as U64
-        y = (x ^ (x >> 30)).wrapping_mul splitmix_first!
-        z = (y ^ (y >> 27)).wrapping_mul splitmix_second!
+        y = (x ^ (x >> 30)).wrapping_mul SPLITMIX_FIRST
+        z = (y ^ (y >> 27)).wrapping_mul SPLITMIX_SECOND
         z ^ (z >> 31)
 
     @tag_for: U64 -> U8

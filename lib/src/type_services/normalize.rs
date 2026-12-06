@@ -556,7 +556,7 @@ impl<'a> TypeNormalizer<'a> {
                 Ok(kind)
             }
             Type::BoundVar { kind, .. } => Ok(kind.clone()),
-            Type::ConstValue(_) => Ok(Kind::Usize),
+            Type::ConstValue(_) | Type::ConstItem(_) => Ok(Kind::Usize),
             Type::Generic(id) => Ok(self
                 .env
                 .generic_kinds

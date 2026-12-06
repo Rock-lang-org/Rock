@@ -5,6 +5,7 @@
 //! which is consumed by the `lower` stage.
 
 mod collector;
+mod consts;
 mod context;
 mod declarations;
 mod headers;
@@ -41,6 +42,8 @@ use validation::{supertrait_operation_span, validate_supported_current_crate_ids
 
 pub use declarations::DeclarationItems;
 
+pub(crate) use consts::const_length;
+
 pub(crate) use context::path_names;
 pub(crate) use scope::DeclarationScope;
 
@@ -49,6 +52,12 @@ pub use scope::DeclarationTypeVars;
 /// All top-level declarations gathered during the first pass.
 /// Consumed by `lower::lower()`.
 pub struct Declarations {
+    /// Pre-evaluated dependency `const` values, by item id.
+    pub consts: HashMap<DefId, crate::hir::HirConst>,
+    /// Current-crate `const` item IDs (evaluated in `infer`).
+    pub const_ids: std::collections::HashSet<DefId>,
+    /// First type-position use span for each const used as a length or const generic arg.
+    pub const_length_uses: HashMap<DefId, crate::lexer::Span>,
     /// IDs allocated for the currently indexed root crate/module.
     ///
     /// Later resolver work should use this context instead of reconstructing
@@ -235,6 +244,7 @@ fn collect_impl(
         language_items::merge_provided_language_items(current_crate_name, &provided, crate_ctx)?;
     context.language_items = language_items.clone();
     context.register_declared_items(&item_index, root_module_id, current_crate_name);
+    context.seed_consts(&item_index, crate_ctx);
 
     let mut collector = collector::LocalCollector::new_with_id_environment(context, id_environment);
 
@@ -258,6 +268,9 @@ fn collect_impl(
         language_items,
         resolver,
         mut errors,
+        consts,
+        const_ids,
+        const_length_uses,
     } = collector.finish(
         &item_index,
         indexing_ids.root_module_id(),
@@ -308,6 +321,9 @@ fn collect_impl(
         &resolver,
     );
     let decls = Declarations {
+        consts,
+        const_ids,
+        const_length_uses,
         indexing_ids,
         item_index,
         resolver,

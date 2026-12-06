@@ -77,6 +77,7 @@ generate_visitor_trait!(
     NamedFieldsOrTypesList
     FunctionDecl
     FunctionSig
+    ConstDecl
     LambdaDecl
     Block
     StructDecl
@@ -154,6 +155,7 @@ pub fn walk_top_level<'a, V: Visitor<'a>>(visitor: &mut V, top_level: &'a TopLev
         TopLevel::Extern(sig) => visitor.visit_function_sig(sig),
         TopLevel::FunctionSig(sig) => visitor.visit_function_sig(sig),
         TopLevel::FunctionDecl(f) => visitor.visit_function_decl(f),
+        TopLevel::ConstDecl(c) => visitor.visit_const_decl(c),
         TopLevel::StructDecl(i) => visitor.visit_struct_decl(i),
         TopLevel::TraitDecl(t) => visitor.visit_trait_decl(t),
         TopLevel::EnumDecl(e) => visitor.visit_enum_decl(e),
@@ -209,6 +211,14 @@ pub fn walk_function_sig<'a, V: Visitor<'a>>(visitor: &mut V, function_sig: &'a 
     visitor.visit_ident(&function_sig.name);
     visitor.visit_parse_type(&function_sig.sig);
     walk_list!(visitor, visit_where_clause, &function_sig.where_clauses);
+}
+
+pub fn walk_const_decl<'a, V: Visitor<'a>>(visitor: &mut V, const_decl: &'a ConstDecl) {
+    visitor.visit_ident(&const_decl.name);
+    visitor.visit_parse_type(&const_decl.ty);
+    if let Some(value) = &const_decl.value {
+        visitor.visit_expression(value);
+    }
 }
 
 pub fn walk_function_decl<'a, V: Visitor<'a>>(visitor: &mut V, function_decl: &'a FunctionDecl) {

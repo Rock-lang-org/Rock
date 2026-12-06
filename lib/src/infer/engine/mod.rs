@@ -41,6 +41,9 @@ pub struct InferenceEngine {
     normalization_env: Arc<TypeNormalizationEnv>,
     type_display_context: Arc<crate::type_services::display::TypeDisplayContext>,
     generic_defaults: Vec<(Type, Type)>,
+    /// Deferred equalities between unevaluated `Type::ConstItem` and
+    /// `Type::ConstValue` / `Type::ConstItem`, verified once consts are evaluated.
+    deferred_const_equalities: Vec<(Type, Type)>,
 }
 
 #[cfg(test)]

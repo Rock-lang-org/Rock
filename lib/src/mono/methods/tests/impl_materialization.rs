@@ -337,9 +337,12 @@ fn constructor_trait_selection_mono_resolves_deferred_authority_to_instance() {
         crate::hir::HirTraitDispatchKind::TraitBound,
     );
 
-    let (_, call_target, _) = mono
+    let crate::mono::methods::StaticCall::Call(_, call_target, _) = mono
         .monomorphize_static_method_call(&owner_ty, &target, &[], Span::test())
-        .expect("deferred constructor authority should resolve");
+        .expect("deferred constructor authority should resolve")
+    else {
+        panic!("expected a function call target");
+    };
 
     assert!(matches!(
         call_target,
