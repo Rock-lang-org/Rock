@@ -9,7 +9,8 @@ use std::collections::{HashMap, HashSet};
 /// Recognizes the forwarding lambda built by `Lowerer::static_method_value_lambda`
 /// and returns its parameters and forwarding call. Any other lambda, even one
 /// with the same shape written by hand, is rejected because its body must
-/// forward exactly its own parameters. Keep in sync with that builder.
+/// forward exactly its own parameters (a borrowed receiver through its
+/// referent, `*param`). Keep in sync with that builder.
 fn static_method_value_forwarding(callee: &HirExpr) -> Option<(&[HirParam], &HirExpr)> {
     let HirExprKind::Lambda {
         params,
@@ -29,14 +30,30 @@ fn static_method_value_forwarding(callee: &HirExpr) -> Option<(&[HirParam], &Hir
         }
         _ => return None,
     };
+    let forwards_param = |arg: &HirExpr, param: &HirParam| {
+        matches!(
+            &arg.kind,
+            HirExprKind::ResolvedVar(reference)
+                if reference.target == HirVarTarget::Local(param.local_id)
+        )
+    };
+    let forwards_receiver = |arg: &HirExpr, param: &HirParam| match &arg.kind {
+        HirExprKind::Deref(inner) => forwards_param(inner, param),
+        _ => forwards_param(arg, param),
+    };
     let forwards_params = forwarded.len() == params.len()
-        && forwarded.iter().zip(params).all(|(arg, param)| {
-            matches!(
-                &arg.kind,
-                HirExprKind::ResolvedVar(reference)
-                    if reference.target == HirVarTarget::Local(param.local_id)
-            )
-        });
+        && forwarded
+            .iter()
+            .zip(params)
+            .enumerate()
+            .all(|(index, (arg, param))| {
+                let is_receiver = index == 0 && matches!(call.kind, HirExprKind::MethodCall(..));
+                if is_receiver {
+                    forwards_receiver(arg, param)
+                } else {
+                    forwards_param(arg, param)
+                }
+            });
     (captures.is_empty() && forwards_params).then_some((params.as_slice(), call))
 }
 
@@ -243,6 +260,22 @@ impl Lowerer {
                     span.clone(),
                 );
                 return self.error_expression_at(span.clone());
+            };
+            // A borrowed receiver parameter already holds the `&self` /
+            // `&mut self` reference. Calling through its referent makes the
+            // call reborrow it (`&mut *arg`) rather than borrow the immutable
+            // parameter binding itself, which a trait member's still-generic
+            // `&mut Self` signature would otherwise require.
+            let receiver = match (mode, self.engine.resolve(&receiver.ty)) {
+                (
+                    crate::types::ReceiverMode::Shared | crate::types::ReceiverMode::Mut,
+                    Type::Reference { inner, .. },
+                ) => HirExpr {
+                    ty: *inner,
+                    kind: HirExprKind::Deref(Box::new(receiver)),
+                    span: span.clone(),
+                },
+                _ => receiver,
             };
             HirExpr {
                 ty: ret.as_ref().clone(),

@@ -81,6 +81,99 @@ impl Lowerer {
         self.trait_by_name(owner_name).cloned()
     }
 
+    /// Whether `trait_id` is a trait over plain types that declares
+    /// `member_name`, so `Owner::Trait::member` can name it on any owner and
+    /// leave the impl to the trait obligation. A member taking `self` is
+    /// named like `<Owner as Trait>::member` and takes its receiver as the
+    /// first argument. Constructor traits keep their own target selection.
+    fn trait_declares_member_on_types(
+        &self,
+        trait_id: crate::ids::DefId,
+        member_name: &str,
+    ) -> bool {
+        let Some(trait_def) = self.trait_by_id(trait_id) else {
+            return false;
+        };
+        let over_types = trait_def
+            .target
+            .as_ref()
+            .is_none_or(|target| matches!(target.kind, crate::type_services::kind::Kind::Type));
+        over_types
+            && (trait_def.methods.contains_key(member_name)
+                || trait_def.signatures.contains_key(member_name))
+    }
+
+    /// The bound `T::Trait::member` relies on when the generic parameter `T`
+    /// declares no `T: Trait` bound. The solver leaves obligations on generic
+    /// parameters to mono, but the in-scope bounds are complete here, so when
+    /// no impl (blanket ones included) can apply to `T` the missing impl is
+    /// reported now, as the solver reports it for a concrete owner. The bound
+    /// is returned either way so the path still resolves to the member.
+    fn generic_owner_required_bound(
+        &mut self,
+        owner_ty: &Type,
+        bounds: &[crate::types::TraitBound],
+        required_trait_id: Option<crate::ids::DefId>,
+        member_name: &str,
+        span: &Span,
+    ) -> Result<Option<crate::types::TraitBound>, String> {
+        let Some(required) = required_trait_id else {
+            return Ok(None);
+        };
+        if bounds.iter().any(|bound| bound.trait_id == required)
+            || !self.trait_declares_member_on_types(required, member_name)
+        {
+            return Ok(None);
+        }
+        let bound = self.fresh_trait_bound(required, span)?;
+        let missing = matches!(
+            self.selection_service()
+                .select_trait_impl_strict(owner_ty, required, &bound.type_args),
+            Err(crate::selection::SelectionDiagnostic::NoImplementation { .. })
+        );
+        if missing {
+            let trait_name = self
+                .trait_by_id(required)
+                .map(|trait_def| trait_def.name.clone())
+                .unwrap_or_default();
+            let error = crate::infer::solve::SolveError {
+                kind: crate::infer::solve::SolveErrorKind::TraitNotImplemented {
+                    ty: owner_ty.clone(),
+                    trait_name,
+                    trait_args: Vec::new(),
+                    context: crate::infer::constraints::STATIC_TRAIT_MEMBER_CONTEXT.to_string(),
+                },
+                span: span.clone(),
+            };
+            let message = error.render(&self.engine);
+            self.diagnostics.push_type_with_span(message, span.clone());
+        }
+        Ok(Some(bound))
+    }
+
+    /// A bound on `trait_id` whose trait arguments are left to inference.
+    fn fresh_trait_bound(
+        &mut self,
+        trait_id: crate::ids::DefId,
+        span: &Span,
+    ) -> Result<crate::types::TraitBound, String> {
+        let trait_def = self
+            .trait_by_id(trait_id)
+            .cloned()
+            .ok_or_else(|| "static method has unknown trait authority".to_string())?;
+        Ok(crate::types::TraitBound {
+            trait_id,
+            type_args: trait_def
+                .generic_params
+                .iter()
+                .map(|param| {
+                    self.engine
+                        .fresh_type_var_at_kind(span.clone(), param.kind.clone())
+                })
+                .collect(),
+        })
+    }
+
     fn resolve_static_bound_member_path(
         &mut self,
         owner_name: &str,
@@ -91,12 +184,25 @@ impl Lowerer {
         let (owner_ty, bounds) =
             if let Some(owner_param) = self.current_generic_param_id_for_name(owner_name) {
                 let owner_ty = Type::Generic(owner_param);
-                let Some(bounds) = self.current_impl_bounds().get(&owner_param) else {
+                let mut bounds = self
+                    .current_impl_bounds()
+                    .get(&owner_param)
+                    .map(|bounds| {
+                        self.selection_service()
+                            .trait_bounds_with_supertraits(&owner_ty, bounds)
+                    })
+                    .unwrap_or_default();
+                let required_bound = self.generic_owner_required_bound(
+                    &owner_ty,
+                    &bounds,
+                    required_trait_id,
+                    method_name,
+                    &operation_span,
+                )?;
+                bounds.extend(required_bound);
+                if bounds.is_empty() {
                     return Ok(None);
-                };
-                let bounds = self
-                    .selection_service()
-                    .trait_bounds_with_supertraits(&owner_ty, bounds);
+                }
                 (owner_ty, bounds)
             } else if let Some(trait_def) = self.bare_trait_owner(owner_name, required_trait_id) {
                 let kind = trait_def
@@ -153,26 +259,18 @@ impl Lowerer {
                     .filter_map(|imp| imp.trait_id)
                     .filter(|id| required_trait_id.is_none_or(|required| required == *id))
                     .collect::<Vec<_>>();
+                // `I64::Trait::member` names its trait, so it resolves to that
+                // member even when no impl applies: the solver then reports the
+                // missing impl on the path instead of leaving it unresolved.
+                trait_ids.extend(required_trait_id.filter(|required| {
+                    self.trait_declares_member_on_types(*required, method_name)
+                }));
                 trait_ids.sort();
                 trait_ids.dedup();
                 let [trait_id] = trait_ids.as_slice() else {
                     return Ok(None);
                 };
-                let trait_def = self
-                    .trait_by_id(*trait_id)
-                    .cloned()
-                    .ok_or_else(|| "static method has unknown trait authority".to_string())?;
-                let bound = crate::types::TraitBound {
-                    trait_id: *trait_id,
-                    type_args: trait_def
-                        .generic_params
-                        .iter()
-                        .map(|param| {
-                            self.engine
-                                .fresh_type_var_at_kind(operation_span.clone(), param.kind.clone())
-                        })
-                        .collect(),
-                };
+                let bound = self.fresh_trait_bound(*trait_id, &operation_span)?;
                 self.constraint_store.add_trait(
                     owner_ty.clone(),
                     bound.clone(),
@@ -219,7 +317,13 @@ impl Lowerer {
                 let trait_id = if let Some(required) = required_trait_id {
                     // `Owner::Trait::member` names its trait, so inherent
                     // functions and other traits' members do not compete.
-                    if !matching_traits.contains(&Some(required)) {
+                    // Whether an impl (blanket ones included) applies to the
+                    // owner is the trait obligation recorded below, so a
+                    // missing impl is reported on the path rather than leaving
+                    // it unresolved.
+                    if !matching_traits.contains(&Some(required))
+                        && !self.trait_declares_member_on_types(required, method_name)
+                    {
                         return Ok(None);
                     }
                     required
@@ -251,21 +355,7 @@ impl Lowerer {
                 } else {
                     Type::Enum { id: owner_id, args }
                 };
-                let trait_def = self
-                    .trait_by_id(trait_id)
-                    .cloned()
-                    .ok_or_else(|| "static method has unknown trait authority".to_string())?;
-                let bound = crate::types::TraitBound {
-                    trait_id,
-                    type_args: trait_def
-                        .generic_params
-                        .iter()
-                        .map(|param| {
-                            self.engine
-                                .fresh_type_var_at_kind(operation_span.clone(), param.kind.clone())
-                        })
-                        .collect(),
-                };
+                let bound = self.fresh_trait_bound(trait_id, &operation_span)?;
                 self.constraint_store.add_trait(
                     owner_ty.clone(),
                     bound.clone(),
@@ -322,11 +412,16 @@ impl Lowerer {
                     });
             subst.insert(target_param, owner_ty.clone());
 
+            // A member taking `self` is reachable by path only when the path
+            // names its trait (`Trait::member`, `Owner::Trait::member`); the
+            // receiver is then its first argument.
+            let receiver_member_allowed =
+                required_trait_id.is_some() || matches!(owner_ty, Type::TypeVar(_));
             let (method_id, method_generic_params, method_generic_bounds, params, ret, safety) =
                 if let Some(method) = trait_def
                     .methods
                     .get(method_name)
-                    .filter(|method| !method.is_method || matches!(owner_ty, Type::TypeVar(_)))
+                    .filter(|method| !method.is_method || receiver_member_allowed)
                 {
                     (
                         method.id,
@@ -336,9 +431,11 @@ impl Lowerer {
                         method.ret_type.clone(),
                         crate::types::FunctionSafety::from_is_unsafe(method.is_unsafe),
                     )
-                } else if let Some(sig) = trait_def.signatures.get(method_name).filter(|sig| {
-                    sig.self_receiver.is_none() || matches!(owner_ty, Type::TypeVar(_))
-                }) {
+                } else if let Some(sig) = trait_def
+                    .signatures
+                    .get(method_name)
+                    .filter(|sig| sig.self_receiver.is_none() || receiver_member_allowed)
+                {
                     (
                         sig.id,
                         sig.generic_params.clone(),
