@@ -64,6 +64,20 @@ impl ResolveError {
         }
     }
 
+    /// A method call whose receiver type conflicting callers fix differently;
+    /// the labels name each call site and the type it supplies (issue #209).
+    pub fn undetermined_receiver_with_labels(
+        message: String,
+        span: Span,
+        labels: Vec<DiagnosticLabel>,
+    ) -> Self {
+        Self {
+            labels,
+            undetermined_receiver: true,
+            ..Self::with_span_code(message, span, DiagnosticCode::Type)
+        }
+    }
+
     /// Marks an error as caused by a receiver type nothing fixed.
     pub fn into_undetermined_receiver(mut self) -> Self {
         self.undetermined_receiver = true;

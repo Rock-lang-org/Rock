@@ -2,9 +2,9 @@
 
 Date: 2026-11-22
 
-Status: implemented 2026-11-22, except the dedicated conflicting-callers
-diagnostic (see Diagnostics). Found while implementing std string methods
-(issue #200).
+Status: implemented 2026-11-22; the dedicated conflicting-callers diagnostic
+landed later (issue #209, see Diagnostics). Found while implementing std string
+methods (issue #200).
 
 ## Behavior before this change (measured)
 
@@ -88,8 +88,13 @@ Implemented:
 
 - A receiver nothing fixed reports `cannot infer the receiver type of 'area': no
   caller fixes it; add a type annotation`, instead of `Ambiguous selection for
-  'area' on type _`. Two callers with different receiver types currently get
-  the same message.
+  'area' on type _`.
+- When two callers fix the receiver with incompatible types, the diagnostic names
+  both call sites with spans and the type each supplies (issue #209):
+  `cannot infer the receiver type of 'area': callers supply conflicting types`,
+  labelled `called with `Circle` here` and `called with `Square` here`. Caller
+  propagation records the definite conflicts and their call sites
+  (`caller_conflicts`, cached on the engine) so the error can name both.
 - Undetermined-receiver errors (including the strict pass's "receiver remains
   unresolved" errors) are consequences. The strict pass holds them back, keeps
   checking the remaining components, and reports a definite failure found
@@ -108,10 +113,6 @@ Implemented:
   (`parse = content -> content.split "\n"`), nothing is definitely wrong yet,
   and the receiver error is reported.
 
-Not implemented: a dedicated conflicting-callers message naming both call
-sites. Caller propagation does not currently keep which call sites tried to fix
-a receiver.
-
 ## Implementation
 
 1. `deferred_method.rs`, `dot.rs`: the by-name branches are gone;
@@ -123,13 +124,15 @@ a receiver.
    errors back behind definite ones.
 4. `infer/solve/worklist.rs` + `impl_lookup.rs`: impossible callable bounds fail
    immediately, for concrete and partly inferred callables.
-5. Tests: `lib/tests/integration/receiver_inference.rs`.
+5. Conflicting-callers diagnostic (issue #209): `authority/call_sites.rs`
+   records the definite receiver conflicts and their call sites
+   (`caller_conflicts`), cached on the engine during caller propagation;
+   `authority/deferred_method.rs` names both call sites, with the type each
+   supplies, in the undetermined-receiver error.
+6. Tests: `rock-codegen-llvm/tests/integration/receiver_inference.rs`.
 
 ## Open questions
 
-- Conflicting-callers diagnostic: record the call sites caller propagation
-  (`propagate_function_instances_for_owners_with_progress`) unifies into a
-  receiver, so the error can name both.
 - Chained undecided calls (`x.foo!.bar!`) and undecided receivers inside
   closures: add tests.
 

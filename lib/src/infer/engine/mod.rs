@@ -14,6 +14,7 @@ mod unify;
 pub(crate) use errors::non_constructor_type_description;
 pub use errors::{InferenceError, UnifyError};
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use layered_map::LayeredMap;
@@ -44,6 +45,11 @@ pub struct InferenceEngine {
     /// Deferred equalities between unevaluated `Type::ConstItem` and
     /// `Type::ConstValue` / `Type::ConstItem`, verified once consts are evaluated.
     deferred_const_equalities: Vec<(Type, Type)>,
+    /// Definite receiver conflicts cached from caller propagation: signature
+    /// variables whose direct callers all bind them with mutually incompatible
+    /// concrete types, with the call site of each supplied type. Read when the
+    /// undetermined-receiver diagnostic names both call sites (issue #209).
+    conflicting_receiver_sites: HashMap<TypeVarId, Vec<(Type, Span)>>,
 }
 
 #[cfg(test)]
