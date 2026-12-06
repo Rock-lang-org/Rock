@@ -172,17 +172,19 @@ fn expr(node: &HirExpr, calls: &mut dyn FnMut(&HirExpr)) {
     }
 }
 
-/// Record the instance type each source variable takes in one caller argument.
+/// Record the instance type and caller argument span each source variable takes
+/// in one caller argument.
 fn match_instance(
     engine: &InferenceEngine,
     source: &Type,
     instance: &Type,
-    out: &mut HashMap<TypeVarId, Vec<Type>>,
+    span: &crate::lexer::Span,
+    out: &mut HashMap<TypeVarId, Vec<(Type, crate::lexer::Span)>>,
 ) {
     let source = engine.resolve(source);
     let instance = engine.resolve(instance);
     match (&source, &instance) {
-        (Type::TypeVar(id), _) => out.entry(*id).or_default().push(instance),
+        (Type::TypeVar(id), _) => out.entry(*id).or_default().push((instance, span.clone())),
         (
             Type::Reference { inner: source, .. },
             Type::Reference {
@@ -192,7 +194,7 @@ fn match_instance(
         | (Type::Pointer(source), Type::Pointer(instance))
         | (Type::Slice(source), Type::Slice(instance))
         | (Type::Array(source, _), Type::Array(instance, _)) => {
-            match_instance(engine, source, instance, out)
+            match_instance(engine, source, instance, span, out)
         }
         (Type::Tuple(sources), Type::Tuple(instances))
         | (
@@ -208,7 +210,7 @@ fn match_instance(
             },
         ) => {
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance(engine, source, instance, out);
+                match_instance(engine, source, instance, span, out);
             }
         }
         (
@@ -224,9 +226,9 @@ fn match_instance(
             },
         ) => {
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance(engine, source, instance, out);
+                match_instance(engine, source, instance, span, out);
             }
-            match_instance(engine, source_ret, instance_ret, out);
+            match_instance(engine, source_ret, instance_ret, span, out);
         }
         // `F A` against `Vec I64` or `Result I64, E`: like the unifier, the
         // arguments take the leading instance arguments and the constructor
@@ -250,9 +252,9 @@ fn match_instance(
             ) else {
                 return;
             };
-            match_instance(engine, constructor, &head, out);
+            match_instance(engine, constructor, &head, span, out);
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance(engine, source, instance, out);
+                match_instance(engine, source, instance, span, out);
             }
         }
         _ => {}
@@ -302,11 +304,26 @@ pub(super) fn field_receiver_vars(
     vars
 }
 
+/// Caller-agreement check for inferred (signatureless) headers.
+pub(super) struct CallerConflicts {
+    /// Signature variables whose direct callers disagree or cannot yet be
+    /// proved to agree. Such variables must not be seeded from a particular
+    /// caller.
+    pub vars: HashSet<TypeVarId>,
+    /// Definite conflicts: variables every direct caller binds with mutually
+    /// incompatible concrete types, with the call site of each supplied type.
+    /// Used to name both call sites in the undetermined-receiver diagnostic
+    /// (issue #209).
+    pub sites: HashMap<TypeVarId, Vec<(Type, crate::lexer::Span)>>,
+}
+
 /// Signature variables whose direct callers disagree or cannot yet be proved
-/// to agree. Such variables must not be seeded from a particular caller.
-pub(super) fn conflicting_caller_vars(hir: &PartialHir) -> HashSet<TypeVarId> {
+/// to agree, plus the definite conflicts and their call sites. Such variables
+/// must not be seeded from a particular caller.
+pub(super) fn caller_conflicts(hir: &PartialHir) -> CallerConflicts {
     let calls = collect_call_arguments(hir);
     let mut conflicting = HashSet::new();
+    let mut sites = HashMap::new();
     for (function_id, call_args) in calls {
         if call_args.len() < 2 {
             continue;
@@ -318,22 +335,22 @@ pub(super) fn conflicting_caller_vars(hir: &PartialHir) -> HashSet<TypeVarId> {
             continue;
         }
         let struct_bound = field_receiver_vars(hir, function);
-        let mut instances = HashMap::<TypeVarId, Vec<Type>>::new();
+        let mut instances = HashMap::<TypeVarId, Vec<(Type, crate::lexer::Span)>>::new();
         // Calls that bound each variable. A variable can occur in several
         // parameters, so counting its instances would let one caller that
         // binds it twice hide another caller that binds it not at all.
         let mut binding_calls = HashMap::<TypeVarId, HashSet<usize>>::new();
         for (call_index, args) in call_args.iter().enumerate() {
-            let mut call_instances = HashMap::<TypeVarId, Vec<Type>>::new();
-            for (param, (arg, _)) in function.params.iter().zip(args) {
-                match_instance(&hir.engine, &param.ty, arg, &mut call_instances);
+            let mut call_instances = HashMap::<TypeVarId, Vec<(Type, crate::lexer::Span)>>::new();
+            for (param, (arg, span)) in function.params.iter().zip(args) {
+                match_instance(&hir.engine, &param.ty, arg, span, &mut call_instances);
             }
             for (var, types) in call_instances {
                 binding_calls.entry(var).or_default().insert(call_index);
                 instances.entry(var).or_default().extend(types);
             }
         }
-        for (var, types) in instances {
+        for (var, typed_instances) in instances {
             if struct_bound.contains(&var) {
                 continue;
             }
@@ -344,7 +361,7 @@ pub(super) fn conflicting_caller_vars(hir: &PartialHir) -> HashSet<TypeVarId> {
                 .get(&var)
                 .is_some_and(|calls| calls.len() == call_args.len());
             if !every_call_binds
-                || types.iter().any(|ty| {
+                || typed_instances.iter().any(|(ty, _)| {
                     crate::type_services::visit::type_any(ty, |nested| {
                         matches!(nested, Type::TypeVar(_) | Type::Projection { .. })
                     })
@@ -354,16 +371,22 @@ pub(super) fn conflicting_caller_vars(hir: &PartialHir) -> HashSet<TypeVarId> {
                 continue;
             }
             let mut probe = hir.engine.clone_for_probe();
-            let mut iter = types.iter();
-            let Some(first) = iter.next() else {
+            let mut iter = typed_instances.iter();
+            let Some((first, _)) = iter.next() else {
                 continue;
             };
-            if iter.any(|other| probe.unify(first, other).is_err()) {
+            if iter.any(|(other, _)| probe.unify(first, other).is_err()) {
                 conflicting.insert(var);
+                let mut sorted = typed_instances;
+                sorted.sort_by_key(|(_, span)| (span.file_path.clone(), span.start));
+                sites.insert(var, sorted);
             }
         }
     }
-    conflicting
+    CallerConflicts {
+        vars: conflicting,
+        sites,
+    }
 }
 
 /// After inference, every direct call to a non-generic function must agree with
