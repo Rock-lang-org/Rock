@@ -186,31 +186,28 @@ impl Lowerer {
                 else {
                     return Ok(None);
                 };
-                let owner_ty = match nominal {
-                    crate::type_lowering::ResolvedNominalType::Struct(def)
-                        if def.generic_params.is_empty() =>
-                    {
-                        Type::Struct {
-                            id: def.id,
-                            args: Vec::new(),
-                        }
+                let (owner_id, owner_params, is_struct) = match nominal {
+                    crate::type_lowering::ResolvedNominalType::Struct(def) => {
+                        (def.id, def.generic_params, true)
                     }
-                    crate::type_lowering::ResolvedNominalType::Enum(def)
-                        if def.generic_params.is_empty() =>
-                    {
-                        Type::Enum {
-                            id: def.id,
-                            args: Vec::new(),
-                        }
+                    crate::type_lowering::ResolvedNominalType::Enum(def) => {
+                        (def.id, def.generic_params, false)
                     }
-                    _ => return Ok(None),
                 };
+                // Every impl headed by the owner competes, whatever its type
+                // arguments: `From Celsius for Vec I64` and `From [T; N] for Vec T`
+                // are both candidates for `Vec::from`.
                 let matching_traits = self
                     .items
                     .impl_defs_in_order()
                     .map(|(_, imp)| imp)
                     .filter(|imp| {
-                        imp.receiver_pattern == HirImplReceiverPattern::Exact(owner_ty.clone())
+                        matches!(
+                            &imp.receiver_pattern,
+                            HirImplReceiverPattern::Exact(
+                                Type::Struct { id, .. } | Type::Enum { id, .. }
+                            ) if *id == owner_id
+                        )
                     })
                     .filter(|imp| {
                         imp.methods
@@ -231,7 +228,16 @@ impl Lowerer {
                     return Ok(None);
                 }
                 // Resolve the shared trait member now, but let argument inference choose
-                // its implementation rather than selecting an arbitrary overload.
+                // its implementation (and the owner's type arguments) rather than
+                // selecting an arbitrary overload.
+                let args = self
+                    .engine
+                    .fresh_generic_args(&owner_params, &operation_span);
+                let owner_ty = if is_struct {
+                    Type::Struct { id: owner_id, args }
+                } else {
+                    Type::Enum { id: owner_id, args }
+                };
                 let trait_def = self
                     .trait_by_id(trait_id)
                     .cloned()
