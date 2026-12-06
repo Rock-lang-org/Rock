@@ -577,3 +577,243 @@ main = !->
     );
     assert_eq!(output, "50\n");
 }
+
+// A member taking `self` named through `Owner::Trait::member` (or
+// `Trait::member`) is called like `<Owner as Trait>::member`, with the
+// receiver as its first argument, for every receiver mode.
+#[test]
+fn trait_qualified_path_calls_receiver_members() {
+    let output = compile_and_run(
+        r#"
+struct Owner
+    < value: I64
+
+trait Describe
+    @describe: I64 -> I64
+    ^@bump: I64 -> ()
+    ~@consume: I64
+    @twice: I64
+    @twice = -> self.value_of! * 2
+    @value_of: I64
+
+impl Describe for Owner
+    @describe = extra -> self.value + extra
+    ^@bump = by -> self.value = self.value + by
+    ~@consume = -> self.value
+    @value_of = -> self.value
+
+generic: T -> I64 where T: Describe
+generic = value -> T::Describe::describe &value, 100
+
+main = !->
+    mut o = Owner
+        value: 5
+    (Owner::Describe::describe &o, 1).println!
+    Owner::Describe::bump &mut o, 10
+    Describe::bump &mut o, 100
+    (Owner::Describe::twice &o).println!
+    describe = Owner::Describe::describe
+    (describe &o, 2).println!
+    (generic (Owner value: 40)).println!
+    (Owner::Describe::consume o).println!
+"#,
+    );
+    assert_eq!(output, "6\n230\n117\n140\n115\n");
+}
+
+#[test]
+fn trait_qualified_path_without_impl_of_shared_receiver_member() {
+    assert_missing_trait_impl(
+        r#"
+struct Owner
+    < value: I64
+
+trait Describe
+    @describe: I64 -> I64
+
+main = !->
+    o = Owner
+        value: 5
+    (Owner::Describe::describe &o, 1).println!
+"#,
+        "type `Owner` does not implement trait `Describe` (required by static trait member)",
+        "Owner::Describe::describe",
+    );
+}
+
+#[test]
+fn trait_qualified_path_without_impl_of_mutable_receiver_member() {
+    assert_missing_trait_impl(
+        r#"
+struct Owner
+    < value: I64
+
+trait Describe
+    ^@bump: I64 -> ()
+
+main = !->
+    mut o = Owner
+        value: 5
+    Owner::Describe::bump &mut o, 10
+    o.value.println!
+"#,
+        "type `Owner` does not implement trait `Describe` (required by static trait member)",
+        "Owner::Describe::bump",
+    );
+}
+
+#[test]
+fn trait_qualified_path_without_impl_of_moving_receiver_member() {
+    assert_missing_trait_impl(
+        r#"
+struct Owner
+    < value: I64
+
+trait Describe
+    ~@consume: I64
+
+main = !->
+    o = Owner
+        value: 5
+    (Owner::Describe::consume o).println!
+"#,
+        "type `Owner` does not implement trait `Describe` (required by static trait member)",
+        "Owner::Describe::consume",
+    );
+}
+
+#[test]
+fn trait_qualified_path_on_unbounded_generic_owner_reports_missing_bound() {
+    assert_missing_trait_impl(
+        r#"
+trait Describe
+    @describe: I64 -> I64
+
+generic: T -> I64
+generic = value -> T::Describe::describe &value, 100
+
+main = !->
+    (generic 5).println!
+"#,
+        "type `T` does not implement trait `Describe` (required by static trait member)",
+        "T::Describe::describe",
+    );
+    assert_missing_trait_impl(
+        r#"
+trait Build
+    make: I64 -> Self
+
+generic: I64 -> T
+generic = value -> T::Build::make value
+
+main = !->
+    built: I64 = generic 5
+    built.println!
+"#,
+        "type `T` does not implement trait `Build` (required by static trait member)",
+        "T::Build::make",
+    );
+    assert_missing_trait_impl(
+        r#"
+trait Describe
+    ^@bump: I64 -> ()
+
+generic: T -> T
+generic = mut value ->
+    T::Describe::bump &mut value, 1
+    value
+
+main = !->
+    (generic 5).println!
+"#,
+        "type `T` does not implement trait `Describe` (required by static trait member)",
+        "T::Describe::bump",
+    );
+    assert_missing_trait_impl(
+        r#"
+trait Describe
+    ~@consume: I64
+
+generic: T -> I64
+generic = value -> T::Describe::consume value
+
+main = !->
+    (generic 5).println!
+"#,
+        "type `T` does not implement trait `Describe` (required by static trait member)",
+        "T::Describe::consume",
+    );
+}
+
+// Only a missing impl is reported for a generic owner: a blanket impl whose
+// where-bound `T` satisfies, or a supertrait bound, still reaches the member.
+#[test]
+fn trait_qualified_path_on_generic_owner_reaches_blanket_and_supertrait_impls() {
+    let output = compile_and_run(
+        r#"
+trait Other
+    @other: I64
+
+trait Describe
+    @describe: I64 -> I64
+
+impl Describe for X where X: Other
+    @describe = extra -> self.other! + extra
+
+trait Sub where Self: Describe
+    @sub: I64
+
+impl Other for I64
+    @other = -> *self * 2
+
+impl Sub for I64
+    @sub = -> 0
+
+via_blanket: T -> I64 where T: Other
+via_blanket = value -> T::Describe::describe &value, 1
+
+via_supertrait: T -> I64 where T: Sub
+via_supertrait = value -> T::Describe::describe &value, 2
+
+main = !->
+    (via_blanket 5).println!
+    (via_supertrait 7).println!
+    (I64::Describe::describe &3, 1).println!
+"#,
+    );
+    assert_eq!(output, "11\n16\n7\n");
+}
+
+// Stored path values and inherent paths forward a `&mut` receiver by
+// reborrowing it.
+#[test]
+fn receiver_member_path_values_reborrow_mutable_receivers() {
+    let output = compile_and_run(
+        r#"
+struct Owner
+    < value: I64
+
+impl Owner
+    ^@grow: I64 -> ()
+    ^@grow = by -> self.value = self.value + by
+
+trait Describe
+    ^@bump: I64 -> ()
+
+impl Describe for Owner
+    ^@bump = by -> self.value = self.value + by
+
+main = !->
+    mut o = Owner
+        value: 0
+    bump = Owner::Describe::bump
+    bump &mut o, 1
+    bump &mut o, 10
+    grow = Owner::grow
+    grow &mut o, 100
+    Owner::grow &mut o, 1000
+    o.value.println!
+"#,
+    );
+    assert_eq!(output, "1111\n");
+}
