@@ -147,11 +147,9 @@ impl Show for HashMap K, V where K: Show, V: Show
         for (key, value) in self.iter!
             if out.len! > 1
                 out.push_str ", "
-            shown_key = key.show!
-            shown_value = value.show!
-            out.push_str shown_key.as_str!
+            out.push_str key.show!.as_str!
             out.push_str ": "
-            out.push_str shown_value.as_str!
+            out.push_str value.show!.as_str!
         out.push_str "}"
         out
 

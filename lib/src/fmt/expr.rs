@@ -127,13 +127,12 @@ impl FormatNode for PrimaryExpr {
             for (i, secondary) in secondaries.iter().enumerate() {
                 secondary.fmt_with(context, f)?;
 
-                if let SecondaryExpr::Arguments(_) = secondary {
-                    if i < secondaries.len() - 1 {
-                        if let SecondaryExpr::Dot(_) = secondaries[i + 1] {
-                            write!(f, " ")?;
-                            continue;
-                        }
-                    }
+                // Keep `!.` tight: the call already ends at `!`, and a spaced
+                // dot could attach to an enclosing expression.
+                if matches!(secondary, SecondaryExpr::Arguments(args) if !args.is_empty())
+                    && matches!(secondaries.get(i + 1), Some(SecondaryExpr::Dot(_)))
+                {
+                    write!(f, " ")?;
                 }
             }
         }

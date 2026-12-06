@@ -1,0 +1,5 @@
+main = !->
+    mut out = String::from "{"
+    key = 42
+    out.push_str key.show!.as_str!
+    out.println!
