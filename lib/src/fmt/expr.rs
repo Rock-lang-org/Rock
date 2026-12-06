@@ -125,14 +125,30 @@ impl FormatNode for PrimaryExpr {
 
         if let Some(secondaries) = &self.secondaries {
             for (i, secondary) in secondaries.iter().enumerate() {
-                secondary.fmt_with(context, f)?;
-
-                // Keep `!.` tight: the call already ends at `!`, and a spaced
-                // dot could attach to an enclosing expression.
-                if matches!(secondary, SecondaryExpr::Arguments(args) if !args.is_empty())
-                    && matches!(secondaries.get(i + 1), Some(SecondaryExpr::Dot(_)))
-                {
-                    write!(f, " ")?;
+                match (secondary, secondaries.get(i + 1)) {
+                    (SecondaryExpr::Arguments(args), Some(SecondaryExpr::Dot(_)))
+                        if !args.is_empty() =>
+                    {
+                        // The parser represents `f(x).y` as one grouped argument.
+                        // Print it adjacent to the callee so `.y` stays on the
+                        // call result even inside an enclosing argument list.
+                        if let [Argument {
+                            arg:
+                                Expression::UnaryExpr(UnaryExpr::PrimaryExpr(PrimaryExpr {
+                                    operand: operand @ (Operand::Expression(_) | Operand::Tuple(_)),
+                                    secondaries: None,
+                                    type_annotation: None,
+                                })),
+                        }] = args.as_slice()
+                        {
+                            operand.fmt_with(context, f)?;
+                        } else {
+                            // A spaced dot closes an ordinary argument list.
+                            secondary.fmt_with(context, f)?;
+                            f.write_char(' ')?;
+                        }
+                    }
+                    _ => secondary.fmt_with(context, f)?,
                 }
             }
         }

@@ -1,0 +1,41 @@
+struct P
+    < y: I64
+
+impl P
+    @get_y = -> @y
+    @offset = amount ->
+        P
+            y: @y + amount
+
+mk: I64 -> P
+mk = x ->
+    P
+        y: x + 1
+
+make_mk = -> mk
+
+mk_pair: (I64, I64) -> P
+mk_pair = (x, y) ->
+    P
+        y: x + y
+
+g: I64 -> I64
+g = v -> v * 10
+
+main = !->
+    r = g mk(1).y
+    r.println!
+    method = g mk(1).get_y!
+    method.println!
+    pair = g mk_pair(1, 2).y
+    pair.println!
+    nested = g mk(mk(1).y).y
+    nested.println!
+    dotted = g mk(1).offset(2).y
+    dotted.println!
+    after_bang = g make_mk!(1).y
+    after_bang.println!
+    spaced = mk 1 .y
+    spaced.println!
+    projected = g (mk(1)).y
+    projected.println!
