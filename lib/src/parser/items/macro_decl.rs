@@ -261,13 +261,38 @@ fn parse_macro_head_recursive_inner<'a>(
 
 fn parse_macro_block_recursive_inner<'a>(
     tokens: &'a [Token],
-    parse_ctx: ParseCtx,
+    parse_ctx: ParseCtx<'a>,
     repetition_open: Option<&Token>,
 ) -> Result<(Vec<MacroFragment>, &'a [Token]), ParseError> {
     let mut block = Vec::new();
     let mut remaining_tokens = tokens;
 
     while let Some(token) = remaining_tokens.first() {
+        if token.token_type == TokenType::Indent(0)
+            && remaining_tokens.get(1).map(|token| &token.token_type) == Some(&TokenType::Eol)
+        {
+            let (after_blank_lines, _) = empty_lines(Input {
+                tokens: remaining_tokens,
+                ..parse_ctx
+            })?;
+            // A blank line has indent zero regardless of its source indentation.
+            // It only belongs to the template if the next content is still indented.
+            if matches!(
+                after_blank_lines.tokens.first().map(|token| &token.token_type),
+                Some(TokenType::Indent(level)) if usize::from(*level) > parse_ctx.indent_level
+            ) {
+                let count = remaining_tokens.len() - after_blank_lines.tokens.len();
+                block.extend(
+                    remaining_tokens[..count]
+                        .iter()
+                        .cloned()
+                        .map(MacroFragment::Token),
+                );
+                remaining_tokens = after_blank_lines.tokens;
+                continue;
+            }
+        }
+
         match &token.token_type {
             TokenType::MacroVar(name) => {
                 let ident = MacroFragment::Ident(Ident {

@@ -92,6 +92,21 @@ fn multiline_operator_indented() {
 }
 
 #[test]
+fn multiline_pipeline_is_not_a_call_with_prefix_operators() {
+    let tokens = lex_test("number\n    |> transform\n    |> print");
+    let config = Config::default();
+    let (rest, expr) = expression
+        .process(ParseCtx::from(&tokens, &config))
+        .unwrap();
+
+    assert_eq!(rest.len(), 0);
+    let Expression::BinopExpr(_, op, _) = expr else {
+        panic!("expected an infix pipeline, got {expr:?}");
+    };
+    assert_eq!(op.value, "|>");
+}
+
+#[test]
 fn multiline_operator_chained() {
     // Test multiple operator continuations at the same indent level
     // All continuation lines should be at indent_level + indent_step
@@ -105,17 +120,17 @@ fn multiline_operator_chained() {
         .process(ParseCtx::from(&tokens, &config))
         .unwrap();
 
-    // The result should be a chain of BinopExprs
-    // We just verify it parses successfully and consumes all tokens
     assert_eq!(rest.len(), 0);
 
-    // Verify the outermost is a BinopExpr with "+" operator
-    match &expr {
-        Expression::BinopExpr(_, op, _) => {
-            assert_eq!(op.value, "+");
-        }
-        _ => panic!("Expected BinopExpr, got {:?}", expr),
+    let mut next = &expr;
+    for _ in 0..5 {
+        let Expression::BinopExpr(_, op, rhs) = next else {
+            panic!("expected a chain of five additions, got {expr:?}");
+        };
+        assert_eq!(op.value, "+");
+        next = rhs;
     }
+    assert!(matches!(next, Expression::UnaryExpr(_)));
 }
 
 #[test]

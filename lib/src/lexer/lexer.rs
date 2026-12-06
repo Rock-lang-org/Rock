@@ -215,6 +215,7 @@ impl<'src> Lexer<'src> {
             // `&^*ptr` is a compact mutable reborrow: a caret stuck to `&`
             // stays the mutability marker rather than starting an operator.
             '^' if !OPERATORS_CHARS.contains(&self.peek(1))
+                || self.starts_macro_fragment(1)
                 || (self.position > 0 && self.input.as_bytes()[self.position - 1] == b'&') =>
             {
                 self.token(TokenType::Caret, 1)
@@ -227,7 +228,8 @@ impl<'src> Lexer<'src> {
             '/' if self.peek(1) == '*' => self.comment(),
             '&' if self.peek(1) == '&' => self.token(TokenType::Operator("&&".to_string()), 2),
             '&' if matches!(self.peek(1), '*' | '^' | '-' | '!')
-                || !OPERATORS_CHARS.contains(&self.peek(1)) =>
+                || !OPERATORS_CHARS.contains(&self.peek(1))
+                || self.starts_macro_fragment(1) =>
             {
                 self.token(TokenType::Ampersand, 1)
             }
@@ -271,7 +273,9 @@ impl<'src> Lexer<'src> {
         if self.peek(0) == '.' {
             end += 1;
         } else {
-            while OPERATORS_CHARS.contains(&self.peek(end - start)) {
+            while OPERATORS_CHARS.contains(&self.peek(end - start))
+                && !self.starts_macro_fragment(end - start)
+            {
                 end += 1;
             }
         }
@@ -293,6 +297,10 @@ impl<'src> Lexer<'src> {
                 end - start,
             )
         }
+    }
+
+    fn starts_macro_fragment(&self, n: usize) -> bool {
+        self.peek(n) == '$' && (self.peek(n + 1).is_alphabetic() || self.peek(n + 1) == '(')
     }
 
     /// Byte offset, relative to the current position, of the first character
