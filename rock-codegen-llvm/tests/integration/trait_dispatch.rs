@@ -1114,6 +1114,105 @@ main = ->
     assert_eq!(output.trim(), "6 6 6\n6 6 6");
 }
 
+// A bound call in generic code resolves on the bound's type: `T = &I64`
+// reaches `impl … for &T`, not the `I64` impl behind the reference (#360).
+#[test]
+fn test_trait_bound_call_on_reference_type_uses_reference_impl() {
+    let output = compile_and_run(
+        r#"
+trait Measure
+    @measure: I64
+
+impl Measure for I64
+    @measure = -> 1
+
+impl Measure for &T where T: Measure
+    @measure = -> (**self).measure! + 100
+
+generic: T -> I64 where T: Measure
+generic = value -> value.measure!
+
+main = !->
+    x: I64 = 5
+    r = &x
+    rr = &r
+    (generic x).println!
+    (generic r).println!
+    (generic rr).println!
+"#,
+    );
+
+    assert_eq!(output, "1\n101\n201\n");
+}
+
+// A trait default method reached through a bound runs with `Self = &I64`
+// and calls the `&T` impl's method on `self`.
+#[test]
+fn test_trait_default_method_through_bound_on_reference_type() {
+    let output = compile_and_run(
+        r#"
+trait Twice
+    @once: I64
+    @twice = -> self.once! * 2
+    @thrice = -> self.twice! + self.once!
+
+impl Twice for I64
+    @once = -> 1
+
+impl Twice for &T where T: Twice
+    @once = -> (**self).once! + 100
+
+twice_of: T -> I64 where T: Twice
+twice_of = value -> value.twice!
+
+thrice_of: T -> I64 where T: Twice
+thrice_of = value -> value.thrice!
+
+main = !->
+    x: I64 = 5
+    r = &x
+    rr = &r
+    (twice_of x).println!
+    (twice_of r).println!
+    (twice_of rr).println!
+    r.twice!.println!
+    (thrice_of x).println!
+    (thrice_of r).println!
+"#,
+    );
+
+    assert_eq!(output, "2\n202\n402\n202\n3\n303\n");
+}
+
+// A static call through a bound names `Self` itself: `T::name!` with
+// `T = &I64` reaches `impl … for &T` instead of matching both impls.
+#[test]
+fn test_static_trait_bound_call_on_reference_type_uses_reference_impl() {
+    let output = compile_and_run(
+        r#"
+trait Named
+    name: I64
+
+impl Named for I64
+    name = -> 1
+
+impl Named for &T where T: Named
+    name = -> 100
+
+name_of: T -> I64 where T: Named
+name_of = _value -> T::name!
+
+main = !->
+    x: I64 = 5
+    r = &x
+    (name_of x).println!
+    (name_of r).println!
+"#,
+    );
+
+    assert_eq!(output, "1\n100\n");
+}
+
 // `impl Show for &Celsius` only coexists with std's
 // `impl Show for &T where T: Show` while `Celsius` itself is not `Show`.
 #[test]

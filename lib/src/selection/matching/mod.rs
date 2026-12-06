@@ -12,7 +12,7 @@ mod type_patterns;
 use receiver_patterns::*;
 pub use receiver_patterns::{
     constructor_target_from_applied_type, constructor_target_substitution,
-    impl_receiver_pattern_substitution, receiver_pattern_substitution,
+    impl_receiver_pattern_substitution, impl_self_type_substitution, receiver_pattern_substitution,
 };
 pub use type_patterns::{infer_generic_subst_from_types, type_pattern_matches};
 

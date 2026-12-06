@@ -198,7 +198,8 @@ impl<'a> SelectionService<'a> {
                         method_id,
                         bound.type_args.clone(),
                         HirTraitDispatchKind::TraitBound,
-                    );
+                    )
+                    .with_trait_self_ty(self_param_ty.clone());
                     candidates.push(SelectedMethod {
                         receiver: receiver_candidate.expr.clone(),
                         substituted_params: method_func.params
@@ -312,7 +313,8 @@ impl<'a> SelectionService<'a> {
                         sig.id,
                         bound.type_args.clone(),
                         HirTraitDispatchKind::TraitBound,
-                    );
+                    )
+                    .with_trait_self_ty(self_param_ty.clone());
                     candidates.push(SelectedMethod {
                         receiver: receiver_candidate.expr.clone(),
                         substituted_params: method_func.params

@@ -48,6 +48,7 @@ fn method_selection_target_has_explicit_validated_variants() {
             member_id,
             trait_args: vec![Type::I64],
             dispatch: HirTraitDispatchKind::TraitBound,
+            self_ty: None,
         },
         owner_substitution: vec![HirTypeBinding {
             param: GenericParamId {

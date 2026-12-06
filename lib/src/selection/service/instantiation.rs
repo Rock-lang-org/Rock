@@ -164,12 +164,20 @@ impl<'a> SelectionService<'a> {
         };
         let mut target = if inherited_trait_default {
             let selected_trait = selected_trait.clone()?;
-            HirMethodCallTarget::trait_method(
+            let target = HirMethodCallTarget::trait_method(
                 selected_trait.trait_id,
                 selected_trait.member_id,
                 selected_trait.trait_args,
                 HirTraitDispatchKind::TraitBound,
-            )
+            );
+            // Keep the chosen impl's `Self` so specialization does not
+            // re-guess it from a receiver that may be `Self` or `&Self`.
+            match &imp.receiver_pattern {
+                crate::hir::HirImplReceiverPattern::Exact(self_ty) => {
+                    target.with_trait_self_ty(self_ty.substitute_generics(&subst))
+                }
+                _ => target,
+            }
         } else {
             HirMethodCallTarget::impl_method(imp.id, method_func.id, selected_trait)
         };
@@ -309,6 +317,12 @@ impl<'a> SelectionService<'a> {
             trait_args,
             HirTraitDispatchKind::CurrentTrait,
         );
+        // A receiver typed as the trait's `Self` names the impl once the
+        // default body is copied into it.
+        let target = match &receiver.ty {
+            Type::Generic(_) => target.with_trait_self_ty(receiver.ty.clone()),
+            _ => target,
+        };
 
         SelectedMethod {
             receiver,

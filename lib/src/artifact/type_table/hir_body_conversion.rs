@@ -185,11 +185,16 @@ impl SerializedHirMethodCallTarget {
                 member_id,
                 trait_args,
                 dispatch,
+                self_ty,
             } => SerializedHirSelectedMethodTarget::TraitMethod {
                 trait_id: *trait_id,
                 member_id: *member_id,
                 trait_args: encoder.encode_types(trait_args)?,
                 dispatch: *dispatch,
+                self_ty: self_ty
+                    .as_ref()
+                    .map(|ty| encoder.encode_type(ty))
+                    .transpose()?,
             },
         };
         let mut encode_bindings = |bindings: &[crate::hir::HirTypeBinding]| {
@@ -237,11 +242,13 @@ impl SerializedHirMethodCallTarget {
                 member_id,
                 trait_args,
                 dispatch,
+                self_ty,
             } => crate::hir::HirSelectedMethodTarget::TraitMethod {
                 trait_id,
                 member_id,
                 trait_args: decoder.decode_types(&trait_args)?,
                 dispatch,
+                self_ty: self_ty.map(|ty| decoder.decode_type(ty)).transpose()?,
             },
         };
         let mut decode_bindings = |bindings: Vec<SerializedHirTypeBinding>| {

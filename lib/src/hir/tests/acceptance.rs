@@ -111,6 +111,7 @@ fn accepted_hir_rejects_missing_try_branch_receiver_authority() {
             member_id,
             trait_args: Vec::new(),
             dispatch: HirTraitDispatchKind::TraitBound,
+            self_ty: None,
         },
         owner_substitution: Vec::new(),
         method_substitution: Vec::new(),

@@ -19,6 +19,10 @@ pub enum HirSelectedMethodTarget {
         member_id: DefId,
         trait_args: Vec<Type>,
         dispatch: HirTraitDispatchKind,
+        /// The type the trait is selected on (`T` for a `T: Trait` bound),
+        /// when selection knows it. The receiver expression alone cannot
+        /// tell `Self` from `&Self` once `T` is itself a reference.
+        self_ty: Option<Type>,
     },
 }
 
@@ -71,9 +75,26 @@ impl HirMethodCallTarget {
                 member_id,
                 trait_args,
                 dispatch,
+                self_ty: None,
             },
             owner_substitution: Vec::new(),
             method_substitution: Vec::new(),
+        }
+    }
+
+    /// Records the type a trait-method target is selected on.
+    pub fn with_trait_self_ty(mut self, ty: Type) -> Self {
+        if let HirSelectedMethodTarget::TraitMethod { self_ty, .. } = &mut self.target {
+            *self_ty = Some(ty);
+        }
+        self
+    }
+
+    /// The type a trait-method target is selected on, if recorded.
+    pub fn trait_self_ty(&self) -> Option<&Type> {
+        match &self.target {
+            HirSelectedMethodTarget::TraitMethod { self_ty, .. } => self_ty.as_ref(),
+            HirSelectedMethodTarget::ImplMethod { .. } => None,
         }
     }
 
@@ -137,6 +158,13 @@ impl HirMethodCallTarget {
             for ty in trait_args {
                 visit(ty);
             }
+        }
+        if let HirSelectedMethodTarget::TraitMethod {
+            self_ty: Some(self_ty),
+            ..
+        } = &mut self.target
+        {
+            visit(self_ty);
         }
         for binding in self
             .owner_substitution

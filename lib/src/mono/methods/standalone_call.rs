@@ -26,6 +26,7 @@ impl Monomorphizer {
                         member_id: DefId::new(CrateId(0), LocalDefId(u32::MAX - 1)),
                         trait_args: Vec::new(),
                         dispatch: crate::hir::HirTraitDispatchKind::TraitBound,
+                        self_ty: None,
                     },
                 }))
             }
