@@ -611,3 +611,126 @@ main = !->
     );
     assert_eq!(output, "3\n2.5\nOk(12)\nErr(InvalidDigit)\n");
 }
+
+#[test]
+fn test_vec_from_path_call_selects_impl_by_argument_next_to_user_from_impl() {
+    let output = compile_and_run(
+        r#"
+struct Celsius
+    < degrees: I64
+
+impl From Celsius for Vec I64
+    from = value -> [value.degrees].into!
+
+main = !->
+    warm = Celsius
+        degrees: 21
+    values: Vec I64 = Vec::from warm
+    values.len!.println!
+    arrays: Vec I64 = Vec::from [1, 2, 3]
+    arrays.len!.println!
+"#,
+    );
+    assert_eq!(output, "1\n3\n");
+}
+
+#[test]
+fn test_generic_owner_path_call_selects_from_impl_by_argument() {
+    let output = compile_and_run(
+        r#"
+struct Labeled T
+    < value: T
+    < tag: I64
+
+impl From I64 for Labeled I64
+    from = value -> Labeled
+        value: value
+        tag: 1
+
+impl From Bool for Labeled Bool
+    from = value -> Labeled
+        value: value
+        tag: 2
+
+main = !->
+    number = Labeled::from 5
+    flag = Labeled::from true
+    number.tag.println!
+    number.value.println!
+    flag.tag.println!
+    flag.value.println!
+"#,
+    );
+    assert_eq!(output, "1\n5\n2\ntrue\n");
+}
+
+#[test]
+fn test_generic_owner_path_call_with_ambiguous_from_impls_is_rejected() {
+    compile_should_fail(
+        r#"
+struct Labeled T
+    < value: T
+
+impl From I64 for Labeled I64
+    from = value -> Labeled
+        value: value
+
+impl From I64 for Labeled Bool
+    from = value -> Labeled
+        value: value > 0
+
+main = !->
+    labeled = Labeled::from 5
+    labeled.value.println!
+"#,
+        "ambiguous constraint at quiescence: static trait member",
+    );
+}
+
+#[test]
+fn test_generic_owner_path_call_selects_from_impl_by_expected_type() {
+    let output = compile_and_run(
+        r#"
+struct Labeled T
+    < value: T
+
+impl From I64 for Labeled I64
+    from = value -> Labeled
+        value: value
+
+impl From I64 for Labeled Bool
+    from = value -> Labeled
+        value: value > 0
+
+main = !->
+    labeled: Labeled Bool = Labeled::from 5
+    labeled.value.println!
+"#,
+    );
+    assert_eq!(output, "true\n");
+}
+
+#[test]
+fn test_generic_enum_owner_path_call_selects_from_impl_by_argument() {
+    let output = compile_and_run(
+        r#"
+enum Reading T
+    Value T
+
+impl From I64 for Reading I64
+    from = value -> Reading::Value value + 1
+
+impl From Bool for Reading Bool
+    from = value -> Reading::Value value
+
+main = !->
+    number = Reading::from 41
+    flag = Reading::from true
+    match number
+        Reading::Value inner => inner.println!
+    match flag
+        Reading::Value inner => inner.println!
+"#,
+    );
+    assert_eq!(output, "42\ntrue\n");
+}
