@@ -30,6 +30,9 @@ pub struct ResolveError {
 pub(crate) struct UnfixedReceiver {
     pub var: crate::ids::TypeVarId,
     pub method: String,
+    /// The receiver is the result of `calls` calls of a value whose type is
+    /// the variable `base` (`make!.area!`): `(base, calls)`.
+    pub called: Option<(crate::ids::TypeVarId, usize)>,
 }
 
 #[derive(Debug, Clone)]
@@ -76,15 +79,14 @@ impl ResolveError {
         }
     }
 
-    /// A method call whose receiver type variable `var` nothing fixed.
+    /// A method call whose receiver type variable nothing fixed.
     pub(crate) fn undetermined_receiver_of(
         message: String,
         span: Span,
-        var: crate::ids::TypeVarId,
-        method: String,
+        receiver: UnfixedReceiver,
     ) -> Self {
         Self {
-            unfixed_receiver: Some(UnfixedReceiver { var, method }),
+            unfixed_receiver: Some(receiver),
             ..Self::undetermined_receiver(message, span)
         }
     }

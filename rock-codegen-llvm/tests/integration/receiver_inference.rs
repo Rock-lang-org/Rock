@@ -245,6 +245,105 @@ main = !->
 }
 
 #[test]
+fn test_receiver_returned_by_conflicting_closures_is_reported() {
+    let source = format!(
+        "{SHAPES}
+area_of = make -> make!.area!
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (-> circle)).println!
+    (area_of (-> square)).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    // The receiver is what each argument returns when called.
+    let labels = spanned_labels(diagnostic)
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        [
+            "this argument returns `Circle`",
+            "this argument returns `Square`"
+        ]
+    );
+}
+
+#[test]
+fn test_receiver_returned_by_conflicting_functions_is_reported() {
+    let source = format!(
+        "{SHAPES}
+apply = f, x -> (f x).area!
+
+circle_of: I64 -> Circle
+circle_of = n -> Circle
+    r: n
+
+square_of: I64 -> Square
+square_of = n -> Square
+    s: n
+
+main = !->
+    (apply circle_of, 3).println!
+    (apply square_of, 4).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    assert_eq!(
+        spanned_labels(diagnostic),
+        [
+            (
+                "this argument returns `Circle`".to_string(),
+                "circle_of".to_string()
+            ),
+            (
+                "this argument returns `Square`".to_string(),
+                "square_of".to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_closures_returning_one_type_are_not_reported_as_conflicting() {
+    // The closures capture different values, so their types differ, but both
+    // return a Circle: that is not a receiver conflict.
+    let source = format!(
+        "{SHAPES}
+area_of = make -> make!.area!
+
+main = !->
+    small = Circle
+        r: 3
+    large = Circle
+        r: 4
+    (area_of (-> small)).println!
+    (area_of (-> large)).println!
+"
+    );
+    let messages = compile_messages(&source);
+    assert!(
+        messages
+            .iter()
+            .all(|message| !message.contains("callers supply conflicting types")),
+        "{messages:?}"
+    );
+}
+
+#[test]
 fn test_conflicting_field_receiver_names_the_fixing_call() {
     let source = format!(
         "{SHAPES}

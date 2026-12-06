@@ -435,36 +435,97 @@ pub(in crate::infer) fn name_conflicting_callers(hir: &PartialHir, errors: &mut 
     }
     let mut keys = sites.keys().copied().collect::<Vec<_>>();
     keys.sort();
+    let key_for = |var: TypeVarId| {
+        let target = hir.engine.resolve(&Type::TypeVar(var));
+        keys.iter()
+            .copied()
+            .find(|key| hir.engine.resolve(&Type::TypeVar(*key)) == target)
+    };
     for error in errors {
         let Some(receiver) = error.unfixed_receiver() else {
             continue;
         };
-        let target = hir.engine.resolve(&Type::TypeVar(receiver.var));
-        let Some(key) = keys
-            .iter()
-            .find(|key| hir.engine.resolve(&Type::TypeVar(**key)) == target)
-        else {
+        let labels = if let Some(key) = key_for(receiver.var) {
+            sites[&key]
+                .iter()
+                .map(|site| {
+                    let ty = hir.engine.display_type(&site.ty);
+                    // A type matched inside the argument is not the argument's
+                    // own type, so do not call it that.
+                    if site.whole_argument {
+                        (format!("called with `{ty}` here"), site.span.clone())
+                    } else {
+                        (format!("this argument supplies `{ty}`"), site.span.clone())
+                    }
+                })
+                .collect::<Vec<_>>()
+        } else if let Some(labels) = receiver
+            .called
+            .and_then(|(base, calls)| called_receiver_labels(hir, &sites, key_for(base)?, calls))
+        {
+            labels
+        } else {
             continue;
         };
         error.message = format!(
             "cannot infer the receiver type of '{}': callers supply conflicting types",
             receiver.method
         );
-        error.labels = sites[key]
-            .iter()
-            .map(|site| {
-                let ty = hir.engine.display_type(&site.ty);
-                // A type matched inside the argument is not the argument's own
-                // type, so do not call it that.
-                let message = if site.whole_argument {
-                    format!("called with `{ty}` here")
+        error.labels = labels
+            .into_iter()
+            .map(|(message, span)| crate::diagnostic::DiagnosticLabel::new(message, span))
+            .collect();
+    }
+}
+
+/// Labels for a receiver that is the result of calling a parameter the callers
+/// fix with function types (`make!.area!` with `area_of (-> circle)` and
+/// `area_of (-> square)`): each caller supplies the receiver through what its
+/// argument returns. `None` unless every caller's argument can be called
+/// `calls` times and the results disagree.
+fn called_receiver_labels(
+    hir: &PartialHir,
+    sites: &HashMap<TypeVarId, Vec<CallerSite>>,
+    base: TypeVarId,
+    calls: usize,
+) -> Option<Vec<(String, Span)>> {
+    let mut returned = Vec::new();
+    for site in &sites[&base] {
+        let mut ty = hir.engine.resolve(&site.ty);
+        for _ in 0..calls {
+            while let Type::Reference { inner, .. } = ty {
+                ty = *inner;
+            }
+            let Type::Function { ret, .. } = ty else {
+                return None;
+            };
+            ty = hir.engine.resolve(&ret);
+        }
+        returned.push((ty, site));
+    }
+    // The arguments may differ in what they capture yet return the same type.
+    let mut probe = hir.engine.clone_for_probe();
+    let (first, rest) = returned.split_first()?;
+    if !rest
+        .iter()
+        .any(|(ty, _)| probe.unify(&first.0, ty).is_err())
+    {
+        return None;
+    }
+    Some(
+        returned
+            .into_iter()
+            .map(|(ty, site)| {
+                let ty = hir.engine.display_type(&ty);
+                let message = if site.whole_argument && calls == 1 {
+                    format!("this argument returns `{ty}`")
                 } else {
                     format!("this argument supplies `{ty}`")
                 };
-                crate::diagnostic::DiagnosticLabel::new(message, site.span.clone())
+                (message, site.span.clone())
             })
-            .collect();
-    }
+            .collect(),
+    )
 }
 
 /// After inference, every direct call to a non-generic function must agree with

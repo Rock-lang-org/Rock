@@ -96,6 +96,11 @@ Implemented:
   receiver is only part of the argument (`Option::Some circle` matched by
   `Option::Some shape => shape.area!`), the label reads
   `this argument supplies `Circle``.
+- When the receiver is the result of calling a parameter (`make!.area!`,
+  `(f x).area!`) and the callers pass callables returning incompatible types
+  (`-> circle` and `-> square`, or `circle_of` and `square_of`), the same
+  diagnostic labels each argument `this argument returns `Circle``. Callables
+  that capture different values but return one type are not a conflict.
 - A field or tuple-index receiver stays caller-seeded, so conflicting callers
   there are reported at the disagreeing call (`argument to 'area_of' does not
   match its inferred parameter type`), with a label at the first call that fixed
@@ -138,16 +143,20 @@ Implemented:
    The check walks every body, so it stays off the success path; caller
    propagation still runs it lazily, only when a callee has shared variables.
    `check_monomorphic_call_arguments` labels the call that fixed a parameter type.
+   A receiver reached through callable calls (`make!`, lowered to a `call_once`
+   trait method call) records the called parameter variable and the number of
+   calls (`UnfixedReceiver::called`); the callers' function types are projected
+   through their return types to name the conflict.
 6. Tests: `rock-codegen-llvm/tests/integration/receiver_inference.rs`.
 
 ## Open questions
 
 - Chained undecided calls (`x.foo!.bar!`) and undecided receivers inside
   closures: add tests.
-- Conflicting callers of a callable parameter (`area_of = make -> make!.area!`
-  called with `-> circle` and `-> square`) still report "no caller fixes it":
-  the receiver is the result of a pending callable call, so no substitution
-  links it to the parameter variable the callers bind.
+- A receiver that is the result of calling a parameter is not caller-seeded,
+  even when every caller agrees (`area_of (-> small)` and `area_of (-> large)`,
+  or a single caller): it reports "no caller fixes it". Seeding would have to
+  follow the callable's `FnOnce` output from the parameter the callers bind.
 
 ## Validation
 
