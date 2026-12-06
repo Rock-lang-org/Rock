@@ -802,6 +802,7 @@ fn visit_expr_children(expr: &AcceptedHirExpr, visit: &mut impl FnMut(HirChild<'
         HirExprKindFor::Lambda { body, .. } => visit(HirChild::Block(body)),
         HirExprKindFor::IntLiteral(_)
         | HirExprKindFor::ConstParam(_)
+        | HirExprKindFor::Const(_)
         | HirExprKindFor::FloatLiteral(_)
         | HirExprKindFor::BoolLiteral(_)
         | HirExprKindFor::StringLiteral(_)

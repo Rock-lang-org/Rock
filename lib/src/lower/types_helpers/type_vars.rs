@@ -27,7 +27,10 @@ fn resolve_pattern_types(pattern: &mut HirPattern, lowerer: &Lowerer) {
             }
         }
         HirPattern::Deref(inner) => resolve_pattern_types(inner, lowerer),
-        HirPattern::Wildcard | HirPattern::Binding { .. } | HirPattern::Literal(_) => {}
+        HirPattern::Wildcard
+        | HirPattern::Binding { .. }
+        | HirPattern::Literal(_)
+        | HirPattern::Const(_) => {}
     }
 }
 
@@ -172,6 +175,7 @@ impl Lowerer {
             | HirExprKind::ResolvedVar(_)
             | HirExprKind::IntLiteral(_)
             | HirExprKind::ConstParam(_)
+            | HirExprKind::Const(_)
             | HirExprKind::FloatLiteral(_)
             | HirExprKind::BoolLiteral(_)
             | HirExprKind::StringLiteral(_)

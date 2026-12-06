@@ -43,10 +43,10 @@ pub(crate) fn is_implicit_generic_name(name: &str) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ConstLength {
     Value(u64),
+    /// A current-crate const item whose value is resolved during inference.
+    Const(crate::ids::DefId),
     /// The const exists but is no length; the message says why.
     Invalid(String),
-    /// The const's own evaluation failed and was already reported.
-    Reported,
 }
 
 #[derive(Debug, Clone)]

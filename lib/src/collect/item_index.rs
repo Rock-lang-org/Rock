@@ -105,10 +105,9 @@ pub struct ItemIndex {
     items: Vec<ItemRecord>,
     modules: Vec<ModuleRecord>,
     by_name: HashMap<String, Vec<DefId>>,
-    /// Every top-level `const` with the path of its module, so a const can be
-    /// evaluated on first use, before the collector reaches its module.
+    /// Every top-level `const` with the path of its module, so type positions
+    /// can resolve it before the collector reaches its module.
     consts: HashMap<DefId, IndexedConst>,
-    impl_sources: HashMap<DefId, IndexedImpl>,
 }
 
 #[derive(Debug, Clone)]
@@ -118,17 +117,7 @@ pub struct IndexedConst {
     pub module_path: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
-pub(crate) struct IndexedImpl {
-    pub(crate) decl: ast::Impl,
-    pub(crate) module_path: Vec<String>,
-}
-
 impl ItemIndex {
-    pub(crate) fn impl_sources(&self) -> impl Iterator<Item = (DefId, &IndexedImpl)> {
-        self.impl_sources.iter().map(|(id, source)| (*id, source))
-    }
-
     pub fn indexed_const(&self, def_id: DefId) -> Option<&IndexedConst> {
         self.consts.get(&def_id)
     }
@@ -514,15 +503,6 @@ fn index_module_contents(
                     index.consts.insert(
                         def_id,
                         IndexedConst {
-                            decl: decl.clone(),
-                            module_path: module_path.clone(),
-                        },
-                    );
-                }
-                if let ast::TopLevel::Impl(decl) = top_level {
-                    index.impl_sources.insert(
-                        def_id,
-                        IndexedImpl {
                             decl: decl.clone(),
                             module_path: module_path.clone(),
                         },

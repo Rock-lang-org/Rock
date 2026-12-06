@@ -4,12 +4,14 @@
 //! application is constant only when its operands and the selected pure body are
 //! known; operator spellings and dependency profiles supply no arithmetic meaning.
 
+mod const_items;
 mod evaluate;
 mod mechanisms;
 mod summarize;
 mod summary;
 mod validate;
 
+pub(super) use const_items::evaluate_and_materialize_consts;
 pub(crate) use summarize::method_summaries;
 pub use summary::{ArithmeticSummary, ArithmeticType};
 pub(super) use validate::validate;
@@ -67,12 +69,6 @@ pub(crate) fn evaluate_operator_summary(
         Some(Constant::Bool(value)) => Some(ConstScalar::Bool(value)),
         _ => None,
     })
-}
-
-/// `value` reduced to the range of the integer type `ty`, as an integer
-/// cast does.
-pub(crate) fn truncate_integer(value: i128, ty: &crate::types::Type) -> i128 {
-    mechanisms::truncate(value, ty)
 }
 
 /// Bit width and signedness of an integer type.

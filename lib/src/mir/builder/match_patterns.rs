@@ -262,6 +262,7 @@ impl<'a> MirBuilder<'a> {
             }
             HirPattern::Wildcard
             | HirPattern::Literal(_)
+            | HirPattern::Const(_)
             | HirPattern::Or(_)
             | HirPattern::Enum(_, _, None, _)
             | HirPattern::Struct(_, None, _, _) => {}
@@ -309,7 +310,10 @@ impl<'a> MirBuilder<'a> {
                         .iter()
                         .all(Self::pattern_is_irrefutable_for_struct_match)
             }
-            HirPattern::Literal(_) | HirPattern::Enum(_, _, _, _) | HirPattern::Or(_) => false,
+            HirPattern::Literal(_)
+            | HirPattern::Const(_)
+            | HirPattern::Enum(_, _, _, _)
+            | HirPattern::Or(_) => false,
         }
     }
 
@@ -363,6 +367,9 @@ impl<'a> MirBuilder<'a> {
                     failure,
                     origin_span,
                 );
+            }
+            HirPattern::Const(id) => {
+                panic!("unevaluated const pattern {id:?} reached MIR lowering");
             }
             HirPattern::Literal(literal) => {
                 let bool_temp =

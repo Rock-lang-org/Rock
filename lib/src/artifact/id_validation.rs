@@ -176,6 +176,9 @@ fn assert_valid_product_expr_ids<P: HirPhase>(expr: &crate::hir::HirExprFor<P>) 
         crate::hir::HirExprKindFor::ArrayRepeat(value, _) => {
             assert_valid_product_expr_ids(value);
         }
+        crate::hir::HirExprKindFor::Const(id) => {
+            assert_valid_product_input_def_id(*id);
+        }
         crate::hir::HirExprKindFor::FieldAccess(inner, _, location) => {
             assert_valid_product_expr_ids(inner);
             if let Some(location) = location {
@@ -381,6 +384,7 @@ fn assert_valid_product_method_target(target: &HirMethodCallTarget) {
 
 fn assert_valid_product_pattern_ids(pattern: &HirPattern) {
     match pattern {
+        HirPattern::Const(id) => assert_valid_product_input_def_id(*id),
         HirPattern::Tuple(patterns)
         | HirPattern::Array { patterns, .. }
         | HirPattern::Or(patterns) => {

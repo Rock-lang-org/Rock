@@ -202,12 +202,14 @@ impl Lowerer {
                     Some(crate::type_lowering::ConstLength::Value(len)) => {
                         return ArrayLen::Value(len)
                     }
+                    Some(crate::type_lowering::ConstLength::Const(id)) => {
+                        return ArrayLen::Const(id)
+                    }
                     Some(crate::type_lowering::ConstLength::Invalid(message)) => {
                         self.diagnostics
                             .push_type_with_span(message, ident.span.clone());
                         return ArrayLen::Error;
                     }
-                    Some(crate::type_lowering::ConstLength::Reported) => return ArrayLen::Error,
                     None => {}
                 }
                 let param = self.traversal.body.context().and_then(|context| {

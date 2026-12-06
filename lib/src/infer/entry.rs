@@ -57,9 +57,12 @@ pub(super) fn finalize_with_constant_methods(
         return Err(errors);
     }
     let canonical_names_by_id = canonical_names_for_hir(&hir);
-    let consts = std::mem::take(&mut hir.consts);
+    let mut consts = std::mem::take(&mut hir.consts);
+    let const_ids = std::mem::take(&mut hir.const_ids);
+    let const_length_uses = std::mem::take(&mut hir.const_length_uses);
+    let deferred_const_equalities = hir.engine.take_deferred_const_equalities();
     let normalization_env = hir.engine.normalization_env();
-    let (program, resolver, current_def_ids, root_crate_id, local_def_ids, source_map) =
+    let (mut program, resolver, current_def_ids, root_crate_id, local_def_ids, source_map) =
         hir_program_from_partial(hir, &canonical_names_by_id);
     let authority_errors = program.validate_method_authorities();
     if !authority_errors.is_empty() {
@@ -68,6 +71,16 @@ pub(super) fn finalize_with_constant_methods(
             .map(ResolveError::non_source)
             .collect());
     }
+    constants::evaluate_and_materialize_consts(
+        &mut program,
+        &current_def_ids,
+        &const_ids,
+        &const_length_uses,
+        &mut consts,
+        &summaries,
+        &deferred_const_equalities,
+        &source_map,
+    )?;
     let summaries = constants::method_summaries(&program, summaries);
     let constant_errors =
         constants::validate(&program, &current_def_ids, &summaries, overflow_checks);

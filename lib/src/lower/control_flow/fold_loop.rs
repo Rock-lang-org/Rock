@@ -83,6 +83,7 @@ impl FoldLoopContext {
 impl Lowerer {
     fn fold_pattern_is_irrefutable(&self, pattern: &HirPattern) -> bool {
         match pattern {
+            HirPattern::Const(_) => false,
             HirPattern::Wildcard | HirPattern::Binding { .. } => true,
             HirPattern::Tuple(patterns) => patterns
                 .iter()

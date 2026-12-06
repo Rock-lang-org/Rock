@@ -1,97 +1,65 @@
-//! `const` items during collection: registration, name resolution and
-//! evaluation.
+//! `const` items during collection: registration, name resolution, and
+//! same-scope conflict checks.
 //!
-//! Consts are evaluated here, before any body is lowered, because array
-//! lengths and const generic arguments in item signatures and struct fields
-//! need their values while those types are lowered. A const is evaluated the
-//! first time something needs it, then every remaining one once all
-//! declarations are known (struct-valued consts need the struct's fields).
-
-mod evaluate;
-mod operators;
+//! Current-crate consts are not evaluated during collection: array lengths and
+//! const generic arguments record `ArrayLen::Const(DefId)` / `Type::ConstItem(DefId)`,
+//! and the ordinary `lower` + `infer` pipeline lowers, type-checks, evaluates,
+//! and normalizes them. Dependency consts arrive pre-evaluated in their
+//! artifact interface.
 
 use std::collections::{HashMap, HashSet};
 
 use crate::ast;
 use crate::collect::context::CollectContext;
 use crate::collect::item_index::ItemIndex;
-use crate::collect::CollectedIdEnvironment;
 use crate::crate_system::CrateContext;
-use crate::hir::{HirConst, HirImpl, HirImplReceiverPattern};
+use crate::hir::HirConst;
 use crate::ids::DefId;
 use crate::lexer::Span;
 use crate::type_lowering::ConstLength;
-use crate::types::Type;
-
-use crate::infer::constants::ArithmeticSummary;
-
-/// Where a const is declared, which decides what `Self` means in it.
-#[derive(Debug, Clone)]
-pub(crate) enum ConstOwner {
-    Module,
-    Impl { self_ty: Type },
-    Trait,
-}
 
 #[derive(Debug, Clone)]
-pub(crate) struct ConstSource {
-    pub(crate) decl: ast::ConstDecl,
+struct ConstMeta {
+    name: ast::Ident,
     /// Crate-relative path of the declaring module.
-    pub(crate) module_path: Vec<String>,
-    pub(crate) owner: ConstOwner,
+    module_path: Vec<String>,
 }
 
 #[derive(Default)]
 pub(crate) struct ConstTable {
-    sources: HashMap<DefId, ConstSource>,
+    /// Current-crate top-level const metadata (for conflict diagnostics).
+    sources: HashMap<DefId, ConstMeta>,
+    /// Current-crate const item IDs (top-level, impl associated, trait default).
+    local_ids: HashSet<DefId>,
+    /// Pre-evaluated dependency const values loaded from extern crates.
     values: HashMap<DefId, HirConst>,
-    /// Consts being evaluated, outermost first, to report cycles.
-    in_progress: Vec<DefId>,
-    failed: HashSet<DefId>,
-    operators: HashMap<DefId, ArithmeticSummary>,
-    /// `Type::NAME` consts by the owner type's head (arguments dropped).
-    associated: HashMap<(Type, String), DefId>,
     /// Current-crate top-level consts by crate-relative and crate-qualified path.
     paths: HashMap<String, DefId>,
-    local_operators: operators::LocalOperators,
+    /// First type-position use span for each const referenced as a length or
+    /// const generic argument.
+    length_uses: HashMap<DefId, Span>,
 }
 
 impl ConstTable {
     pub(crate) fn is_const(&self, id: DefId) -> bool {
-        self.values.contains_key(&id) || self.sources.contains_key(&id)
+        self.values.contains_key(&id) || self.local_ids.contains(&id)
     }
 
-    pub(crate) fn into_values(self) -> HashMap<DefId, HirConst> {
-        self.values
-    }
-}
-
-/// The type an associated const's owner is keyed by: its head, without
-/// arguments, so `Pair::MAX` finds the const of `impl Pair T`.
-pub(crate) fn owner_head(ty: &Type) -> Type {
-    match ty {
-        Type::Struct { id, .. } => Type::Struct {
-            id: *id,
-            args: Vec::new(),
-        },
-        Type::Enum { id, .. } => Type::Enum {
-            id: *id,
-            args: Vec::new(),
-        },
-        ty => ty.clone(),
+    pub(crate) fn into_parts(
+        self,
+    ) -> (
+        HashMap<DefId, HirConst>,
+        HashSet<DefId>,
+        HashMap<DefId, Span>,
+    ) {
+        (self.values, self.local_ids, self.length_uses)
     }
 }
 
 impl CollectContext {
     /// Registers the current crate's top-level consts and the evaluated
-    /// consts and operator summaries of every dependency.
-    pub(crate) fn seed_consts(
-        &mut self,
-        item_index: &ItemIndex,
-        ids: &CollectedIdEnvironment,
-        crate_ctx: &CrateContext,
-    ) {
-        self.consts.local_operators = operators::LocalOperators::new(item_index, ids);
+    /// consts of every dependency.
+    pub(crate) fn seed_consts(&mut self, item_index: &ItemIndex, crate_ctx: &CrateContext) {
         for (id, indexed) in item_index.indexed_consts() {
             self.report_const_item_conflicts(item_index, id, &indexed.decl);
             let relative = indexed
@@ -107,47 +75,20 @@ impl CollectContext {
                     .insert(format!("{crate_name}::{relative}"), id);
             }
             self.consts.paths.insert(relative, id);
+            self.consts.local_ids.insert(id);
             self.consts.sources.insert(
                 id,
-                ConstSource {
-                    decl: indexed.decl.clone(),
+                ConstMeta {
+                    name: indexed.decl.name.clone(),
                     module_path: indexed.module_path.clone(),
-                    owner: ConstOwner::Module,
                 },
             );
         }
         for dependency in crate_ctx.extern_crates() {
             let interface = dependency.metadata().interface();
-            self.consts.local_operators.dependency_methods.extend(
-                interface
-                    .effective_trait_methods
-                    .iter()
-                    .map(|(&key, &method)| (key, method)),
-            );
             for (id, value) in &interface.consts {
                 self.consts.values.insert(*id, value.clone());
             }
-            for imp in interface.impls.values() {
-                let HirImplReceiverPattern::Exact(self_ty) = &imp.receiver_pattern else {
-                    continue;
-                };
-                for (name, method) in &imp.methods {
-                    if interface.consts.contains_key(&method.id) {
-                        self.consts
-                            .associated
-                            .insert((owner_head(self_ty), name.clone()), method.id);
-                    }
-                }
-            }
-            self.consts.operators.extend(
-                interface
-                    .impls
-                    .values()
-                    .flat_map(|implementation| implementation.methods.values())
-                    .filter_map(|method| {
-                        Some((method.id, method.constant_arithmetic.as_ref()?.clone()))
-                    }),
-            );
         }
     }
 
@@ -192,16 +133,14 @@ impl CollectContext {
         }
     }
 
-    /// A const may not share its name with a variant imported into its
-    /// module, since a bare use could mean either. Prelude and glob imports
-    /// yield to the const instead, as they do to any local declaration.
+    /// A const may not share its name with a variant declared in or explicitly
+    /// imported into its module, since a bare use could mean either. Prelude
+    /// and glob imports yield to the const instead, as they do to any local
+    /// declaration.
     pub(crate) fn report_const_variant_conflicts(&mut self) {
         let mut conflicts = Vec::new();
         for (id, source) in &self.consts.sources {
-            if !matches!(source.owner, ConstOwner::Module) {
-                continue;
-            }
-            let name = &source.decl.name.name;
+            let name = &source.name.name;
             let mut keys = vec![if source.module_path.is_empty() {
                 name.clone()
             } else {
@@ -245,7 +184,7 @@ impl CollectContext {
                     format!(
                         "name conflict: const '{name}' and the variant '{owner}::{name}' are both declared in this module"
                     ),
-                    source.decl.name.span.clone(),
+                    source.name.span.clone(),
                 ));
                 continue;
             }
@@ -264,7 +203,7 @@ impl CollectContext {
                         "name conflict: const '{name}' and the imported variant '{owner}::{}'",
                         alias.variant
                     ),
-                    source.decl.name.span.clone(),
+                    source.name.span.clone(),
                 ));
             }
         }
@@ -280,38 +219,15 @@ impl CollectContext {
     pub(crate) fn register_impl_consts(
         &mut self,
         imp: &ast::Impl,
-        hir_impl: &HirImpl,
         method_ids: &HashMap<String, DefId>,
-        module_path: &[String],
     ) {
-        let HirImplReceiverPattern::Exact(self_ty) = &hir_impl.receiver_pattern else {
-            return;
-        };
         for (_, signature) in &imp.signatures {
-            let body = imp
-                .methods
-                .iter()
-                .find(|(name, _)| name.name == signature.name.name)
-                .map(|(_, body)| body);
-            let Some(decl) = ast::ConstDecl::from_member(signature, body) else {
+            if !ast::is_const_member_name(&signature.name.name) {
                 continue;
-            };
-            let Some(id) = method_ids.get(&decl.name.name).copied() else {
-                continue;
-            };
-            self.consts
-                .associated
-                .insert((owner_head(self_ty), decl.name.name.clone()), id);
-            self.consts.sources.insert(
-                id,
-                ConstSource {
-                    decl,
-                    module_path: module_path.to_vec(),
-                    owner: ConstOwner::Impl {
-                        self_ty: self_ty.clone(),
-                    },
-                },
-            );
+            }
+            if let Some(&id) = method_ids.get(&signature.name.name) {
+                self.consts.local_ids.insert(id);
+            }
         }
     }
 
@@ -320,31 +236,21 @@ impl CollectContext {
         &mut self,
         decl: &ast::TraitDecl,
         method_ids: &HashMap<String, DefId>,
-        module_path: &[String],
     ) {
         for (_, signature) in &decl.signatures {
-            let body = decl
-                .methods
-                .iter()
-                .find(|(name, _)| name.name == signature.name.name)
-                .map(|(_, body)| body);
-            let Some(decl) = ast::ConstDecl::from_member(signature, body) else {
-                continue;
-            };
-            if decl.value.is_none() {
+            if !ast::is_const_member_name(&signature.name.name) {
                 continue;
             }
-            let Some(id) = method_ids.get(&decl.name.name).copied() else {
+            let has_default = decl
+                .methods
+                .iter()
+                .any(|(name, _)| name.name == signature.name.name);
+            if !has_default {
                 continue;
-            };
-            self.consts.sources.insert(
-                id,
-                ConstSource {
-                    decl,
-                    module_path: module_path.to_vec(),
-                    owner: ConstOwner::Trait,
-                },
-            );
+            }
+            if let Some(&id) = method_ids.get(&signature.name.name) {
+                self.consts.local_ids.insert(id);
+            }
         }
     }
 
@@ -360,20 +266,12 @@ impl CollectContext {
         segments
     }
 
-    /// The const a path names from `module_path`, if any.
+    /// The top-level const a bare or qualified path names from `module_path`, if any.
     pub(crate) fn resolve_const_path(
         &self,
         segments: &[String],
         module_path: &[String],
-        owner: &ConstOwner,
     ) -> Option<DefId> {
-        if let [owner_name, member] = segments {
-            if let Some(head) = self.const_owner_type(owner_name, owner) {
-                if let Some(id) = self.consts.associated.get(&(head, member.clone())) {
-                    return Some(*id);
-                }
-            }
-        }
         let joined = segments.join("::");
         let relative_module = module_path.join("::");
         let mut candidates = Vec::new();
@@ -422,110 +320,16 @@ impl CollectContext {
         Some(found)
     }
 
-    /// The head type `name` denotes as the owner of an associated const.
-    fn const_owner_type(&self, name: &str, owner: &ConstOwner) -> Option<Type> {
-        if name == "Self" {
-            return match owner {
-                ConstOwner::Impl { self_ty } => Some(owner_head(self_ty)),
-                _ => None,
-            };
-        }
-        if let Some(primitive) = crate::type_lowering::primitive_type_by_name(name) {
-            return Some(primitive);
-        }
-        use crate::type_lowering::{ResolvedNominalType, TypeLoweringContext};
-        let qualified = self
-            .current_module_prefix()
-            .map(|prefix| format!("{prefix}::{name}"));
-        match qualified
-            .as_deref()
-            .and_then(|name| self.resolve_nominal_type(name))
-            .or_else(|| self.resolve_nominal_type(name))?
-        {
-            ResolvedNominalType::Struct(strukt) => Some(Type::Struct {
-                id: strukt.id,
-                args: Vec::new(),
-            }),
-            ResolvedNominalType::Enum(enumeration) => Some(Type::Enum {
-                id: enumeration.id,
-                args: Vec::new(),
-            }),
-        }
-    }
-
-    /// The value of const `id`, evaluating it on first use. `None` after an
-    /// error, which is reported once.
-    pub(crate) fn const_value(&mut self, id: DefId, use_span: &Span) -> Option<HirConst> {
-        if let Some(value) = self.consts.values.get(&id) {
-            return Some(value.clone());
-        }
-        if self.consts.failed.contains(&id) {
-            return None;
-        }
-        let source = self.consts.sources.get(&id)?.clone();
-        if let Some(start) = self.consts.in_progress.iter().position(|item| *item == id) {
-            let cycle = self.consts.in_progress[start..]
-                .iter()
-                .filter_map(|item| self.consts.sources.get(item))
-                .map(|source| source.decl.name.name.clone())
-                .chain(std::iter::once(source.decl.name.name.clone()))
-                .collect::<Vec<_>>();
-            self.push_error_with_span(
-                format!("const cycle: {} depends on itself", cycle.join(" -> ")),
-                use_span.clone(),
-            );
-            for item in &self.consts.in_progress[start..] {
-                self.consts.failed.insert(*item);
-            }
-            return None;
-        }
-        self.consts.in_progress.push(id);
-        let result = evaluate::evaluate_const(self, &source);
-        self.consts.in_progress.pop();
-        match result {
-            Ok(value) => {
-                self.consts.values.insert(id, value.clone());
-                Some(value)
-            }
-            Err(error) => {
-                // A cycle already reported the error at the use that closed
-                // it, and an empty message means a nested failure that was
-                // reported where it happened.
-                if !self.consts.failed.contains(&id) && !error.message.is_empty() {
-                    self.push_error_with_span(error.message, error.span);
-                }
-                self.consts.failed.insert(id);
-                None
-            }
-        }
-    }
-
-    /// Evaluates every const nothing has needed yet.
-    pub(crate) fn evaluate_remaining_consts(&mut self) {
-        let mut pending = self
-            .consts
-            .sources
-            .iter()
-            .filter(|(id, _)| !self.consts.values.contains_key(id))
-            .map(|(id, source)| (source.decl.name.span.clone(), *id))
-            .collect::<Vec<_>>();
-        pending.sort_by(|(left, _), (right, _)| {
-            (&left.file_path, left.start).cmp(&(&right.file_path, right.start))
-        });
-        for (span, id) in pending {
-            self.const_value(id, &span);
-        }
-    }
-
     /// The length a const used in a type denotes, for `TypeLoweringContext`.
     pub(crate) fn const_length_for_name(&mut self, name: &str, span: Span) -> Option<ConstLength> {
         let module_path = self.current_const_module_path();
-        let id = self.resolve_const_path(&[name.to_string()], &module_path, &ConstOwner::Module)?;
+        let id = self.resolve_const_path(&[name.to_string()], &module_path)?;
         self.record_type_reference_to_const(span.clone(), id);
-        let Some(value) = self.const_value(id, &span) else {
-            return Some(ConstLength::Reported);
-        };
-        Some(const_length(name, &value))
+        if let Some(value) = self.consts.values.get(&id) {
+            return Some(const_length(name, value));
+        }
+        self.consts.length_uses.entry(id).or_insert(span);
+        Some(ConstLength::Const(id))
     }
 
     fn record_type_reference_to_const(&mut self, span: Span, id: DefId) {

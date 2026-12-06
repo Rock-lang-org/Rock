@@ -143,6 +143,9 @@ pub(super) fn remap_pattern_child_locations(
     }
 
     match pattern {
+        crate::hir::HirPattern::Const(_) => {
+            return Err("Product artifact contains unevaluated const pattern".to_string());
+        }
         crate::hir::HirPattern::Struct(_, struct_id, type_args, field_patterns) => {
             let product_struct_id = struct_id.map(ProductDefId::from);
             if let Some(struct_id) = struct_id {

@@ -150,6 +150,7 @@ impl<'a> SelectionService<'a> {
             | Type::Lambda { .. }
             | Type::BoundVar { .. }
             | Type::ConstValue(_)
+            | Type::ConstItem(_)
             | Type::Error => false,
         }
     }

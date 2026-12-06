@@ -243,6 +243,7 @@ fn remap_expr_owned_type_ids<P: HirPhase>(
         crate::hir::HirExprKindFor::ArrayRepeat(value, _) => {
             remap_expr_owned_type_ids(value, old_id, new_id);
         }
+        crate::hir::HirExprKindFor::Const(_) => {}
         crate::hir::HirExprKindFor::FieldAccess(inner, _, _)
         | crate::hir::HirExprKindFor::TupleIndex(inner, _)
         | crate::hir::HirExprKindFor::UnaryOp(_, inner)
@@ -411,6 +412,7 @@ fn remap_method_target_owned_type_ids(
 
 pub(super) fn remap_pattern_owned_type_ids(pattern: &mut HirPattern, old_id: DefId, new_id: DefId) {
     match pattern {
+        HirPattern::Const(_) => {}
         HirPattern::Tuple(patterns)
         | HirPattern::Array { patterns, .. }
         | HirPattern::Or(patterns) => {

@@ -60,6 +60,9 @@ impl ProductTypeEncoder {
             Type::Unit => ProductTypeRow::Unit,
             Type::Never => ProductTypeRow::Never,
             Type::ConstValue(n) => ProductTypeRow::ConstValue(*n),
+            Type::ConstItem(id) => {
+                return Err(format!("unevaluated const item type {id:?} cannot be serialized"))
+            }
             Type::Slice(inner) => ProductTypeRow::Slice(self.encode_type(inner)?),
             Type::Array(inner, len) => ProductTypeRow::Array(
                 self.encode_type(inner)?,

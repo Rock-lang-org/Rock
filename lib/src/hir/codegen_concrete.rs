@@ -93,6 +93,7 @@ fn hir_expr_is_codegen_concrete<P: HirPhase>(expr: &HirExprFor<P>) -> bool {
     match &expr.kind {
         HirExprKindFor::IntLiteral(_)
         | HirExprKindFor::ConstParam(_)
+        | HirExprKindFor::Const(_)
         | HirExprKindFor::FloatLiteral(_)
         | HirExprKindFor::BoolLiteral(_)
         | HirExprKindFor::StringLiteral(_)
@@ -195,7 +196,10 @@ fn hir_expr_is_codegen_concrete<P: HirPhase>(expr: &HirExprFor<P>) -> bool {
 
 fn hir_pattern_is_codegen_concrete(pattern: &HirPattern) -> bool {
     match pattern {
-        HirPattern::Wildcard | HirPattern::Binding { .. } | HirPattern::Literal(_) => true,
+        HirPattern::Wildcard
+        | HirPattern::Binding { .. }
+        | HirPattern::Literal(_)
+        | HirPattern::Const(_) => true,
         HirPattern::Tuple(patterns)
         | HirPattern::Array { patterns, .. }
         | HirPattern::Or(patterns) => patterns.iter().all(hir_pattern_is_codegen_concrete),

@@ -83,7 +83,7 @@ impl Lowerer {
                 }
             }
             HirPattern::Deref(inner) => Self::define_capture_pattern(inner, defined),
-            HirPattern::Wildcard | HirPattern::Literal(_) => {}
+            HirPattern::Wildcard | HirPattern::Literal(_) | HirPattern::Const(_) => {}
         }
     }
 
@@ -422,6 +422,7 @@ impl Lowerer {
             HirExprKind::Unit
             | HirExprKind::IntLiteral(_)
             | HirExprKind::ConstParam(_)
+            | HirExprKind::Const(_)
             | HirExprKind::FloatLiteral(_)
             | HirExprKind::BoolLiteral(_)
             | HirExprKind::StringLiteral(_)

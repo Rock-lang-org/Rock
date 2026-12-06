@@ -306,6 +306,8 @@ fn lowerer_from_declarations_preserves_dependency_import_alias_ids() {
 
     let decls = Declarations {
         consts: Default::default(),
+        const_ids: Default::default(),
+        const_length_uses: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::new(),
         resolver,
@@ -351,6 +353,8 @@ fn lowerer_from_declarations_import_alias_lowers_to_resolved_function() {
 
     let decls = Declarations {
         consts: Default::default(),
+        const_ids: Default::default(),
+        const_length_uses: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::new(),
         resolver,
@@ -400,6 +404,8 @@ fn lowerer_from_declarations_extern_import_alias_lowers_to_resolved_extern() {
 
     let decls = Declarations {
         consts: Default::default(),
+        const_ids: Default::default(),
+        const_length_uses: Default::default(),
         indexing_ids: IndexingIds::new_root(),
         item_index: ItemIndex::new(),
         resolver,

@@ -64,8 +64,6 @@ impl LocalCollector {
     ) -> LocalCollection {
         self.complete_nominal_fields();
         self.context.bind_deferred_imports();
-        // Struct-valued consts need the fields completed above.
-        self.context.evaluate_remaining_consts();
         self.context.report_const_variant_conflicts();
         self.context
             .into_local_collection(item_index, root_module_id, current_crate_name)

@@ -107,6 +107,7 @@ fn is_registered_nominal_type_id(lowerer: &Lowerer, id: DefId) -> bool {
     lowerer.items.structure(id).is_some()
         || lowerer.items.enumeration(id).is_some()
         || lowerer.env.consts.contains_key(&id)
+        || lowerer.env.const_ids.contains(&id)
 }
 
 fn rehome_static_impl_type_generics(

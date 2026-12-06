@@ -98,8 +98,12 @@ pub(crate) struct LocalCollection {
     pub(crate) language_items: LanguageItems<DefId>,
     pub(crate) resolver: ResolverTables,
     pub(crate) errors: Vec<ResolveError>,
-    /// Every evaluated const, the dependencies' included, by item id.
+    /// Pre-evaluated dependency const values, by item id.
     pub(crate) consts: HashMap<DefId, crate::hir::HirConst>,
+    /// Current-crate const item IDs (evaluated later in `infer`).
+    pub(crate) const_ids: HashSet<DefId>,
+    /// First type-position use span for each const used as a length or const generic arg.
+    pub(crate) const_length_uses: HashMap<DefId, crate::lexer::Span>,
 }
 
 impl CollectContext {
@@ -208,6 +212,7 @@ impl CollectContext {
             projection_bounds: _,
             consts,
         } = self;
+        let (consts, const_ids, const_length_uses) = consts.into_parts();
         let (loaded_module_paths, module_file_cache) = modules.into_registry_and_cache();
         let ResolverNameTables {
             canonical_import_aliases,
@@ -254,7 +259,9 @@ impl CollectContext {
             language_items,
             resolver,
             errors,
-            consts: consts.into_values(),
+            consts,
+            const_ids,
+            const_length_uses,
         }
     }
 

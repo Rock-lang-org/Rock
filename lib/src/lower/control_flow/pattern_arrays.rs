@@ -95,6 +95,7 @@ impl Lowerer {
         results: &mut Vec<(String, crate::ids::HirLocalId, bool, HirExpr)>,
     ) {
         match pattern {
+            HirPattern::Const(_) => {}
             HirPattern::Binding {
                 name,
                 local_id,

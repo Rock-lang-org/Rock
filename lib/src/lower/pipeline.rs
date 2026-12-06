@@ -70,6 +70,9 @@ impl<'a> LoweringPipeline<'a> {
         lowerer.lower_loaded_module_trait_defaults();
         TraitConformancePhase::run(lowerer);
         for (&(_, member), &method) in &lowerer.env.imported_effective_trait_methods {
+            if lowerer.env.const_ids.contains(&member) {
+                lowerer.env.const_ids.insert(method);
+            }
             if let Some(value) = lowerer.env.consts.get(&member).cloned() {
                 lowerer.env.consts.entry(method).or_insert(value);
             }
@@ -113,6 +116,8 @@ pub(crate) fn finish_lowering(lowerer: Lowerer) -> Result<PartialHir, Vec<Resolv
             source_map: lowerer.source_map,
             body_slots: Default::default(),
             consts: lowerer.env.consts,
+            const_ids: lowerer.env.const_ids,
+            const_length_uses: lowerer.env.const_length_uses,
         })
 }
 

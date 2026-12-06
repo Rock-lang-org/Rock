@@ -212,6 +212,7 @@ fn validate_type_nominal_layout(
         | Type::Constructor { .. }
         | Type::BoundVar { .. }
         | Type::ConstValue(_)
+        | Type::ConstItem(_)
         | Type::Error => {}
     }
 }

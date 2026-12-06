@@ -25,13 +25,6 @@ pub(crate) use body_slots::BodySlotIndex;
 pub use entry::finalize;
 pub(crate) use entry::finalize_with_crates;
 
-pub(crate) fn check_const_operator(
-    partial: PartialHir,
-    summaries: HashMap<DefId, constants::ArithmeticSummary>,
-) -> Result<ResolvedHirProgram, Vec<ResolveError>> {
-    entry::finalize_with_constant_methods(partial, summaries, true)
-}
-
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::collect::resolver::ResolverTables;
@@ -161,8 +154,13 @@ pub struct PartialHir {
     pub source_map: crate::source_map::SemanticSourceMap,
     /// Cached `DefId` lookup of the declaration owning each body.
     pub(crate) body_slots: BodySlotIndex,
-    /// Every const's value by the const's id; current-crate entries export.
+    /// Pre-evaluated dependency const values; current-crate consts are added
+    /// during inference and exported in artifacts.
     pub consts: HashMap<DefId, crate::hir::HirConst>,
+    /// Current-crate `const` item IDs to evaluate during inference.
+    pub const_ids: HashSet<DefId>,
+    /// First type-position use span for each const used as a length or const generic arg.
+    pub const_length_uses: HashMap<DefId, crate::lexer::Span>,
 }
 
 #[cfg(test)]

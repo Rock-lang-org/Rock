@@ -52,6 +52,12 @@ impl<'a> MirBuilder<'a> {
                     );
                 }
             }
+            HirExprKind::Const(id) => {
+                panic!(
+                    "unevaluated const item {id:?} reached MIR lowering in {:?} ({:?})",
+                    self.current_function_id, self.current_function_name
+                );
+            }
             HirExprKind::FloatLiteral(val) => {
                 self.emit_assign(
                     dest,

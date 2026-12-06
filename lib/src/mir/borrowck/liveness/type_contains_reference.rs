@@ -339,6 +339,7 @@ fn type_contains_reference_for_structural_type(
         | Type::Constructor { .. }
         | Type::BoundVar { .. }
         | Type::ConstValue(_)
+        | Type::ConstItem(_)
         | Type::Error => false,
     }
 }

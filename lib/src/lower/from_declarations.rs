@@ -12,6 +12,8 @@ impl Lowerer {
 
         let crate::collect::Declarations {
             consts,
+            const_ids,
+            const_length_uses,
             indexing_ids,
             item_index,
             resolver,
@@ -150,6 +152,8 @@ impl Lowerer {
         lowerer.source_map = source_map;
         lowerer.env.language_items = language_items;
         lowerer.env.consts = consts;
+        lowerer.env.const_ids = const_ids;
+        lowerer.env.const_length_uses = const_length_uses;
         lowerer.refresh_inference_normalization_env();
         lowerer.refresh_type_display_context();
         Ok(lowerer)

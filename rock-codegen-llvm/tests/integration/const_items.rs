@@ -223,3 +223,32 @@ main = !->
     );
     assert_eq!(output.trim(), "ok");
 }
+
+#[test]
+fn const_items_unify_and_verify_deferred_array_lengths() {
+    let output = compile_and_run(
+        r#"
+const CAP: U64 = 2 + 2
+const ARR: [U8; CAP] = [1, 2, 3, 4]
+
+main = !->
+    local: [U8; CAP] = [10, 20, 30, 40]
+    %println ARR[3]
+    %println local[1]
+"#,
+    );
+    assert_eq!(output.trim(), "4\n20");
+
+    compile_should_fail_with_source_diagnostic(
+        "const CAP: U64 = 2 + 2\nconst BAD: [U8; CAP] = [1, 2]\nmain = !-> ()\n",
+        "mismatched array or const generic lengths",
+    );
+}
+
+#[test]
+fn const_items_reject_type_level_self_cycle() {
+    compile_should_fail_with_source_diagnostic(
+        "const ARR: [U8; ARR] = [0; 4]\nmain = !-> ()\n",
+        "const cycle",
+    );
+}

@@ -32,7 +32,10 @@ pub(crate) fn pattern_is_irrefutable(pattern: &HirPattern) -> bool {
             irrefutable,
             ..
         } => *irrefutable && patterns.iter().all(pattern_is_irrefutable),
-        HirPattern::Literal(_) | HirPattern::Enum(..) | HirPattern::Or(_) => false,
+        HirPattern::Literal(_)
+        | HirPattern::Const(_)
+        | HirPattern::Enum(..)
+        | HirPattern::Or(_) => false,
     }
 }
 

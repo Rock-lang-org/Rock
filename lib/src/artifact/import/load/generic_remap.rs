@@ -183,6 +183,9 @@ pub(super) fn remap_type_def_ids(
         Type::Error => Err(format!(
             "Product artifact contains unresolved type Type::Error in executable metadata: {ty:?}"
         )),
+        Type::ConstItem(_) => Err(format!(
+            "Product artifact contains unresolved type Type::ConstItem in executable metadata: {ty:?}"
+        )),
         Type::Generic(param) => {
             param.owner = remap.def_id(ProductDefId::from(param.owner))?;
             Ok(())
@@ -206,6 +209,10 @@ pub(super) fn remap_type_def_ids(
                 ArrayLen::Error => Err(format!(
                     "Product artifact contains unresolved type Type::Error in executable metadata: {:?}",
                     Type::Error
+                )),
+                ArrayLen::Const(_) => Err(format!(
+                    "Product artifact contains unresolved type {:?} in executable metadata",
+                    len.to_const_type()
                 )),
             }
         }

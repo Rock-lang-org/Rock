@@ -101,11 +101,7 @@ pub(crate) fn is_known_nominal_type_name(context: &CollectContext, name: &str) -
 
     // A const used as a length or const generic argument is no generic name.
     if context
-        .resolve_const_path(
-            &[name.to_string()],
-            &context.current_const_module_path(),
-            &crate::collect::consts::ConstOwner::Module,
-        )
+        .resolve_const_path(&[name.to_string()], &context.current_const_module_path())
         .is_some()
     {
         return true;

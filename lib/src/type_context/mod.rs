@@ -360,6 +360,7 @@ impl TypeContext {
             Type::Unit => self.intern_ty(Ty::Unit),
             Type::Never => self.intern_ty(Ty::Never),
             Type::ConstValue(n) => self.intern_ty(Ty::ConstValue(*n)),
+            Type::ConstItem(_) => self.intern_ty(Ty::Error),
             Type::Slice(inner) => {
                 let inner = self.intern_type(inner);
                 self.intern_ty(Ty::Slice(inner))
@@ -579,6 +580,7 @@ impl TypeContext {
             Type::Unit => Ty::Unit,
             Type::Never => Ty::Never,
             Type::ConstValue(n) => Ty::ConstValue(*n),
+            Type::ConstItem(_) => Ty::Error,
             Type::Slice(inner) => Ty::Slice(self.id_for_type(inner)?),
             Type::Array(inner, len) => Ty::Array {
                 inner: self.id_for_type(inner)?,

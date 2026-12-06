@@ -119,6 +119,7 @@ impl Type {
                 | Type::Lambda { .. }
                 | Type::BoundVar { .. }
                 | Type::ConstValue(_)
+                | Type::ConstItem(_)
                 | Type::Error => false,
                 Type::I8
                 | Type::I16
@@ -169,6 +170,7 @@ impl Type {
             | Type::BoundVar { .. }
             | Type::Error
             | Type::ConstValue(_)
+            | Type::ConstItem(_)
             | Type::Never => false,
         }
     }

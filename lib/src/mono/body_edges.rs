@@ -240,6 +240,7 @@ impl Monomorphizer {
                     );
                 }
             }
+            HirExprKind::Const(_) => {}
             HirExprKind::ConstParam(param) => {
                 diagnostics.push(
                     crate::diagnostic::Diagnostic::for_internal(format!(

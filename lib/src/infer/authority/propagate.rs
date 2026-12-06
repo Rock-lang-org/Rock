@@ -187,6 +187,7 @@ fn propagate_expr(
         | HirExprKind::ResolvedVar(_)
         | HirExprKind::IntLiteral(_)
         | HirExprKind::ConstParam(_)
+        | HirExprKind::Const(_)
         | HirExprKind::FloatLiteral(_)
         | HirExprKind::BoolLiteral(_)
         | HirExprKind::StringLiteral(_)

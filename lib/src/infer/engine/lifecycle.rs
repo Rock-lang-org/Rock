@@ -20,6 +20,7 @@ impl InferenceEngine {
             normalization_env: Default::default(),
             type_display_context: Default::default(),
             generic_defaults: Vec::new(),
+            deferred_const_equalities: Vec::new(),
         }
     }
 
@@ -41,6 +42,7 @@ impl InferenceEngine {
             normalization_env: Default::default(),
             type_display_context: Default::default(),
             generic_defaults: Vec::new(),
+            deferred_const_equalities: Vec::new(),
         }
     }
 
@@ -57,7 +59,12 @@ impl InferenceEngine {
             normalization_env: self.normalization_env.clone(),
             type_display_context: self.type_display_context.clone(),
             generic_defaults: self.generic_defaults.clone(),
+            deferred_const_equalities: self.deferred_const_equalities.clone(),
         }
+    }
+
+    pub(crate) fn take_deferred_const_equalities(&mut self) -> Vec<(Type, Type)> {
+        std::mem::take(&mut self.deferred_const_equalities)
     }
 
     pub fn set_type_display_context(

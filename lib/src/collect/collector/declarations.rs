@@ -154,9 +154,7 @@ impl LocalCollector {
                     };
                     let hir_trait =
                         headers::build_trait_with_id(&mut self.context, td, id, &member_ids);
-                    let module_path = self.context.current_const_module_path();
-                    self.context
-                        .register_trait_consts(td, &member_ids.methods, &module_path);
+                    self.context.register_trait_consts(td, &member_ids.methods);
                     if local_prefix.is_none() && self.context.current_crate_name.is_some() {
                         let names = &mut self.context.names;
                         names.record_canonical_alias(td.name.name.clone(), id, true);
@@ -252,21 +250,10 @@ impl LocalCollector {
                     let Some(method_ids) = self.impl_method_ids_for(id, "impl", imp) else {
                         continue;
                     };
-                    let hir_impl = self
-                        .context
-                        .impls
-                        .iter()
-                        .find(|implementation| implementation.id == id)
-                        .cloned()
-                        .unwrap_or_else(|| {
-                            headers::build_impl_with_id(&mut self.context, imp, id, &method_ids)
-                        });
-                    let module_path = self.context.current_const_module_path();
-                    self.context
-                        .register_impl_consts(imp, &hir_impl, &method_ids, &module_path);
-                    if !self.context.impls.iter().any(|implementation| implementation.id == id) {
-                        self.context.impls.push(hir_impl);
-                    }
+                    let hir_impl =
+                        headers::build_impl_with_id(&mut self.context, imp, id, &method_ids);
+                    self.context.register_impl_consts(imp, &method_ids);
+                    self.context.impls.push(hir_impl);
                 }
                 ast::TopLevel::Module(module_decl) => {
                     let inner_module = &module_decl.0;

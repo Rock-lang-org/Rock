@@ -122,7 +122,7 @@ pub fn walk_generic_bounds<P: HirPhase, V: HirVisitor<P>>(
 
 pub fn walk_pattern<P: HirPhase, V: HirVisitor<P>>(visitor: &mut V, pattern: &HirPattern) {
     match pattern {
-        HirPattern::Wildcard | HirPattern::Literal(_) => {}
+        HirPattern::Wildcard | HirPattern::Literal(_) | HirPattern::Const(_) => {}
         HirPattern::Binding { name, local_id, .. } => visitor.bind_local(name, *local_id),
         HirPattern::Deref(inner) => visitor.visit_pattern(inner),
         HirPattern::Tuple(patterns)
@@ -180,7 +180,8 @@ pub fn walk_expr<P: HirPhase, V: HirVisitor<P>>(visitor: &mut V, expr: &HirExprF
         | HirExprKindFor::StringLiteral(_)
         | HirExprKindFor::CharLiteral(_)
         | HirExprKindFor::Unit
-        | HirExprKindFor::Var(_) => {}
+        | HirExprKindFor::Var(_)
+        | HirExprKindFor::Const(_) => {}
         HirExprKindFor::ConstParam(param) => visitor.visit_generic_param_id(*param),
         HirExprKindFor::ResolvedVar(reference) => visitor.visit_var_ref(reference),
         HirExprKindFor::ArrayLiteral(elems)
@@ -525,7 +526,10 @@ pub fn walk_pattern_mut<P: HirPhase, V: HirMutVisitor<P>>(
     pattern: &mut HirPattern,
 ) {
     match pattern {
-        HirPattern::Wildcard | HirPattern::Binding { .. } | HirPattern::Literal(_) => {}
+        HirPattern::Wildcard
+        | HirPattern::Binding { .. }
+        | HirPattern::Literal(_)
+        | HirPattern::Const(_) => {}
         HirPattern::Deref(inner) => visitor.visit_pattern_mut(inner),
         HirPattern::Tuple(patterns)
         | HirPattern::Array { patterns, .. }
@@ -578,7 +582,8 @@ pub fn walk_expr_mut<P: HirPhase, V: HirMutVisitor<P>>(visitor: &mut V, expr: &m
         | HirExprKindFor::StringLiteral(_)
         | HirExprKindFor::CharLiteral(_)
         | HirExprKindFor::Unit
-        | HirExprKindFor::Var(_) => {}
+        | HirExprKindFor::Var(_)
+        | HirExprKindFor::Const(_) => {}
         HirExprKindFor::ConstParam(param) => visitor.visit_generic_param_id_mut(param),
         HirExprKindFor::ResolvedVar(reference) => visitor.visit_var_ref_mut(reference),
         HirExprKindFor::ArrayLiteral(elems)

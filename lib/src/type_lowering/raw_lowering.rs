@@ -275,11 +275,11 @@ impl TypeLowerer {
                         Some(super::ConstLength::Value(length)) => {
                             crate::types::ArrayLen::Value(length)
                         }
+                        Some(super::ConstLength::Const(id)) => crate::types::ArrayLen::Const(id),
                         Some(super::ConstLength::Invalid(message)) => {
                             context.push_type_error(message, ident.span.clone());
                             crate::types::ArrayLen::Error
                         }
-                        Some(super::ConstLength::Reported) => crate::types::ArrayLen::Error,
                         None => match context
                             .const_generic_for_name(&ident.name, ident.span.clone())
                         {
@@ -447,11 +447,11 @@ impl TypeLowerer {
                     // A const used as a const generic argument: `Buffer T, CAPACITY`.
                     match length {
                         super::ConstLength::Value(length) => Type::ConstValue(length),
+                        super::ConstLength::Const(id) => Type::ConstItem(id),
                         super::ConstLength::Invalid(message) => {
                             context.push_type_error(message, inner.span.clone());
                             Type::Error
                         }
-                        super::ConstLength::Reported => Type::Error,
                     }
                 } else {
                     let ty = context.generic_type_for_name(name, inner.span.clone());

@@ -94,6 +94,7 @@ where
             | Type::Constructor { .. }
             | Type::BoundVar { .. }
             | Type::ConstValue(_)
+            | Type::ConstItem(_)
             | Type::Error => false,
         }
     }
@@ -177,6 +178,7 @@ where
         | Type::Constructor { .. }
         | Type::BoundVar { .. }
         | Type::ConstValue(_)
+        | Type::ConstItem(_)
         | Type::Error => {}
     }
 }

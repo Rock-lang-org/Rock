@@ -671,6 +671,7 @@ impl Lowerer {
             // Refutable patterns were already reported.
             HirPattern::Wildcard
             | HirPattern::Literal(_)
+            | HirPattern::Const(_)
             | HirPattern::Enum(..)
             | HirPattern::Or(_) => {}
         }

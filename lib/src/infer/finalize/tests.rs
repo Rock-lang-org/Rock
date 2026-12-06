@@ -55,6 +55,8 @@ fn partial_hir(engine: InferenceEngine) -> PartialHir {
         source_map: Default::default(),
         body_slots: Default::default(),
         consts: Default::default(),
+        const_ids: Default::default(),
+        const_length_uses: Default::default(),
     }
 }
 
