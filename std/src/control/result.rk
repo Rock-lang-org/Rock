@@ -1,6 +1,8 @@
 // Result T, E - represents success (Ok) or failure (Err)
 
 > std::show::Show
+> std::cmp::eq::PartialEq
+> std::cmp::eq::Eq
 > std::string::owned::String
 > std::convert::From
 > std::control::control_flow::ControlFlow
@@ -151,3 +153,18 @@ impl Show for Result T, E where T: Show, E: Show
                 start = String::from "Err("
                 body = start.concat (err.show!)
                 body.concat (String::from ")")
+
+// Equal when both are `Ok` with equal values, or both `Err` with equal errors.
+impl PartialEq for Result T, E where T: PartialEq, E: PartialEq
+    @== = other ->
+        match self
+            Result::Ok value =>
+                match other
+                    Result::Ok other_value => *value == *other_value
+                    Result::Err _ => false
+            Result::Err error =>
+                match other
+                    Result::Ok _ => false
+                    Result::Err other_error => *error == *other_error
+
+impl Eq for Result T, E where T: Eq, E: Eq

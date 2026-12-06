@@ -475,3 +475,28 @@ main = ->
 
     assert_eq!(output.trim(), "42");
 }
+
+#[test]
+fn test_std_option_result_equality_compares_payloads() {
+    let output = compile_and_run(
+        r#"
+main = ->
+    some_two = Some 2
+    none: Option I64 = None
+    %println (some_two == Some 2), " ", (some_two != Some 3), " ", (some_two == none)
+    %println (none == None), " ", (none != some_two)
+    ok: Result I64, String = Ok 1
+    err: Result I64, String = Err (String::from "e")
+    %println (ok == Ok 1), " ", (ok == Ok 2), " ", (ok == err)
+    %println (err == Err (String::from "e")), " ", (err != Err (String::from "f"))
+    nested = Some (Some 1)
+    (nested == Some (Some 1)).println!
+    0
+"#,
+    );
+
+    assert_eq!(
+        output.trim(),
+        "true true false\ntrue true\ntrue false false\ntrue true\ntrue"
+    );
+}

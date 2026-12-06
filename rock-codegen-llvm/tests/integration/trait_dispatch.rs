@@ -1082,3 +1082,55 @@ main = -> 0
         "orphan impl for trait `Show` is illegal: type parameter `T` must be used as an argument of a local type (such as `Local T`)",
     );
 }
+
+// A blanket impl over references must not claim value receivers (`5.m!`)
+// or the generic `T` behind it, which used to recurse forever.
+#[test]
+fn test_blanket_reference_impl_delegates_to_the_referent() {
+    let output = compile_and_run(
+        r#"
+trait Measure
+    @measure: I64
+
+impl Measure for I64
+    @measure = -> *self + 1
+
+impl Measure for &T where T: Measure
+    @measure = -> (**self).measure!
+
+generic: T -> I64 where T: Measure
+generic = value -> value.measure!
+
+main = ->
+    x: I64 = 5
+    r = &x
+    rr = &r
+    %println x.measure!, " ", r.measure!, " ", rr.measure!
+    %println (generic x), " ", (generic r), " ", (generic rr)
+    0
+"#,
+    );
+
+    assert_eq!(output.trim(), "6 6 6\n6 6 6");
+}
+
+// `impl Show for &Celsius` only coexists with std's
+// `impl Show for &T where T: Show` while `Celsius` itself is not `Show`.
+#[test]
+fn test_reference_impl_overlaps_std_blanket_when_referent_is_show() {
+    compile_should_fail(
+        r#"
+struct Celsius
+    < degrees: I64
+
+impl Show for Celsius
+    @show = -> self.degrees.show!
+
+impl Show for &Celsius
+    @show = -> String::from "borrowed"
+
+main = -> 0
+"#,
+        "overlapping impls for trait `Show`",
+    );
+}

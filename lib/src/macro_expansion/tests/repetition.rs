@@ -43,6 +43,33 @@ two = -> value"#;
     assert_program_semantically_eq(&expanded, &expected);
 }
 
+// Each group binds two captures; the groups used to be split whenever the
+// captures' map order differed between groups, dropping elements.
+#[test]
+fn repetition_with_several_captures_keeps_every_group() {
+    let declaration = r#"macro defs
+    $( $name:ident $target:ident )* =>
+        $( $name = -> $target )*
+"#;
+    let names = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
+    let arguments = names
+        .iter()
+        .map(|name| format!("{name} {name}_target"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let definitions = names
+        .iter()
+        .map(|name| format!("{name} = -> {name}_target"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    for _ in 0..8 {
+        assert_expands_to(
+            &format!("{declaration}%defs {arguments}"),
+            &format!("{declaration}{definitions}"),
+        );
+    }
+}
+
 const INLINE_JOIN_MACRO: &str = r#"macro join
     $name:ident $first:expr $( , $rest:expr )* =>
         $name = -> ($first).show! $( .concat (($rest).show!) )*

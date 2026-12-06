@@ -307,6 +307,17 @@ main = !->
 
 `swap` returns `(20, 10)`, so the output is `20` and `10` on separate lines. A parenthesized expression such as `(7)` is grouping; a one-element tuple is not part of the current tuple syntax.
 
+Tuples of 2 to 16 elements print, compare and hash element by element when every element does: they implement `Show`, `PartialEq`, `Eq` and `Hash` under those conditions, so a tuple can be a `HashMap` key.
+
+```rock
+main = !->
+    pair = (7, "rock")
+    pair.println!
+    (pair == (7, "rock")).println!
+```
+
+The output is `(7, rock)` and `true`. Comparisons go left to right, and a `Show` call on a tuple shows each element with its own `Show`.
+
 ## Choosing a Type
 
 Use `[T; N]` when the length is fixed and the data should be stored inline in the owning value. Use `&[T]` or `&mut [T]` when a function needs a temporary view. Use `Vec T` when the collection owns a variable number of elements. Use `(A, B)` when the positions have different meanings or types.

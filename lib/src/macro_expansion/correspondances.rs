@@ -46,8 +46,11 @@ impl Correspondance {
         };
     }
 
+    /// Capture names bound here and in nested repetitions, sorted so groups
+    /// matched by the same repetition compare equal whatever the map order.
     pub fn keys(&self) -> Vec<String> {
-        self.entries
+        let mut keys: Vec<String> = self
+            .entries
             .keys()
             .cloned()
             .chain(
@@ -55,7 +58,9 @@ impl Correspondance {
                     .iter()
                     .flat_map(|corresp| corresp.keys()),
             )
-            .collect()
+            .collect();
+        keys.sort();
+        keys
     }
 
     pub fn get(&self, name: &str, max_level: usize) -> Option<Vec<Vec<Token>>> {

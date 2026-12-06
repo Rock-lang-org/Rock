@@ -1,0 +1,77 @@
+// Trait impls for tuples of 2 to 16 elements.
+//
+// Rock has no variadic generics, so one macro writes the impls for a single
+// arity and is invoked once per arity. Each element comes as its type, then a
+// binding for it on the left and one on the right of a comparison:
+// `%impl_tuple A a1 a2 B b1 b2` covers `(A, B)`.
+//
+// - `Show` prints `(a, b, ...)`, like Rust's tuple Debug output.
+// - `PartialEq` compares element by element, left to right.
+// - `Hash` folds the element hashes together; `HashMap` mixes the result.
+
+> std::cmp::eq::PartialEq
+> std::cmp::eq::Eq
+> std::hash::Hash
+> std::show::Show
+> std::string::owned::String
+
+macro impl_tuple
+    $first_type:ty $first:ident $first_other:ident $( $rest_type:ty $rest:ident $rest_other:ident )* =>
+        impl Show for ($first_type $( , $rest_type )*) where $first_type: Show $( , $rest_type: Show )*
+            @show = ->
+                match self
+                    ($first $( , $rest )*) =>
+                        mut out = String::from "("
+                        push_shown &mut out, $first
+                        $( push_separated &mut out, $rest )*
+                        out.push_str ")"
+                        out
+        impl PartialEq for ($first_type $( , $rest_type )*) where $first_type: PartialEq $( , $rest_type: PartialEq )*
+            @== = other ->
+                match self
+                    ($first $( , $rest )*) =>
+                        match other
+                            ($first_other $( , $rest_other )*) =>
+                                (elements_equal $first, $first_other) $( && (elements_equal $rest, $rest_other) )*
+        impl Eq for ($first_type $( , $rest_type )*) where $first_type: Eq $( , $rest_type: Eq )*
+        impl Hash for ($first_type $( , $rest_type )*) where $first_type: Hash $( , $rest_type: Hash )*
+            @hash = ->
+                match self
+                    ($first $( , $rest )*) =>
+                        mut hash = $first.hash!
+                        $( hash = combine_hash hash, $rest.hash! )*
+                        hash
+
+elements_equal: &T -> &T -> Bool where T: PartialEq
+elements_equal = left, right -> *left == *right
+
+push_shown: &mut String -> &T -> () where T: Show
+push_shown = out, value ->
+    shown = value.show!
+    out.push_str shown.as_str!
+
+push_separated: &mut String -> &T -> () where T: Show
+push_separated = out, value ->
+    out.push_str ", "
+    push_shown out, value
+
+// `seed * 31 + value`, wrapping: order-sensitive, so `(1, 2)` and `(2, 1)`
+// hash differently.
+combine_hash: I64 -> I64 -> I64
+combine_hash = seed, value -> (seed.wrapping_mul 31).wrapping_add value
+
+%impl_tuple A a1 a2 B b1 b2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2 I i1 i2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2 I i1 i2 J j1 j2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2 I i1 i2 J j1 j2 K k1 k2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2 I i1 i2 J j1 j2 K k1 k2 L l1 l2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2 I i1 i2 J j1 j2 K k1 k2 L l1 l2 M m1 m2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2 I i1 i2 J j1 j2 K k1 k2 L l1 l2 M m1 m2 N n1 n2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2 I i1 i2 J j1 j2 K k1 k2 L l1 l2 M m1 m2 N n1 n2 O o1 o2
+%impl_tuple A a1 a2 B b1 b2 C c1 c2 D d1 d2 E e1 e2 F f1 f2 G g1 g2 H h1 h2 I i1 i2 J j1 j2 K k1 k2 L l1 l2 M m1 m2 N n1 n2 O o1 o2 P p1 p2

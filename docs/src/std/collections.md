@@ -221,16 +221,12 @@ main = !->
     view = values.as_slice!
     view.println!
     values.set 1, 99
-    match values.get 1
-        Option::Some value => value.println!
-        Option::None => -1 .println!
-    match values.swap_remove 0
-        Option::Some value => value.println!
-        Option::None => -1 .println!
+    values.get 1 .println!
+    values.swap_remove 0 .println!
     values.len!.println!
 ```
 
-The output is `[10, 20, 30]`, `99`, `10`, and `2`. `as_slice!` borrows the vector, so do not keep that borrow live across `push`, `set`, or `swap_remove`. `swap_remove` does not preserve order: after removing index `0`, the old final element occupies that position.
+The output is `[10, 20, 30]`, `Some(99)`, `Some(10)`, and `2`. `as_slice!` borrows the vector, so do not keep that borrow live across `push`, `set`, or `swap_remove`. `swap_remove` does not preserve order: after removing index `0`, the old final element occupies that position.
 
 ## Consuming and borrowing transformations
 
@@ -299,20 +295,15 @@ main = !->
     scores.insert 10, 100
     scores.insert 20, 200
     ten = 10
-    twenty = 20
     thirty = 30
     scores.contains_key &ten .println!
     scores.contains_key &thirty .println!
-    match scores.get &ten
-        Option::Some score => score.println!
-        Option::None => -1 .println!
-    match scores.get &twenty
-        Option::Some score => score.println!
-        Option::None => -1 .println!
+    scores.get &ten .println!
+    scores.get &thirty .println!
     scores.len!.println!
 ```
 
-The output is `true`, `false`, `100`, `200`, and `2`.
+The output is `true`, `false`, `Some(100)`, `None`, and `2`. `get` returns `Option &V`; a reference shows as the value behind it.
 
 `insert` returns the value it replaced, if any; the map keeps the key it already stores. `remove` hands the value back, `get_mut` lends it mutably, and `get_or_insert` returns the value under a key after inserting a default for a missing one:
 
@@ -326,7 +317,7 @@ main = !->
     blue = "blue"
     counts.insert "blue", 5 .println!
     counts.remove &red .println!
-    counts.get &blue .map (count -> *count) .println!
+    counts.get &blue .println!
     counts.len!.println!
 ```
 
@@ -348,7 +339,7 @@ main = !->
     total.println!
 ```
 
-The output is `72`: only `2` and `4` remain, and `2 * 4 + 4 * 16` is `72`. The map is a SwissTable in the style of Rust's: a power-of-two table with one control byte per slot, linear probing, and growth at 3/4 load. The map mixes the key's `Hash` value before use, so a plain hash such as the identity of an integer is fine. `HashMap K, ()` works as a set. Configurable hashers are not currently available.
+The output is `72`: only `2` and `4` remain, and `2 * 4 + 4 * 16` is `72`. The map is a SwissTable in the style of Rust's: a power-of-two table with one control byte per slot, linear probing, and growth at 3/4 load. The map mixes the key's `Hash` value before use, so a plain hash such as the identity of an integer is fine. `HashMap K, ()` works as a set. Tuples of hashable, comparable elements are keys too, as in `HashMap (I64, I64), V`. Configurable hashers are not currently available.
 
 ## `Box T`
 

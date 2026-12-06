@@ -1,6 +1,7 @@
 use crate::ids::{CrateId, DefId, LocalDefId};
-use crate::mono::hir_types::{HirCallTarget, HirExpr, HirExprKind};
+use crate::mono::hir_types::{HirCallTarget, HirExpr, HirExprKind, HirFunction, HirImpl};
 use crate::types::Type;
+use std::collections::HashMap;
 
 use crate::mono::Monomorphizer;
 
@@ -57,17 +58,22 @@ impl Monomorphizer {
             let selected_impl = selected_target
                 .impl_id()
                 .is_some_and(|impl_id| impl_id == imp.id);
-            if !self.impl_receiver_pattern_matches(&imp, &args[0].ty) {
+            let method = self.method_for_selected_target(&imp, &selected_target);
+            // An impl chosen at selection carries its own substitution.
+            let exact_self = method
+                .filter(|_| !selected_impl)
+                .and_then(|method| Self::exact_impl_self(&imp, method, args));
+            let receiver_ty = exact_self.clone().unwrap_or_else(|| args[0].ty.clone());
+            if exact_self.is_none() && !self.impl_receiver_pattern_matches(&imp, &receiver_ty) {
                 continue;
             }
             if !self.impl_trait_args_match_selected_target(
                 &imp,
-                &args[0].ty,
+                &receiver_ty,
                 Some(&selected_target),
             ) {
                 continue;
             }
-            let method = self.method_for_selected_target(&imp, &selected_target);
 
             if let Some(method) = method {
                 let type_args =
@@ -78,7 +84,7 @@ impl Monomorphizer {
                         } else {
                             self.extract_type_args_from_receiver_pattern(
                                 &imp,
-                                &args[0].ty,
+                                &receiver_ty,
                                 selected_target.trait_args(),
                             )
                             .unwrap_or_default()
@@ -108,12 +114,40 @@ impl Monomorphizer {
                     imp.type_generics.clone(),
                     imp.type_name.clone(),
                     imp.clone(),
+                    exact_self.is_some(),
                 ));
             }
         }
 
         matching.sort_by_key(|candidate| candidate.4.id);
         matching.dedup_by_key(|candidate| candidate.4.id);
+        // Receiver patterns also match through one added or removed
+        // reference, so a `&I64` receiver fits both `impl … for I64` and
+        // `impl … for &T`. As in Rust's by-value probe, the impl written for
+        // exactly the type behind an `@` receiver wins.
+        if matching.iter().any(|candidate| candidate.5) {
+            matching.retain(|candidate| candidate.5);
+        }
+        // Coherence lets `impl … for &Str` sit beside
+        // `impl … for &T where T: Show` because `Str` is not `Show`; the
+        // patterns alone match both, so drop impls whose bounds fail.
+        if matching.len() > 1 {
+            let receiver = &args[0].ty;
+            let holding = matching
+                .iter()
+                .map(|candidate| self.impl_bounds_hold_for(&candidate.4, receiver))
+                .collect::<Vec<_>>();
+            if holding.iter().any(|holds| *holds) {
+                let mut holding = holding.into_iter();
+                matching.retain(|_| holding.next().unwrap_or(true));
+            }
+        }
+        let mut matching = matching
+            .into_iter()
+            .map(|(method, type_args, type_generics, type_name, imp, _)| {
+                (method, type_args, type_generics, type_name, imp)
+            })
+            .collect::<Vec<_>>();
         if matching.len() > 1 {
             return Err(error(crate::mono::MonoErrorKind::AmbiguousImpls {
                 trait_id,
@@ -218,5 +252,80 @@ impl Monomorphizer {
                 member_id,
             }))
         }
+    }
+
+    /// Whether `imp`'s where-clauses hold once its receiver pattern is
+    /// matched against `receiver`, as far as a concrete impl can show.
+    fn impl_bounds_hold_for(&self, imp: &HirImpl, receiver: &Type) -> bool {
+        crate::selection::impl_receiver_pattern_substitution(
+            imp,
+            receiver,
+            self.env.trait_impls.values().flatten(),
+        )
+        .is_some_and(|subst| self.impl_bounds_hold(imp, &subst, 4))
+    }
+
+    fn impl_bounds_hold(
+        &self,
+        imp: &HirImpl,
+        subst: &HashMap<crate::types::GenericParamId, Type>,
+        depth: usize,
+    ) -> bool {
+        imp.bounds.iter().all(|(param, bounds)| {
+            let Some(ty) = subst.get(param) else {
+                return true;
+            };
+            bounds
+                .iter()
+                .all(|bound| self.type_has_impl(ty, bound.trait_id, depth))
+        })
+    }
+
+    /// Whether some impl of `trait_id` is written for exactly `ty` with
+    /// bounds that hold. A trait with no impls at all (a marker the
+    /// compiler provides) counts as held, and so does running out of depth.
+    fn type_has_impl(&self, ty: &Type, trait_id: DefId, depth: usize) -> bool {
+        let Some(impls) = self.env.trait_impls.get(&trait_id) else {
+            return true;
+        };
+        if depth == 0 || impls.is_empty() {
+            return true;
+        }
+        impls.iter().any(|imp| {
+            let mut subst = HashMap::new();
+            let matches = match &imp.receiver_pattern {
+                crate::hir::HirImplReceiverPattern::Exact(pattern) => {
+                    crate::selection::type_pattern_matches(pattern, ty, &mut subst)
+                }
+                pattern => match crate::selection::receiver_pattern_substitution(pattern, ty) {
+                    Some(found) => {
+                        subst = found;
+                        true
+                    }
+                    None => false,
+                },
+            };
+            matches && self.impl_bounds_hold(imp, &subst, depth - 1)
+        })
+    }
+
+    /// The `Self` type a call passes when `imp`'s written type matches it
+    /// exactly: the receiver behind its reference for `@`/`mut @` methods,
+    /// the receiver itself for `~@` ones.
+    fn exact_impl_self(imp: &HirImpl, method: &HirFunction, args: &[HirExpr]) -> Option<Type> {
+        let crate::hir::HirImplReceiverPattern::Exact(pattern) = &imp.receiver_pattern else {
+            return None;
+        };
+        let receiver = &args.first()?.ty;
+        let self_ty = match (method.self_receiver, receiver) {
+            (
+                Some(crate::types::ReceiverMode::Shared | crate::types::ReceiverMode::Mut),
+                Type::Reference { inner, .. },
+            ) => inner.as_ref(),
+            (Some(crate::types::ReceiverMode::Move), _) => receiver,
+            _ => return None,
+        };
+        crate::selection::type_pattern_matches(pattern, self_ty, &mut HashMap::new())
+            .then(|| self_ty.clone())
     }
 }

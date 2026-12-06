@@ -105,19 +105,9 @@ main = ->
     thirty = 30
     map.contains_key &ten .println!
     map.contains_key &thirty .println!
-
-    match (map.get &ten)
-        Option::Some val => *val .println!
-        Option::None => -1 .println!
-
-    match (map.get &twenty)
-        Option::Some val => *val .println!
-        Option::None => -1 .println!
-
-    match (map.get &thirty)
-        Option::Some val => *val .println!
-        Option::None => -1 .println!
-
+    map.get &ten .println!
+    map.get &twenty .println!
+    map.get &thirty .println!
     0
 "#,
     );
@@ -125,7 +115,7 @@ main = ->
     let lines: Vec<&str> = output.trim().lines().collect();
     assert_eq!(
         lines,
-        vec!["0", "true", "2", "false", "true", "false", "100", "200", "-1"],
+        vec!["0", "true", "2", "false", "true", "false", "Some(100)", "Some(200)", "None"],
     );
 }
 
@@ -158,7 +148,7 @@ main = ->
     map.insert 1, 99 .println!
     map.len! .println!
     one = 1
-    map.get &one .map (val -> *val) .println!
+    map.get &one .println!
     0
 "#,
     );
@@ -178,9 +168,7 @@ main = ->
     match map.get_mut &one
         Option::Some text => text.push_str "!"
         Option::None => ()
-    match map.get_key_value &one
-        Option::Some pair => %println *pair.0, " ", *pair.1
-        Option::None => "missing".println!
+    map.get_key_value &one .println!
     two = 2
     map.get_mut &two .is_none! .println!
     0
@@ -188,7 +176,7 @@ main = ->
     );
 
     let lines: Vec<&str> = output.trim().lines().collect();
-    assert_eq!(lines, vec!["1 one!", "true"]);
+    assert_eq!(lines, vec!["Some((1, one!))", "true"]);
 }
 
 #[test]
@@ -210,8 +198,8 @@ main = ->
     blue = "blue"
     green = "green"
     teal = "teal"
-    %println (counts.get &red .map (c -> *c)), " ", (counts.get &blue .map (c -> *c))
-    %println (counts.get &green .map (c -> *c)), " ", (counts.get &teal .map (c -> *c))
+    %println (counts.get &red), " ", (counts.get &blue)
+    %println (counts.get &green), " ", (counts.get &teal)
     %println counts.len!, " ", built
     0
 "#,
@@ -235,11 +223,9 @@ main = ->
     map.contains_key &three .println!
     map.len! .println!
     map.insert 3, 33 .println!
-    map.get &three .map (val -> *val) .println!
+    map.get &three .println!
     seven = 7
-    match map.remove_entry &seven
-        Option::Some entry => %println entry.0, " ", entry.1
-        Option::None => "missing".println!
+    map.remove_entry &seven .println!
     map.len! .println!
     0
 "#,
@@ -248,7 +234,7 @@ main = ->
     let lines: Vec<&str> = output.trim().lines().collect();
     assert_eq!(
         lines,
-        vec!["Some(30)", "None", "false", "9", "None", "Some(33)", "7 70", "9"],
+        vec!["Some(30)", "None", "false", "9", "None", "Some(33)", "Some((7, 70))", "9"],
     );
 }
 
@@ -270,23 +256,15 @@ main = ->
     one = 1
     nine = 9
     forty_nine = 49
-
-    match (map.get &one)
-        Option::Some val => *val .println!
-        Option::None => -1 .println!
-    match (map.get &nine)
-        Option::Some val => *val .println!
-        Option::None => -1 .println!
-    match (map.get &forty_nine)
-        Option::Some val => *val .println!
-        Option::None => -1 .println!
-
+    map.get &one .println!
+    map.get &nine .println!
+    map.get &forty_nine .println!
     0
 "#,
     );
 
     let lines: Vec<&str> = output.trim().lines().collect();
-    assert_eq!(lines, vec!["7", "10", "90", "490"]);
+    assert_eq!(lines, vec!["7", "Some(10)", "Some(90)", "Some(490)"]);
 }
 
 #[test]
@@ -313,19 +291,19 @@ main = ->
     for id in 0..20
         map.insert (bad id), id * 10
     map.len! .println!
-    map.get &(bad 1) .map (val -> *val) .println!
-    map.get &(bad 19) .map (val -> *val) .println!
-    map.get &(bad 20) .map (val -> *val) .println!
+    map.get &(bad 1) .println!
+    map.get &(bad 19) .println!
+    map.get &(bad 20) .println!
 
     // Removing from the middle of one long probe run must keep the entries
     // behind it reachable.
     for id in 0..10
         map.remove &(bad (id * 2))
     map.len! .println!
-    map.get &(bad 19) .map (val -> *val) .println!
-    map.get &(bad 4) .map (val -> *val) .println!
+    map.get &(bad 19) .println!
+    map.get &(bad 4) .println!
     map.insert (bad 4), 44 .println!
-    map.get &(bad 4) .map (val -> *val) .println!
+    map.get &(bad 4) .println!
     map.len! .println!
     0
 "#,
@@ -351,12 +329,12 @@ main = ->
         map.insert i, i * 2
         if i >= 50
             old = i - 50
-            if (map.remove &old .unwrap_or -1) != old * 2
+            if (map.remove &old) != Some (old * 2)
                 errors = errors + 1
     map.len! .println!
     for i in 0..3000
-        expected = if i >= 2950 then i * 2 else -1
-        if (map.get &i .map (val -> *val) .unwrap_or -1) != expected
+        expected = if i >= 2950 then Some (i * 2) else None
+        if (map.get &i .map (val -> *val)) != expected
             errors = errors + 1
     errors.println!
     (map.capacity! < 200).println!
@@ -407,7 +385,7 @@ main = ->
     map.shrink_to_fit!
     %println map.len!, " ", (map.capacity! >= 10), " ", (map.capacity! < 100)
     five = 5
-    map.get &five .map (val -> *val) .println!
+    map.get &five .println!
     map.clear!
     %println map.len!, " ", (map.capacity! >= 10)
     map.shrink_to_fit!
@@ -500,8 +478,8 @@ main = ->
     map.len! .println!
     six = 6
     seven = 7
-    map.get &six .map (val -> *val) .println!
-    map.get &seven .map (val -> *val) .println!
+    map.get &six .println!
+    map.get &seven .println!
     0
 "#,
     );
@@ -525,18 +503,14 @@ main = ->
         Option::Some text => text.push_str "!"
         Option::None => ()
     %println original.len!, " ", copy.len!
-    match original.get &one
-        Option::Some text => text.println!
-        Option::None => "missing".println!
-    match copy.get &one
-        Option::Some text => text.println!
-        Option::None => "missing".println!
+    original.get &one .println!
+    copy.get &one .println!
     0
 "#,
     );
 
     let lines: Vec<&str> = output.trim().lines().collect();
-    assert_eq!(lines, vec!["2 3", "a", "a!"]);
+    assert_eq!(lines, vec!["2 3", "Some(a)", "Some(a!)"]);
 }
 
 #[test]
@@ -638,21 +612,14 @@ main = ->
     map.len! .println!
     red = "red"
     green = "green"
-
-    match (map.get &red)
-        Option::Some val => *val .println!
-        Option::None => -1 .println!
-
-    match (map.get &green)
-        Option::Some val => *val .println!
-        Option::None => -1 .println!
-
+    map.get &red .println!
+    map.get &green .println!
     0
 "#,
     );
 
     let lines: Vec<&str> = output.trim().lines().collect();
-    assert_eq!(lines, vec!["2", "3", "-1"]);
+    assert_eq!(lines, vec!["2", "Some(3)", "None"]);
 }
 
 #[test]
@@ -664,7 +631,7 @@ main = ->
     for i in 0..100
         map.insert (%format "key-", i), i
     probe = %format "key-", 42
-    map.get &probe .map (val -> *val) .println!
+    map.get &probe .println!
     map.remove &probe .println!
     map.len! .println!
     0
@@ -854,4 +821,31 @@ main = ->
     let mut ids: Vec<i64> = output.trim().lines().map(|l| l.parse().unwrap()).collect();
     ids.sort();
     assert_eq!(ids, vec![1, 1001]);
+}
+
+#[test]
+fn test_hash_map_tuple_keys() {
+    let output = compile_and_run(
+        r#"
+main = ->
+    mut grid = HashMap::new!
+    grid.insert (1, 2), "a"
+    grid.insert (2, 1), "b"
+    grid.insert (1, 2), "c" .println!
+    grid.get &(1, 2) .println!
+    grid.get &(2, 1) .println!
+    grid.get &(3, 3) .println!
+    mut named = HashMap::new!
+    named.insert ((String::from "x"), 1), 10
+    named.remove_entry &((String::from "x"), 1) .println!
+    named.len! .println!
+    0
+"#,
+    );
+
+    let lines: Vec<&str> = output.trim().lines().collect();
+    assert_eq!(
+        lines,
+        vec!["Some(a)", "Some(c)", "Some(b)", "None", "Some(((x, 1), 10))", "0"],
+    );
 }

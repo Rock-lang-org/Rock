@@ -437,12 +437,15 @@ pub(super) fn impl_receiver_owner_matches<P: HirPhase>(
 ) -> bool {
     let pattern = &imp.receiver_pattern;
     if let (
-        Type::Reference { .. } | Type::Array(..),
-        HirImplReceiverPattern::Exact(pattern @ (Type::Reference { .. } | Type::Array(..))),
+        Type::Reference { .. } | Type::Array(..) | Type::Tuple(_),
+        HirImplReceiverPattern::Exact(
+            pattern @ (Type::Reference { .. } | Type::Array(..) | Type::Tuple(_)),
+        ),
     ) = (ty, pattern)
     {
-        // Generic borrowed receivers have different display spellings once
-        // instantiated; compare their structure and nominal IDs instead.
+        // Generic borrowed, array and tuple receivers have different display
+        // spellings once instantiated (`(A, B)` against `(I64, I64)`);
+        // compare their structure and nominal IDs instead.
         return crate::selection::type_pattern_matches(pattern, ty, &mut HashMap::new());
     }
     if matches!(pattern, HirImplReceiverPattern::Exact(Type::Generic(_)))

@@ -32,8 +32,16 @@ pub fn receiver_pattern_substitution(
                     Type::Reference { inner, .. } => try_match(expected, inner),
                     _ => None,
                 })
+                // `impl … for &Str` serves a `Str` receiver, but a blanket
+                // `impl … for &T` must not claim every receiver this way:
+                // `5.show!` belongs to `impl Show for I64`, and a generic
+                // `T` receiver to its bound.
                 .or_else(|| match expected {
-                    Type::Reference { inner, .. } => try_match(inner, receiver_ty),
+                    Type::Reference { inner, .. }
+                        if !matches!(inner.as_ref(), Type::Generic(_)) =>
+                    {
+                        try_match(inner, receiver_ty)
+                    }
                     _ => None,
                 })
                 .or_else(|| match (expected, receiver_ty) {
