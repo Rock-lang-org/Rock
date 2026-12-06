@@ -7,10 +7,68 @@ use crate::lower::intrinsics::{
     infer_intrinsic_arg_types, infer_intrinsic_return_type, is_intrinsic_name,
 };
 use crate::lower::Lowerer;
-use crate::types::{GenericParamId, TraitBound, Type};
-use std::collections::HashMap;
+use crate::types::{TraitBound, Type};
 
 impl Lowerer {
+    pub(crate) fn apply_variant_arguments(
+        &mut self,
+        mut constructor: HirExpr,
+        args: &[ast::Argument],
+        path: &[ast::IdentOrType],
+        parenthesized: bool,
+    ) -> HirExpr {
+        let HirExprKind::EnumVariant(_, _, payload, Some(location)) = &mut constructor.kind else {
+            return self.error_expression_at(constructor.span);
+        };
+        let Some(enumeration) = self.items.enumeration(location.owner).cloned() else {
+            return self.error_expression_at(constructor.span);
+        };
+        let Some(variant) = enumeration
+            .variants
+            .iter()
+            .find(|variant| variant.id == location.variant_id)
+        else {
+            return self.error_expression_at(constructor.span);
+        };
+        let expected = variant.fields.arity();
+        let supplied = args.len();
+        *payload = args
+            .iter()
+            .map(|argument| self.lower_expression(&argument.arg))
+            .collect();
+        if supplied != expected {
+            let mut span = constructor.span;
+            if !payload.is_empty() {
+                let arguments_span = Self::arguments_span(payload);
+                if arguments_span.file_path == span.file_path {
+                    span.end = span.end.max(arguments_span.end);
+                }
+            }
+            return self.report_variant_arity(path, expected, supplied, span, parenthesized);
+        }
+
+        let type_args = self
+            .engine
+            .fresh_generic_args(&enumeration.generic_params, &constructor.span);
+        if let (false, HirVariantFields::Positional(fields)) =
+            (type_args.is_empty(), &variant.fields)
+        {
+            let substitution = crate::selection::generic_substitution_for_owner(
+                &enumeration.generic_params,
+                &type_args,
+            );
+            for (arg, field_ty) in payload.iter().zip(fields) {
+                let expected = field_ty.substitute_generics(&substitution);
+                let _ = self.engine.unify(&arg.ty, &expected);
+            }
+        }
+        constructor.ty = Type::Enum {
+            id: enumeration.id,
+            args: type_args.iter().map(|ty| self.engine.resolve(ty)).collect(),
+        };
+        constructor
+    }
+
     pub(super) fn apply_arguments_secondary(
         &mut self,
         expr: HirExpr,
@@ -244,9 +302,7 @@ impl Lowerer {
             }
         }
 
-        let callable_selection = if matches!(self.engine.resolve(&expr.ty), Type::Function { .. })
-            || matches!(expr.kind, HirExprKind::EnumVariant(..))
-        {
+        let callable_selection = if matches!(self.engine.resolve(&expr.ty), Type::Function { .. }) {
             None
         } else {
             self.callable_method_candidate(expr.clone(), None)
@@ -302,75 +358,6 @@ impl Lowerer {
 
         if matches!(&expr.kind, HirExprKind::MethodCall(_, _, _, _, _)) && hir_args.is_empty() {
             return expr;
-        }
-
-        if let HirExprKind::EnumVariant(enum_name, variant_name, _, variant_location) = &expr.kind {
-            let enum_name = enum_name.clone();
-            let variant_name = variant_name.clone();
-            let variant_location = variant_location.clone();
-            let enum_id = variant_location
-                .as_ref()
-                .map(|location| location.owner)
-                .or_else(|| {
-                    crate::lower::resolution::LowerResolutionContext::new(self)
-                        .resolve_enum_type(&enum_name)
-                        .map(|enum_info| enum_info.id)
-                });
-            let Some(enum_id) = enum_id else {
-                return self.error_expression_at(span.clone());
-            };
-            let type_args = if let Some(enum_info) = self.items.enumeration(enum_id).cloned() {
-                if !enum_info.generic_params.is_empty() {
-                    let mut type_var_mapping: HashMap<GenericParamId, Type> = HashMap::new();
-                    for (index, _) in enum_info.generic_params.iter().enumerate() {
-                        let tv = self.engine.fresh_type_var_at(span.clone());
-                        type_var_mapping.insert(
-                            GenericParamId {
-                                owner: enum_info.id,
-                                index: index as u32,
-                            },
-                            tv,
-                        );
-                    }
-                    if let Some(variant) =
-                        enum_info.variants.iter().find(|v| v.name == variant_name)
-                    {
-                        if let HirVariantFields::Positional(field_types) = &variant.fields {
-                            for (arg, field_ty) in hir_args.iter().zip(field_types.iter()) {
-                                let expected = field_ty.substitute_generics(&type_var_mapping);
-                                let _ = self.engine.unify(&arg.ty, &expected);
-                            }
-                        }
-                    }
-                    enum_info
-                        .generic_params
-                        .iter()
-                        .enumerate()
-                        .map(|(index, _)| {
-                            if let Some(tv) = type_var_mapping.get(&GenericParamId {
-                                owner: enum_info.id,
-                                index: index as u32,
-                            }) {
-                                self.engine.resolve(tv)
-                            } else {
-                                Type::Error
-                            }
-                        })
-                        .collect()
-                } else {
-                    vec![]
-                }
-            } else {
-                vec![]
-            };
-            return HirExpr {
-                ty: Type::Enum {
-                    id: enum_id,
-                    args: type_args,
-                },
-                kind: HirExprKind::EnumVariant(enum_name, variant_name, hir_args, variant_location),
-                span,
-            };
         }
 
         if let HirExprKind::Var(name) = &expr.kind {

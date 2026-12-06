@@ -187,6 +187,21 @@ impl Lowerer {
         expr: &ast::Expression,
         use_kind: ExprUse,
     ) -> HirExpr {
+        self.lower_expression_with_context(expr, use_kind, false)
+    }
+
+    pub(crate) fn lower_tuple_element(&mut self, expr: &ast::Expression) -> HirExpr {
+        let lowered = self.lower_expression_with_context(expr, ExprUse::Value, true);
+        self.source_map.record_expression(lowered.span.clone());
+        lowered
+    }
+
+    pub(super) fn lower_expression_with_context(
+        &mut self,
+        expr: &ast::Expression,
+        use_kind: ExprUse,
+        parenthesized: bool,
+    ) -> HirExpr {
         if let ast::Expression::Range(range) = expr {
             if use_kind == ExprUse::AssignmentPlace {
                 self.diagnostics.push_type_with_span(
@@ -273,7 +288,13 @@ impl Lowerer {
         }
 
         if let Some(expression) = self.apply_application_precedence(expr) {
-            return self.lower_expression_with_use(&expression, use_kind);
+            return self.lower_expression_with_context(&expression, use_kind, parenthesized);
+        }
+
+        if let (true, ast::Expression::UnaryExpr(ast::UnaryExpr::PrimaryExpr(primary))) =
+            (parenthesized, expr)
+        {
+            return self.lower_primary_expr_with_context(primary, use_kind, true);
         }
 
         // Handle `expr as Type` casts

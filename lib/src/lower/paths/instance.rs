@@ -73,6 +73,23 @@ impl Lowerer {
                     .map(|(_, expr)| self.lower_expression(expr))
                     .collect(),
             };
+            if !inst.fields.is_empty() {
+                let expected = variant.fields.arity();
+                let supplied = if args.len() < expected {
+                    args.len()
+                } else {
+                    inst.fields.len()
+                };
+                if supplied != expected {
+                    return self.report_variant_arity(
+                        &inst.name.path,
+                        expected,
+                        supplied,
+                        span,
+                        false,
+                    );
+                }
+            }
 
             // Handle generic enum type params
             let type_args = if !enum_info.generic_params.is_empty() {
@@ -319,7 +336,7 @@ impl Lowerer {
         let elements: Vec<HirExpr> = tuple
             .elements
             .iter()
-            .map(|e| self.lower_expression(e))
+            .map(|e| self.lower_tuple_element(e))
             .collect();
         let span = elements
             .first()
