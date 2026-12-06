@@ -112,6 +112,26 @@ where
     bounded_receiver_substitution(imp, expected, actual, &impls)
 }
 
+/// Match `imp`'s written type against `self_ty` itself, without the
+/// reference peeling receiver matching allows.
+pub fn impl_self_type_substitution<'a, P, I>(
+    imp: &crate::hir::HirImplFor<P>,
+    self_ty: &Type,
+    impls: I,
+) -> Option<HashMap<GenericParamId, Type>>
+where
+    P: crate::hir::HirPhase + 'a,
+    I: IntoIterator<Item = &'a crate::hir::HirImplFor<P>>,
+    I::IntoIter: Clone,
+{
+    match &imp.receiver_pattern {
+        HirImplReceiverPattern::Exact(expected) => {
+            bounded_receiver_substitution(imp, expected, self_ty, &impls.into_iter())
+        }
+        pattern => receiver_pattern_substitution(pattern, self_ty),
+    }
+}
+
 fn bounded_receiver_substitution<'a, P, I>(
     imp: &crate::hir::HirImplFor<P>,
     expected: &Type,

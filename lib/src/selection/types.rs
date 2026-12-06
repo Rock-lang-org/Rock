@@ -138,6 +138,13 @@ impl SelectedMethod {
                 .map(|arg| normalize(&arg.substitute_generics(substitution)))
                 .collect();
         }
+        if let HirSelectedMethodTarget::TraitMethod {
+            self_ty: Some(self_ty),
+            ..
+        } = &mut target.target
+        {
+            *self_ty = normalize(&self_ty.substitute_generics(substitution));
+        }
 
         for param in &self.owner_generic_params {
             if target

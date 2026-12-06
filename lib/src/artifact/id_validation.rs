@@ -366,6 +366,9 @@ fn assert_valid_product_method_target(target: &HirMethodCallTarget) {
     for arg in target.trait_args() {
         assert_valid_product_type_ids(arg);
     }
+    if let Some(self_ty) = target.trait_self_ty() {
+        assert_valid_product_type_ids(self_ty);
+    }
     for binding in target
         .owner_substitution
         .iter()

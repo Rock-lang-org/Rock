@@ -39,7 +39,14 @@ impl Monomorphizer {
             if !Self::impl_matches_method_target(&imp, Some(selected_target)) {
                 continue;
             }
-            if !self.impl_receiver_pattern_matches(&imp, owner_ty) {
+            // `T::name!` names `Self` itself; with `T = &I64` only
+            // `impl … for &T` is written for it, not `impl … for I64`.
+            let owner_matches = if selected_target.impl_id().is_none() && owner_ty.is_concrete() {
+                self.impl_written_for(&imp, owner_ty)
+            } else {
+                self.impl_receiver_pattern_matches(&imp, owner_ty)
+            };
+            if !owner_matches {
                 if selected_target.impl_id() == Some(imp.id) {
                     return Err(error(crate::mono::MonoErrorKind::ReceiverMismatch {
                         impl_id: imp.id,

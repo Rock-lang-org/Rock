@@ -44,6 +44,53 @@ compute: () -> I64
     );
 }
 
+// The bound's type recorded on a trait-bound call survives the artifact, so
+// a library's generic body specialized with `T = &&I64` reaches the `&T`
+// impl at each level (#360).
+#[test]
+fn test_artifact_trait_bound_call_on_reference_type_uses_reference_impl() {
+    let temp_dir = temp_test_dir("trait_bound_reference_impl_artifact");
+    let _cleanup = TestDirCleanup(temp_dir.clone());
+    let dep_dir = temp_dir.join("dep");
+    let artifact_path = temp_dir.join("dep.rkca");
+    let std = shared_std_product_artifact();
+    write_crate(
+        &dep_dir,
+        "dep",
+        "",
+        r#"
+trait Measure
+    @measure: I64
+< Measure
+
+impl Measure for I64
+    @measure = -> 1
+
+impl Measure for &T where T: Measure
+    @measure = -> (**self).measure! + 100
+
+generic: T -> I64 where T: Measure
+< generic = value -> value.measure!
+"#,
+    );
+    build_product_artifact_with_extern_artifacts(
+        &dep_dir,
+        "dep",
+        &artifact_path,
+        true,
+        false,
+        vec![("std".to_string(), std.clone())],
+    );
+    delete_crate_source_files(&dep_dir);
+    assert_eq!(
+        write_and_run_artifact_app(
+            "> dep::generic\n\nmain = ->\n    x: I64 = 5\n    r = &x\n    generic &r\n",
+            vec![("std".to_string(), std), ("dep".to_string(), artifact_path)],
+        ),
+        201
+    );
+}
+
 #[test]
 fn test_compile_generic_function_from_artifact_hir_bundle() {
     let temp_dir = temp_test_dir("generic_function_artifact");

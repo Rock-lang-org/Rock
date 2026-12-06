@@ -83,6 +83,9 @@ pub fn walk_method_target<P: HirPhase, V: HirVisitor<P>>(
     for ty in target.trait_args() {
         visitor.visit_type(ty);
     }
+    if let Some(self_ty) = target.trait_self_ty() {
+        visitor.visit_type(self_ty);
+    }
     for binding in target
         .owner_substitution
         .iter()
@@ -473,6 +476,13 @@ pub fn walk_method_target_mut<P: HirPhase, V: HirMutVisitor<P>>(
         for ty in trait_args {
             visitor.visit_type_mut(ty);
         }
+    }
+    if let HirSelectedMethodTarget::TraitMethod {
+        self_ty: Some(self_ty),
+        ..
+    } = &mut target.target
+    {
+        visitor.visit_type_mut(self_ty);
     }
     for binding in target
         .owner_substitution

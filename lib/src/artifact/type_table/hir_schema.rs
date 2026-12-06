@@ -262,6 +262,7 @@ pub(in crate::artifact) enum SerializedHirSelectedMethodTarget {
         member_id: crate::ids::DefId,
         trait_args: Vec<ProductTypeId>,
         dispatch: crate::hir::HirTraitDispatchKind,
+        self_ty: Option<ProductTypeId>,
     },
 }
 
