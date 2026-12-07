@@ -14,7 +14,9 @@
 <style>
 :root {
     --bg: hsl(210, 25%, 8%);
+    --bg-deep: hsl(210, 28%, 6%);
     --surface: #14191f;
+    --surface-2: #1a212a;
     --border: #262f3b;
     --fg: #c5c5c5;
     --heading: #e6e1cf;
@@ -26,6 +28,7 @@
     --code-border: #48404e;
     --code-fg: #f1e7db;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -36,8 +39,29 @@ body {
     margin: 0;
     background: var(--bg);
     color: var(--fg);
-    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font: 16px/1.65 var(--sans);
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+}
+
+/* Animated background: a faint field of drifting amber "rock" shards on a
+   deep gradient. Fixed behind everything, pointer-transparent. */
+#bg {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background:
+        radial-gradient(1100px 620px at 50% -8%, rgba(245, 158, 11, 0.14), transparent 60%),
+        radial-gradient(760px 520px at 88% 12%, rgba(122, 92, 255, 0.08), transparent 62%),
+        linear-gradient(180deg, var(--bg-deep) 0%, var(--bg) 42%, var(--bg) 100%);
+}
+
+#bg canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
 }
 
 .wrap { max-width: 980px; margin: 0 auto; padding: 0 1.25rem; }
@@ -53,13 +77,6 @@ a:hover { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 h1, h2, h3 { color: var(--heading); letter-spacing: -0.018em; line-height: 1.25; }
-
-h2 {
-    font-size: 1.55rem;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 0.35em;
-    margin: 0 0 1.3rem;
-}
 
 p code,
 .card code {
@@ -77,9 +94,9 @@ p code,
     position: sticky;
     top: 0;
     z-index: 10;
-    background: rgba(15, 20, 26, 0.92);
+    background: rgba(15, 20, 26, 0.72);
     border-bottom: 1px solid var(--border);
-    backdrop-filter: blur(6px);
+    backdrop-filter: blur(10px);
 }
 
 .header-inner {
@@ -94,6 +111,9 @@ p code,
 }
 
 .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
     font-weight: 700;
     font-size: 1.15rem;
     letter-spacing: 0.01em;
@@ -101,7 +121,14 @@ p code,
     text-decoration: none;
 }
 
+.wordmark .mark {
+    width: 1.35rem;
+    height: 1.35rem;
+    display: block;
+}
+
 .wordmark:hover { color: var(--accent-bright); }
+.wordmark:hover .mark { filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.6)); }
 
 .site-header nav { display: flex; gap: 1.15rem; flex-wrap: wrap; }
 
@@ -113,21 +140,53 @@ p code,
 
 .site-header nav a:hover { color: var(--accent-bright); }
 
-/* Header + code example block */
+/* Hero */
 
-.hero { padding: 4rem 0 2.5rem; text-align: center; }
+.hero {
+    position: relative;
+    padding: 5.5rem 0 3rem;
+    text-align: center;
+}
+
+.hero .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.08);
+    border-radius: 999px;
+    padding: 0.3em 0.9em;
+    margin-bottom: 1.6rem;
+}
+
+.hero .eyebrow .dot {
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+}
 
 .hero h1 {
-    font-size: clamp(3rem, 7vw, 4.2rem);
+    font-size: clamp(3rem, 7vw, 4.4rem);
     font-weight: 800;
     margin: 0 0 0.9rem;
+    background: linear-gradient(180deg, #fff 0%, var(--accent-bright) 78%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: var(--accent-bright);
 }
 
 .hero .rule {
     width: 64px;
     height: 4px;
     border-radius: 2px;
-    background: var(--accent);
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright));
     margin: 0 auto 1.4rem;
 }
 
@@ -158,29 +217,35 @@ p code,
     color: var(--heading);
     font-weight: 600;
     text-decoration: none;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
-.btn:hover { border-color: var(--accent); color: var(--accent-bright); }
+.btn:hover { border-color: var(--accent); color: var(--accent-bright); transform: translateY(-1px); }
 
 .btn-primary {
-    background: var(--accent);
+    background: linear-gradient(180deg, var(--accent-bright), var(--accent));
     border-color: var(--accent);
     color: var(--accent-ink);
+    box-shadow: 0 0 0 rgba(245, 158, 11, 0);
 }
 
 .btn-primary:hover {
-    background: var(--accent-bright);
+    background: linear-gradient(180deg, #ffc46e, var(--accent-bright));
     border-color: var(--accent-bright);
     color: var(--accent-ink);
+    box-shadow: 0 6px 22px rgba(245, 158, 11, 0.32);
 }
+
+/* Hero code panel with typing effect */
 
 .code-panel {
     background: var(--code-bg);
     border: 1px solid var(--code-border);
-    border-radius: 10px;
+    border-radius: 12px;
     padding: 1.2rem 1.4rem;
     overflow-x: auto;
     text-align: left;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
 }
 
 .code-panel pre { margin: 0; }
@@ -196,7 +261,56 @@ p code,
 
 .code-caption { color: var(--muted); font-size: 0.92rem; margin: 0.9rem 0 0; text-align: left; }
 
-.hero-code { max-width: 780px; margin: 2.5rem auto 0; }
+.hero-code { max-width: 780px; margin: 2.7rem auto 0; }
+
+/* Terminal-style chrome for the hero panel */
+.panel-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: -0.4rem 0 0.9rem;
+}
+
+.panel-bar .dot {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+}
+
+.panel-bar .dot:nth-child(1) { background: #ff5f56; }
+.panel-bar .dot:nth-child(2) { background: #ffbd2e; }
+.panel-bar .dot:nth-child(3) { background: #27c93f; }
+
+.panel-bar .name {
+    margin-left: 0.5rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+/* Typing caret */
+.caret {
+    display: inline-block;
+    width: 0.6ch;
+    height: 1.05em;
+    vertical-align: -0.16em;
+    background: var(--accent-bright);
+    margin-left: 1px;
+    animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink { 50% { opacity: 0; } }
+
+.hero-output {
+    margin-top: 0.9rem;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--accent-bright);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+}
+
+.hero-output.show { opacity: 1; }
 
 /* The same token palette the book uses on its dark themes. */
 .keyword { color: #ff887a; }
@@ -221,7 +335,7 @@ p code,
 
 /* Sections */
 
-.section { padding: 2.25rem 0; }
+.section { padding: 2.5rem 0; }
 
 .section-lede { max-width: 78ch; font-size: 1.03rem; margin: -0.3rem 0 1.6rem; }
 
@@ -229,32 +343,99 @@ p code,
 
 .section-hint { color: var(--muted); font-size: 0.92rem; margin: -0.6rem 0 1.4rem; }
 
-.cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-    gap: 1rem;
-}
-
-.card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.3rem 1.4rem;
-}
-
-.card h3 { margin: 0 0 0.55rem; font-size: 1.08rem; }
-
-.card h3::before {
-    content: "";
+h2.section-title {
+    font-size: 1.7rem;
+    margin: 0 0 0.4rem;
+    position: relative;
     display: inline-block;
-    width: 0.55em;
-    height: 0.55em;
-    border-radius: 2px;
-    background: var(--accent);
-    margin-right: 0.55em;
 }
 
-.card p { margin: 0; font-size: 0.97rem; }
+h2.section-title::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -0.35rem;
+    width: 0;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+    transition: width 0.6s ease;
+}
+
+h2.section-title.in-view::after { width: 2.2rem; }
+
+.section-intro { color: var(--muted); max-width: 68ch; margin: 0.9rem 0 2rem; }
+
+/* Feature stories: Ant-style alternating blocks */
+
+.stories { display: flex; flex-direction: column; gap: 1.4rem; }
+
+.story {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.6rem;
+    align-items: center;
+    background: linear-gradient(180deg, var(--surface), var(--surface-2));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.8rem;
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.6s ease, transform 0.6s ease, border-color 0.3s ease;
+}
+
+.story.in-view { opacity: 1; transform: translateY(0); }
+
+.story:hover { border-color: rgba(245, 158, 11, 0.4); }
+
+.story:nth-child(even) .story-text { order: 2; }
+
+.story-kicker {
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    margin-bottom: 0.6rem;
+}
+
+.story h3 {
+    font-size: 1.5rem;
+    margin: 0 0 0.7rem;
+    letter-spacing: -0.02em;
+}
+
+.story p { margin: 0; color: var(--fg); }
+
+.story .shot {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.story .shot pre { margin: 0; padding: 1.1rem 1.2rem; overflow-x: auto; }
+
+.story .shot code {
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    line-height: 1.7;
+    color: var(--code-fg);
+    white-space: pre;
+}
+
+.story .shot .out {
+    border-top: 1px dashed var(--code-border);
+    padding: 0.7rem 1.2rem;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: var(--accent-bright);
+    white-space: pre;
+}
+
+@media (max-width: 760px) {
+    .story { grid-template-columns: 1fr; }
+    .story:nth-child(even) .story-text { order: 0; }
+}
 
 /* Install */
 
@@ -270,7 +451,10 @@ p code,
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 1.2rem 1.3rem;
+    transition: transform 0.15s ease, border-color 0.15s ease;
 }
+
+.install-card:hover { transform: translateY(-2px); border-color: rgba(245, 158, 11, 0.35); }
 
 .install-card h3 { margin: 0 0 0.75rem; font-size: 1.02rem; }
 
@@ -314,9 +498,10 @@ p code,
     border-radius: 10px;
     padding: 0.85rem 1.05rem;
     text-decoration: none;
+    transition: transform 0.15s ease, border-color 0.15s ease;
 }
 
-.book-links a:hover { border-color: var(--accent); }
+.book-links a:hover { border-color: var(--accent); transform: translateY(-2px); }
 
 .book-links .kicker {
     display: block;
@@ -329,10 +514,40 @@ p code,
 
 .book-links .name { color: var(--heading); font-weight: 600; font-size: 0.97rem; }
 
-/* At a glance: exclusive feature tabs. One hidden radio per bubble; the
-   checked radio highlights its bubble and reveals its panel below. Radio
-   groups keep focus on the checked item, so the highlight doubles as the
-   focus indicator — no JavaScript required. */
+/* REPL demo */
+
+.repl {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 12px;
+    padding: 1.1rem 1.3rem;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+
+.repl-line {
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    line-height: 1.9;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.repl-line .prompt { color: var(--accent-bright); margin-right: 0.5ch; }
+
+.repl-line .out { color: var(--muted); }
+
+.repl-line.dim { color: var(--muted); }
+
+.repl-cursor {
+    display: inline-block;
+    width: 0.6ch;
+    height: 1.05em;
+    vertical-align: -0.16em;
+    background: var(--accent-bright);
+    animation: blink 1s steps(1) infinite;
+}
+
+/* At a glance: exclusive feature tabs */
 
 .feature-tabs { position: relative; }
 
@@ -358,9 +573,10 @@ p code,
     border: 1px solid var(--border);
     border-radius: 999px;
     cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
-.chips label:hover { color: var(--accent-bright); }
+.chips label:hover { color: var(--accent-bright); transform: translateY(-1px); }
 
 #feat-1:checked ~ .chips label[for="feat-1"],
 #feat-2:checked ~ .chips label[for="feat-2"],
@@ -426,24 +642,33 @@ p code,
 .site-footer p { margin: 0; }
 
 @media (max-width: 600px) {
-    .hero { padding-top: 3rem; }
+    .hero { padding-top: 3.5rem; }
     .code-panel { padding: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
+    .story { opacity: 1; transform: none; transition: none; }
+    h2.section-title::after { width: 2.2rem; }
+    .caret, .repl-cursor { animation: none; }
+    .btn, .install-card, .book-links a, .chips label { transition: none; }
 }
 </style>
 </head>
 <body>
 
+<div id="bg" aria-hidden="true"><canvas id="bg-canvas"></canvas></div>
+
 <header class="site-header">
     <div class="wrap header-inner">
-        <a class="wordmark" href="./">Rock</a>
+        <a class="wordmark" href="./">
+            <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#f59e0b"></rect><path d="M9 24 L16 8 L23 24 Z" fill="#201404"></path></svg>
+            Rock
+        </a>
         <nav aria-label="Site">
             <a href="#install">Install</a>
             <a href="book/">Book</a>
-            <a href="#philosophy">Philosophy</a>
+            <a href="#stories">Why Rock</a>
             <a href="https://github.com/Rock-lang-org/Rock">GitHub</a>
             <a href="https://discord.gg/f6skPNB96J">Discord</a>
         </nav>
@@ -452,6 +677,7 @@ p code,
 
 <main>
     <section class="hero wrap" aria-label="Introduction and example program">
+        <span class="eyebrow"><span class="dot"></span> Native code through LLVM</span>
         <h1>Rock</h1>
         <div class="rule" aria-hidden="true"></div>
         <p class="tagline">A native language with a functional style and explicit ownership.</p>
@@ -467,19 +693,14 @@ p code,
             <a class="btn" href="https://github.com/Rock-lang-org/Rock">GitHub</a>
         </div>
         <div class="hero-code">
-            <div class="code-panel"><pre><code><span class="keyword">enum</span> <span class="type">Greeting</span>
-    <span class="constant variant">Hello</span> <span class="operator">&amp;</span><span class="type">Str</span>
-    <span class="constant variant">Goodbye</span>
-
-<span class="function">message</span> <span class="operator assignment">=</span> <span class="variable parameter">greeting</span> <span class="operator arrow">-&gt;</span>
-    <span class="keyword">match</span> <span class="variable parameter">greeting</span>
-        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="variable">name</span> <span class="operator arrow">=&gt;</span> <span class="string">"Hello, "</span> <span class="operator">+</span> <span class="variable">name</span>
-        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Goodbye</span> <span class="operator arrow">=&gt;</span> <span class="string">"See you soon"</span>
-
-<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
-    <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="string">"Rock"</span>
-        <span class="operator">|&gt;</span> <span class="variable">message</span>
-        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span></code></pre></div>
+            <div class="code-panel">
+                <div class="panel-bar" aria-hidden="true">
+                    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    <span class="name">greeting.rock</span>
+                </div>
+                <pre><code id="hero-code"></code><span class="caret" id="hero-caret" aria-hidden="true"></span></pre>
+            </div>
+            <p class="hero-output" id="hero-output">$ rock run greeting.rock → Hello, Rock</p>
             <p class="code-caption">
                 A complete Rock program: an enum, a pattern-matching function, and a
                 pipeline of method calls. It prints <code>Hello, Rock</code>.
@@ -487,8 +708,105 @@ p code,
         </div>
     </section>
 
+    <section class="section wrap" id="stories">
+        <h2 class="section-title">Why Rock feels different</h2>
+        <p class="section-intro">
+            Rock is designed around a simple conviction: powerful programs should be easy
+            to read, and nothing important should hide behind syntax. The machinery is
+            explicit — how blocks form, who owns each value, and where every operator comes from.
+        </p>
+        <div class="stories">
+            <article class="story">
+                <div class="story-text">
+                    <p class="story-kicker">Expression-oriented</p>
+                    <h3>Blocks are values</h3>
+                    <p>
+                        There is no <code>return</code> and no split between statements and
+                        expressions: the final expression of a block is the block's value, so
+                        <code>if</code>, <code>match</code>, and <code>do</code> all produce
+                        results. A program reads top to bottom.
+                    </p>
+                </div>
+                <div class="shot">
+                    <pre><code><span class="function">square</span> <span class="operator assignment">=</span> <span class="variable parameter">number</span> <span class="operator arrow">-&gt;</span>
+    <span class="variable parameter">number</span> <span class="operator">*</span> <span class="variable parameter">number</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="function">square</span> <span class="number">6</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
+                    <div class="out">36</div>
+                </div>
+            </article>
+
+            <article class="story">
+                <div class="story-text">
+                    <p class="story-kicker">Pipelines</p>
+                    <h3>Read in the order you think</h3>
+                    <p>
+                        The <code>|&gt;</code> operator feeds the value on its left into the
+                        call on its right, so a chain of transformations reads like the steps
+                        it describes. Functions are ordinary values you compose freely.
+                    </p>
+                </div>
+                <div class="shot">
+                    <pre><code><span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="string">"Rock"</span>
+        <span class="operator">|&gt;</span> <span class="variable">message</span>
+        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span></code></pre>
+                    <div class="out">Hello, Rock</div>
+                </div>
+            </article>
+
+            <article class="story">
+                <div class="story-text">
+                    <p class="story-kicker">Ownership</p>
+                    <h3>Ownership you can see</h3>
+                    <p>
+                        There is no garbage collector and no hidden copying. Moves, borrows,
+                        and receiver contracts — <code>@</code>, <code>^@</code>, and
+                        <code>~@</code> — state who owns a value and who may use it, and owned
+                        values are cleaned up deterministically through <code>Drop</code>.
+                    </p>
+                </div>
+                <div class="shot">
+                    <pre><code><span class="function">length</span><span class="punctuation annotation">:</span> <span class="operator">&amp;</span><span class="type">String</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span>
+<span class="function">length</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span> <span class="operator arrow">-&gt;</span> <span class="variable parameter">text</span><span class="punctuation access">.</span><span class="function">len</span><span class="punctuation special">!</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="variable">name</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
+    <span class="variable">first</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
+    <span class="variable">second</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span></code></pre>
+                    <div class="out">4, 4 — name still owned, no copy</div>
+                </div>
+            </article>
+
+            <article class="story">
+                <div class="story-text">
+                    <p class="story-kicker">Operators</p>
+                    <h3>Nothing hides behind an operator</h3>
+                    <p>
+                        Operators are ordinary library functions with declared precedence,
+                        supplied by the program and its explicit dependencies.
+                        <code>println!</code> is a trait method rather than a special
+                        statement, and <code>do</code> notation is sugar over
+                        <code>bind</code>.
+                    </p>
+                </div>
+                <div class="shot">
+                    <pre><code><span class="keyword">infix</span> <span class="number">9</span> <span class="operator">%%</span>
+
+<span class="function">%%</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span>
+<span class="function">%%</span> <span class="operator assignment">=</span> <span class="variable parameter">left</span><span class="punctuation delimiter">,</span> <span class="variable parameter">right</span> <span class="operator arrow">-&gt;</span> <span class="variable parameter">left</span> <span class="operator">-</span> <span class="variable parameter">right</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="number">40</span> <span class="operator">%%</span> <span class="number">2</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
+                    <div class="out">38</div>
+                </div>
+            </article>
+        </div>
+    </section>
+
     <section class="section wrap" id="install">
-        <h2>Install Rock</h2>
+        <h2 class="section-title">Install Rock</h2>
         <p>
             <code>rockup</code>, Rock's rustup-style toolchain manager, installs the
             matching compiler, project command, language server, and standard library
@@ -534,7 +852,7 @@ p code,
     </section>
 
     <section class="section wrap book-band" id="book">
-        <h2>The Rock Programming Language</h2>
+        <h2 class="section-title">The Rock Programming Language</h2>
         <p>
             A practical, beginner-friendly guide to learning Rock, from your first
             expression to generic functional abstractions and systems programming. The
@@ -578,65 +896,23 @@ p code,
         </ul>
     </section>
 
-    <section class="section wrap" id="philosophy">
-        <h2>Philosophy</h2>
-        <p class="section-lede">
-            Rock is designed around a simple conviction: powerful programs should be easy
-            to read, and nothing important should hide behind syntax. The language makes
-            its machinery explicit — how blocks are formed, who owns each value, and
-            where every operator comes from — so a program can tell you what it does
-            while its types tell you what it can do.
+    <section class="section wrap" id="repl">
+        <h2 class="section-title">Feel the REPL</h2>
+        <p class="section-intro">
+            Run <code>rock</code> on its own to try an idea. No install needed to get the
+            feel — watch a couple of expressions evaluate.
         </p>
-        <div class="cards">
-            <div class="card">
-                <h3>Powerful programs, easy to read</h3>
-                <p>
-                    Rock embraces a rich syntax while keeping structure visible and
-                    understandable. Indentation forms blocks, blocks are expressions whose
-                    last line is the value, and a program reads from top to bottom. The
-                    syntax takes inspiration from LiveScript, Haskell, and Rust — you do
-                    not need to know any of them.
-                </p>
-            </div>
-            <div class="card">
-                <h3>Ownership you can see</h3>
-                <p>
-                    There is no garbage collector and no hidden copying. Moves, borrows,
-                    and receiver contracts — <code>@</code>, <code>^@</code>, and
-                    <code>~@</code> — state who owns a value and who may use it, and owned
-                    values are cleaned up deterministically through <code>Drop</code>.
-                </p>
-            </div>
-            <div class="card">
-                <h3>Nothing hides behind an operator</h3>
-                <p>
-                    Operators are ordinary library functions with declared precedence,
-                    supplied by the program and its explicit dependencies.
-                    <code>println!</code> is a trait method rather than a special
-                    statement, and <code>do</code> notation is sugar over
-                    <code>bind</code>.
-                </p>
-            </div>
-            <div class="card">
-                <h3>One language at every level</h3>
-                <p>
-                    The same foundations carry you from <code>add 20, 22</code> to traits,
-                    higher-kinded types, and flat <code>do</code> blocks — and on to
-                    files, TCP, threads, FFI to C, and explicit <code>unsafe</code>.
-                    Native code is generated through LLVM.
-                </p>
-            </div>
+        <div class="repl" id="repl">
+            <div class="repl-line"><span class="prompt">&gt;</span> 3 + 4 * 2</div>
+            <div class="repl-line out">11</div>
+            <div class="repl-line"><span class="prompt">&gt;</span> [3, 1, 2] |&gt; List.sort()</div>
+            <div class="repl-line out">[1, 2, 3]</div>
+            <div class="repl-line"><span class="prompt">&gt;</span> <span id="repl-typed"></span><span class="repl-cursor" aria-hidden="true"></span></div>
         </div>
-        <p class="section-outro">
-            These choices shape the syntax, the standard library, and the limits the
-            compiler refuses to paper over. The book unpacks each of them with complete,
-            runnable programs — the
-            <a href="book/introduction.html">Introduction</a> is the best place to start.
-        </p>
     </section>
 
     <section class="section wrap" id="features" aria-label="Features at a glance">
-        <h2>At a glance</h2>
+        <h2 class="section-title">At a glance</h2>
         <p class="section-hint">Select a bubble for a description and a code example from the book.</p>
         <div class="feature-tabs">
             <input type="radio" name="feature" id="feat-1" checked>
@@ -867,6 +1143,201 @@ $ rock run --release -- 7</code></pre></div>
         <p>The Rock Project Contributors</p>
     </div>
 </footer>
+
+<script>
+(function () {
+    "use strict";
+
+    var reduceMotion = window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* ---------- Animated background: drifting amber rock shards ---------- */
+
+    var canvas = document.getElementById("bg-canvas");
+    if (canvas) {
+        var ctx = canvas.getContext("2d");
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var w = 0, h = 0;
+        var shards = [];
+
+        function resize() {
+            w = canvas.clientWidth;
+            h = canvas.clientHeight;
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function makeShards() {
+            shards = [];
+            var count = Math.round((w * h) / 26000);
+            count = Math.max(14, Math.min(48, count));
+            for (var i = 0; i < count; i++) {
+                shards.push({
+                    x: Math.random() * w,
+                    y: Math.random() * h,
+                    size: 4 + Math.random() * 9,
+                    drift: 0.08 + Math.random() * 0.22,
+                    spin: (Math.random() - 0.5) * 0.004,
+                    angle: Math.random() * Math.PI * 2,
+                    alpha: 0.05 + Math.random() * 0.12
+                });
+            }
+        }
+
+        function drawShard(s) {
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.rotate(s.angle);
+            ctx.beginPath();
+            ctx.moveTo(0, -s.size);
+            ctx.lineTo(s.size * 0.9, s.size * 0.7);
+            ctx.lineTo(-s.size * 0.9, s.size * 0.7);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(245, 158, 11, " + s.alpha + ")";
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function frame() {
+            ctx.clearRect(0, 0, w, h);
+            for (var i = 0; i < shards.length; i++) {
+                var s = shards[i];
+                s.y -= s.drift;
+                s.angle += s.spin;
+                if (s.y < -s.size) { s.y = h + s.size; s.x = Math.random() * w; }
+                drawShard(s);
+            }
+            if (!reduceMotion) requestAnimationFrame(frame);
+        }
+
+        resize();
+        makeShards();
+        if (reduceMotion) {
+            frame();
+        } else {
+            requestAnimationFrame(frame);
+            window.addEventListener("resize", function () {
+                resize();
+                makeShards();
+            });
+        }
+    }
+
+    /* ---------- Hero typing effect ---------- */
+
+    var heroCode = document.getElementById("hero-code");
+    var heroCaret = document.getElementById("hero-caret");
+    var heroOutput = document.getElementById("hero-output");
+
+    // The full program as plain text; token spans are rebuilt from this.
+    var program = [
+        { html: '<span class="keyword">enum</span> <span class="type">Greeting</span>' },
+        { html: '    <span class="constant variant">Hello</span> <span class="operator">&amp;</span><span class="type">Str</span>' },
+        { html: '    <span class="constant variant">Goodbye</span>' },
+        { html: '' },
+        { html: '<span class="function">message</span> <span class="operator assignment">=</span> <span class="variable parameter">greeting</span> <span class="operator arrow">-&gt;</span>' },
+        { html: '    <span class="keyword">match</span> <span class="variable parameter">greeting</span>' },
+        { html: '        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="variable">name</span> <span class="operator arrow">=&gt;</span> <span class="string">"Hello, "</span> <span class="operator">+</span> <span class="variable">name</span>' },
+        { html: '        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Goodbye</span> <span class="operator arrow">=&gt;</span> <span class="string">"See you soon"</span>' },
+        { html: '' },
+        { html: '<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>' },
+        { html: '    <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="string">"Rock"</span>' },
+        { html: '        <span class="operator">|&gt;</span> <span class="variable">message</span>' },
+        { html: '        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>' }
+    ];
+
+    function plainLines() {
+        return program.map(function (l) {
+            var tmp = document.createElement("div");
+            tmp.innerHTML = l.html;
+            return tmp.textContent;
+        });
+    }
+
+    function runHeroTyping() {
+        if (!heroCode) return;
+        if (reduceMotion) {
+            heroCode.innerHTML = program.map(function (l) { return l.html; }).join("\n");
+            if (heroCaret) heroCaret.style.display = "none";
+            if (heroOutput) heroOutput.classList.add("show");
+            return;
+        }
+        var lines = plainLines();
+        var li = 0, ci = 0;
+        var out = "";
+        function tick() {
+            if (li >= lines.length) {
+                if (heroCaret) heroCaret.style.display = "none";
+                if (heroOutput) heroOutput.classList.add("show");
+                return;
+            }
+            var line = lines[li];
+            if (ci <= line.length) {
+                // Rebuild current output up to this point.
+                var partial = lines.slice(0, li).join("\n");
+                if (li > 0) partial += "\n";
+                partial += line.slice(0, ci);
+                // Preserve token colours for completed lines by re-rendering
+                // finished lines as HTML, then append the raw partial line.
+                heroCode.innerHTML = program.slice(0, li).map(function (l) { return l.html; }).join("\n")
+                    + (li > 0 ? "\n" : "")
+                    + escapeHtml(line.slice(0, ci));
+                ci++;
+                setTimeout(tick, 14);
+            } else {
+                out += "\n";
+                li++;
+                ci = 0;
+                setTimeout(tick, 60);
+            }
+        }
+        tick();
+    }
+
+    function escapeHtml(s) {
+        return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    runHeroTyping();
+
+    /* ---------- REPL demo typing ---------- */
+
+    var replTyped = document.getElementById("repl-typed");
+    if (replTyped) {
+        var phrase = '"total: " + List.sum([3, 1, 2])';
+        if (reduceMotion) {
+            replTyped.textContent = phrase;
+        } else {
+            var pi = 0;
+            (function typeRepl() {
+                if (pi <= phrase.length) {
+                    replTyped.textContent = phrase.slice(0, pi);
+                    pi++;
+                    setTimeout(typeRepl, 45);
+                }
+            })();
+        }
+    }
+
+    /* ---------- Scroll reveal for stories and section titles ---------- */
+
+    var reveals = document.querySelectorAll(".story, .section-title");
+    if ("IntersectionObserver" in window && !reduceMotion) {
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add("in-view");
+                    io.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.15 });
+        reveals.forEach(function (el) { io.observe(el); });
+    } else {
+        reveals.forEach(function (el) { el.classList.add("in-view"); });
+    }
+})();
+</script>
 
 </body>
 </html>
