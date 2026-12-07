@@ -18,10 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -43,6 +40,25 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs/book
+
+  # A separate job: a just-uploaded artifact can stay missing from the run's
+  # artifact listing for up to a minute (actions/deploy-pages#451), and a
+  # rerun of this job alone deploys without uploading a duplicate artifact.
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait for the artifact listing
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - name: Retry deploy to GitHub Pages
+        id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
