@@ -520,39 +520,6 @@ h2.section-title.in-view::after { width: 2.2rem; }
 
 .book-links .name { color: var(--heading); font-weight: 600; font-size: 0.97rem; }
 
-/* REPL demo */
-
-.repl {
-    background: var(--code-bg);
-    border: 1px solid var(--code-border);
-    border-radius: 12px;
-    padding: 1.1rem 1.3rem;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
-}
-
-.repl-line {
-    font-family: var(--mono);
-    font-size: 0.88rem;
-    line-height: 1.9;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.repl-line .prompt { color: var(--accent-bright); margin-right: 0.5ch; }
-
-.repl-line .out { color: var(--muted); }
-
-.repl-line.dim { color: var(--muted); }
-
-.repl-cursor {
-    display: inline-block;
-    width: 0.6ch;
-    height: 1.05em;
-    vertical-align: -0.16em;
-    background: var(--accent-bright);
-    animation: blink 1s steps(1) infinite;
-}
-
 /* At a glance: exclusive feature tabs */
 
 .feature-tabs { position: relative; }
@@ -656,7 +623,7 @@ h2.section-title.in-view::after { width: 2.2rem; }
     html { scroll-behavior: auto; }
     .story { opacity: 1; transform: none; transition: none; }
     h2.section-title::after { width: 2.2rem; }
-    .caret, .repl-cursor { animation: none; }
+    .caret { animation: none; }
     .btn, .install-card, .book-links a, .chips label { transition: none; }
 }
 </style>
@@ -923,21 +890,6 @@ h2.section-title.in-view::after { width: 2.2rem; }
                 </a>
             </li>
         </ul>
-    </section>
-
-    <section class="section wrap" id="repl">
-        <h2 class="section-title">Feel the REPL</h2>
-        <p class="section-intro">
-            Run <code>rock</code> on its own to try an idea. No install needed to get the
-            feel — watch a couple of expressions evaluate.
-        </p>
-        <div class="repl" id="repl">
-            <div class="repl-line"><span class="prompt">&gt;</span> 3 + 4 * 2</div>
-            <div class="repl-line out">11</div>
-            <div class="repl-line"><span class="prompt">&gt;</span> [3, 1, 2] |&gt; List.sort()</div>
-            <div class="repl-line out">[1, 2, 3]</div>
-            <div class="repl-line"><span class="prompt">&gt;</span> <span id="repl-typed"></span><span class="repl-cursor" aria-hidden="true"></span></div>
-        </div>
     </section>
 
     <section class="section wrap" id="features" aria-label="Features at a glance">
@@ -1357,25 +1309,6 @@ $ rock run --release -- 7</code></pre></div>
     }
 
     runHeroTyping();
-
-    /* ---------- REPL demo typing ---------- */
-
-    var replTyped = document.getElementById("repl-typed");
-    if (replTyped) {
-        var phrase = '"total: " + List.sum([3, 1, 2])';
-        if (reduceMotion) {
-            replTyped.textContent = phrase;
-        } else {
-            var pi = 0;
-            (function typeRepl() {
-                if (pi <= phrase.length) {
-                    replTyped.textContent = phrase.slice(0, pi);
-                    pi++;
-                    setTimeout(typeRepl, 45);
-                }
-            })();
-        }
-    }
 
     /* ---------- Scroll reveal for stories and section titles ---------- */
 
