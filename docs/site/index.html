@@ -347,7 +347,7 @@ p code,
 
 .section-outro { max-width: 78ch; color: var(--muted); font-size: 0.95rem; margin: 1.6rem 0 0; }
 
-.section-hint { color: var(--muted); font-size: 0.92rem; margin: -0.6rem 0 1.4rem; }
+.section-hint { color: var(--muted); font-size: 0.92rem; margin: 0.6rem 0 1.4rem; }
 
 h2.section-title {
     font-size: 1.7rem;
@@ -368,7 +368,7 @@ h2.section-title::after {
     transition: width 0.6s ease;
 }
 
-h2.section-title.in-view::after { width: 2.2rem; }
+h2.section-title.in-view::after { width: 100%; }
 
 .section-intro { color: var(--muted); max-width: 68ch; margin: 0.9rem 0 2rem; }
 
@@ -622,7 +622,7 @@ h2.section-title.in-view::after { width: 2.2rem; }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .story { opacity: 1; transform: none; transition: none; }
-    h2.section-title::after { width: 2.2rem; }
+    h2.section-title::after { width: 100%; }
     .caret { animation: none; }
     .btn, .install-card, .book-links a, .chips label { transition: none; }
 }
