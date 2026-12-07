@@ -154,6 +154,21 @@ jobs:
           path: dist/${{ inputs.tag || github.ref_name }}/*
           if-no-files-found: error
 
+      # The runtime job's Linux image has no Rust, so its loopback release
+      # server is built here. Not a release asset: the draft only takes
+      # release-assets-*.
+      - name: Build release test server
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-test-server"
+          rustc --edition 2021 -O -o "$RUNNER_TEMP/release-test-server/release_server" rockup/tests/fixtures/release_server.rs
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: release-test-server-${{ matrix.triple }}
+          path: ${{ runner.temp }}/release-test-server/*
+          if-no-files-found: error
+
   # Installs the published bytes on a fresh machine of each OS, without LLVM
   # or a Rust build tree, and compiles a program with them.
   runtime:
@@ -189,6 +204,11 @@ jobs:
           pattern: release-assets-*
           merge-multiple: true
           path: dist/${{ inputs.tag || github.ref_name }}
+      - uses: actions/download-artifact@v8
+        if: runner.os == 'Linux'
+        with:
+          name: release-test-server-${{ matrix.triple }}
+          path: release-test-server
       # Puts MSVC's link.exe and the CRT/SDK libraries on PATH and LIB for
       # rockc's linker invocation.
       - name: MSVC environment
@@ -222,6 +242,10 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             test -z "$(find /usr/lib -name 'libLLVM*.so*' -print -quit)"
             ! command -v llvm-config
+            ! command -v rustc
+            # Artifact downloads drop the executable bit.
+            export RELEASE_TEST_SERVER="$PWD/release-test-server/release_server"
+            chmod 755 "$RELEASE_TEST_SERVER"
           fi
           bash scripts/tests/release.sh "dist/$RELEASE_TAG"
 

@@ -43,9 +43,13 @@ stage=$(mktemp -d)
 server_pid=
 trap '[[ -z $server_pid ]] || kill "$server_pid"; rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/bin" "$stage/home" "$stage/downloads" "$stage/project" "$stage/server"
-rustc --edition 2021 -O -o "$stage/bin/release_server$exe" \
-    "$(dirname -- "$0")/../../rockup/tests/fixtures/release_server.rs"
-"$stage/bin/release_server$exe" "$stage/server" "$RELEASE_TEST_ASSETS" "$RELEASE_TEST_TAG" \
+# Runtime CI images have no Rust: they pass a server prebuilt by the package job.
+release_server=${RELEASE_TEST_SERVER:-$stage/bin/release_server$exe}
+if [[ -z ${RELEASE_TEST_SERVER-} ]]; then
+    rustc --edition 2021 -O -o "$release_server" \
+        "$(dirname -- "$0")/../../rockup/tests/fixtures/release_server.rs"
+fi
+"$release_server" "$stage/server" "$RELEASE_TEST_ASSETS" "$RELEASE_TEST_TAG" \
     > "$stage/server/origin" &
 server_pid=$!
 for _ in {1..100}; do
