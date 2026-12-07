@@ -2,9 +2,9 @@
 
 Date: 2026-11-22
 
-Status: implemented 2026-11-22, except the dedicated conflicting-callers
-diagnostic (see Diagnostics). Found while implementing std string methods
-(issue #200).
+Status: implemented 2026-11-22; the dedicated conflicting-callers diagnostic
+landed later (issue #209, see Diagnostics). Found while implementing std string
+methods (issue #200).
 
 ## Behavior before this change (measured)
 
@@ -88,8 +88,25 @@ Implemented:
 
 - A receiver nothing fixed reports `cannot infer the receiver type of 'area': no
   caller fixes it; add a type annotation`, instead of `Ambiguous selection for
-  'area' on type _`. Two callers with different receiver types currently get
-  the same message.
+  'area' on type _`.
+- When callers fix the receiver with incompatible types, the diagnostic names
+  each call site with its span and the type it supplies (issue #209):
+  `cannot infer the receiver type of 'area': callers supply conflicting types`,
+  labelled `called with `Circle` here` and `called with `Square` here`. When the
+  receiver is only part of the argument (`Option::Some circle` matched by
+  `Option::Some shape => shape.area!`), the label reads
+  `this argument supplies `Circle``.
+- A receiver that is the result of calling a parameter (`make!.area!`,
+  `(f x).area!`, or through a local: `inner = make!` then `inner!.area!`) is
+  caller-seeded from what the callers' arguments return. Callables that capture
+  different values but return one type agree. Callers whose callables return
+  incompatible types get the conflicting-callers diagnostic, each argument
+  labelled `this argument returns `Circle`` (`calling this argument twice
+  returns ...` through a local).
+- A field or tuple-index receiver stays caller-seeded, so conflicting callers
+  there are reported at the disagreeing call (`argument to 'area_of' does not
+  match its inferred parameter type`), with a label at the first call that fixed
+  the parameter type: `parameter type `(Circle, I64)` comes from this call`.
 - Undetermined-receiver errors (including the strict pass's "receiver remains
   unresolved" errors) are consequences. The strict pass holds them back, keeps
   checking the remaining components, and reports a definite failure found
@@ -108,10 +125,6 @@ Implemented:
   (`parse = content -> content.split "\n"`), nothing is definitely wrong yet,
   and the receiver error is reported.
 
-Not implemented: a dedicated conflicting-callers message naming both call
-sites. Caller propagation does not currently keep which call sites tried to fix
-a receiver.
-
 ## Implementation
 
 1. `deferred_method.rs`, `dot.rs`: the by-name branches are gone;
@@ -123,13 +136,26 @@ a receiver.
    errors back behind definite ones.
 4. `infer/solve/worklist.rs` + `impl_lookup.rs`: impossible callable bounds fail
    immediately, for concrete and partly inferred callables.
-5. Tests: `lib/tests/integration/receiver_inference.rs`.
+5. Conflicting-callers diagnostic (issue #209): `deferred_method.rs` attaches
+   the receiver variable and method to the undetermined-receiver error
+   (`ResolveError::undetermined_receiver_of`). Only when quiescence is about to
+   return such errors does `call_sites::name_conflicting_callers` run the caller
+   agreement check (`caller_conflicts`) once, with every body in place, and
+   rewrite the errors whose receiver every caller fixes with incompatible types.
+   The check walks every body, so it stays off the success path; caller
+   propagation still runs it lazily, only when a callee has shared variables.
+   `check_monomorphic_call_arguments` labels the call that fixed a parameter type.
+6. Callable outputs (issue #209): `type_vars::receiver_signature_vars` counts
+   the outputs of callable bounds on signature variables (`R` in
+   `make: FnOnce (), R`, transitively) as signature variables, so a receiver
+   there is caller-seeded. `propagate_call.rs` visits those outputs in turn when
+   it refreshes callable bounds from a caller's argument, and
+   `call_sites::caller_conflicts` checks callers agree on them, from what each
+   argument returns (`Via::Returned`).
+7. Tests: `rock-codegen-llvm/tests/integration/receiver_inference.rs`.
 
 ## Open questions
 
-- Conflicting-callers diagnostic: record the call sites caller propagation
-  (`propagate_function_instances_for_owners_with_progress`) unifies into a
-  receiver, so the error can name both.
 - Chained undecided calls (`x.foo!.bar!`) and undecided receivers inside
   closures: add tests.
 

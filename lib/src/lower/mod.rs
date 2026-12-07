@@ -33,6 +33,7 @@ pub mod r#types;
 pub mod types_helpers;
 
 pub use error::{ResolveError, ResolveErrorKind};
+pub(crate) use error::UnfixedReceiver;
 pub use exports::{collect_exports, path_names, seg_name};
 
 use std::collections::{BTreeSet, HashMap, HashSet};

@@ -132,21 +132,33 @@ pub(super) fn propagate_call_instance(
             // A caller can be lowered before this body's callable predicates
             // exist. Refresh them using this instance's substitutions, never
             // by specializing the declaration's callback to one caller.
-            let callback_instances = instance_bindings.clone();
-            for (source_id, instance) in callback_instances {
+            // A callback's output can itself be called (`inner = make!` then
+            // `inner!`), so the outputs bound here are visited in turn, with the
+            // span of the argument they come from.
+            let mut pending = instance_bindings
+                .iter()
+                .map(|(id, instance)| (*id, instance.clone(), None))
+                .collect::<Vec<_>>();
+            let mut visited = HashSet::new();
+            while let Some((source_id, instance, parent_span)) = pending.pop() {
+                if !visited.insert(source_id) {
+                    continue;
+                }
                 // Point an unsatisfied callable bound at the argument passing it.
-                let bound_span = source_params
-                    .iter()
-                    .position(|param| {
-                        let mut param = hir.engine.resolve(param);
-                        while let Type::Reference { inner, .. } = param {
-                            param = *inner;
-                        }
-                        param == Type::TypeVar(source_id)
-                    })
-                    .and_then(|index| args.get(index))
-                    .map(|arg| arg.span.clone())
-                    .unwrap_or_else(|| callee.span.clone());
+                let bound_span = parent_span.unwrap_or_else(|| {
+                    source_params
+                        .iter()
+                        .position(|param| {
+                            let mut param = hir.engine.resolve(param);
+                            while let Type::Reference { inner, .. } = param {
+                                param = *inner;
+                            }
+                            param == Type::TypeVar(source_id)
+                        })
+                        .and_then(|index| args.get(index))
+                        .map(|arg| arg.span.clone())
+                        .unwrap_or_else(|| callee.span.clone())
+                });
                 let native = hir.engine.resolve(&instance);
                 let mut native_type = &native;
                 while let Type::Reference { inner, .. } = native_type {
@@ -205,6 +217,11 @@ pub(super) fn propagate_call_instance(
                             bound_span.clone(),
                             "inferred callable argument",
                         );
+                    }
+                }
+                for output in super::type_vars::callable_outputs(hir, source_id) {
+                    if let Some(output_instance) = instance_bindings.get(&output) {
+                        pending.push((output, output_instance.clone(), Some(bound_span.clone())));
                     }
                 }
             }

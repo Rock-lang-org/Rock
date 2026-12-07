@@ -64,7 +64,7 @@ impl Square
     @area = -> self.s
 "#;
 
-fn compile_messages(source: &str) -> Vec<String> {
+fn compile_diagnostics(source: &str) -> Vec<rock_lib::diagnostic::Diagnostic> {
     let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
     let dir = test_temp_dir(id);
     std::fs::create_dir_all(&dir).unwrap();
@@ -72,11 +72,51 @@ fn compile_messages(source: &str) -> Vec<String> {
     std::fs::write(&entry, source).unwrap();
     let result = rock_codegen_llvm::compile(&test_config(entry, dir.clone()));
     let _ = std::fs::remove_dir_all(&dir);
-    let diagnostics = result.expect_err("expected compilation to fail");
+    result.expect_err("expected compilation to fail").0
+}
+
+fn compile_messages(source: &str) -> Vec<String> {
+    compile_diagnostics(source)
+        .into_iter()
+        .map(|diagnostic| diagnostic.message)
+        .collect()
+}
+
+/// The diagnostic whose message contains `message`.
+fn find_diagnostic<'a>(
+    diagnostics: &'a [rock_lib::diagnostic::Diagnostic],
+    message: &str,
+) -> &'a rock_lib::diagnostic::Diagnostic {
     diagnostics
-        .0
         .iter()
-        .map(|diagnostic| diagnostic.message.clone())
+        .find(|diagnostic| diagnostic.message.contains(message))
+        .unwrap_or_else(|| {
+            panic!(
+                "expected a diagnostic containing {message:?}, got {:?}",
+                diagnostics
+                    .iter()
+                    .map(|diagnostic| &diagnostic.message)
+                    .collect::<Vec<_>>()
+            )
+        })
+}
+
+/// The secondary labels of `diagnostic`, each with the source text it spans.
+fn spanned_labels(diagnostic: &rock_lib::diagnostic::Diagnostic) -> Vec<(String, String)> {
+    let text = &diagnostic
+        .source
+        .as_ref()
+        .expect("diagnostic carries its source")
+        .text;
+    diagnostic
+        .secondary
+        .iter()
+        .map(|label| {
+            (
+                label.message.clone(),
+                text[label.span.start..label.span.end].to_string(),
+            )
+        })
         .collect()
 }
 
@@ -132,9 +172,8 @@ main = !-> ()
 
 #[test]
 fn test_receiver_used_with_two_types_is_reported() {
-    compile_should_fail(
-        &format!(
-            "{SHAPES}
+    let source = format!(
+        "{SHAPES}
 area_of = shape -> shape.area!
 
 main = !->
@@ -145,9 +184,318 @@ main = !->
     (area_of circle).println!
     (area_of square).println!
 "
-        ),
-        "cannot infer the receiver type of 'area'",
     );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    // Each conflicting call site is named, with the argument and its type.
+    assert_eq!(
+        spanned_labels(diagnostic),
+        [
+            (
+                "called with `Circle` here".to_string(),
+                "circle".to_string()
+            ),
+            (
+                "called with `Square` here".to_string(),
+                "square".to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_receiver_nested_in_conflicting_arguments_is_reported() {
+    let source = format!(
+        "{SHAPES}
+area_of = option ->
+    match option
+        Option::Some shape => shape.area!
+        Option::None => 0
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (Option::Some circle)).println!
+    (area_of (Option::Some square)).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    // The receiver is only part of each argument, so the labels do not claim
+    // the argument itself has that type.
+    let labels = spanned_labels(diagnostic)
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        [
+            "this argument supplies `Circle`",
+            "this argument supplies `Square`"
+        ]
+    );
+}
+
+#[test]
+fn test_receiver_returned_by_conflicting_closures_is_reported() {
+    let source = format!(
+        "{SHAPES}
+area_of = make -> make!.area!
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (-> circle)).println!
+    (area_of (-> square)).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    // The receiver is what each argument returns when called.
+    let labels = spanned_labels(diagnostic)
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        [
+            "this argument returns `Circle`",
+            "this argument returns `Square`"
+        ]
+    );
+}
+
+#[test]
+fn test_receiver_returned_by_conflicting_functions_is_reported() {
+    let source = format!(
+        "{SHAPES}
+apply = f, x -> (f x).area!
+
+circle_of: I64 -> Circle
+circle_of = n -> Circle
+    r: n
+
+square_of: I64 -> Square
+square_of = n -> Square
+    s: n
+
+main = !->
+    (apply circle_of, 3).println!
+    (apply square_of, 4).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    assert_eq!(
+        spanned_labels(diagnostic),
+        [
+            (
+                "this argument returns `Circle`".to_string(),
+                "circle_of".to_string()
+            ),
+            (
+                "this argument returns `Square`".to_string(),
+                "square_of".to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_closures_returning_one_type_fix_the_receiver() {
+    // The closures capture different values, so their types differ, but both
+    // return a Circle: the callers agree on the receiver.
+    let output = compile_and_run(&format!(
+        "{SHAPES}
+area_of = make -> make!.area!
+
+main = !->
+    small = Circle
+        r: 3
+    large = Circle
+        r: 4
+    (area_of (-> small)).println!
+    (area_of (-> large)).println!
+"
+    ));
+    assert_eq!(output, "3\n4\n");
+}
+
+#[test]
+fn test_single_caller_fixes_receiver_returned_by_its_callable() {
+    let output = compile_and_run(&format!(
+        "{SHAPES}
+apply = f, x -> (f x).area!
+
+circle_of: I64 -> Circle
+circle_of = n -> Circle
+    r: n
+
+main = !->
+    (apply circle_of, 3).println!
+"
+    ));
+    assert_eq!(output, "3\n");
+}
+
+#[test]
+fn test_callers_fix_receiver_through_a_called_local() {
+    let output = compile_and_run(&format!(
+        "{SHAPES}
+area_of = make ->
+    inner = make!
+    inner!.area!
+
+main = !->
+    small = Circle
+        r: 3
+    large = Circle
+        r: 5
+    (area_of (-> (-> small))).println!
+    (area_of (-> (-> large))).println!
+"
+    ));
+    assert_eq!(output, "3\n5\n");
+}
+
+#[test]
+fn test_callers_fix_receiver_through_chained_calls() {
+    let output = compile_and_run(&format!(
+        "{SHAPES}
+area_of = make -> make!!.area!
+area_of_grouped = make -> (make!)!.area!
+
+main = !->
+    small = Circle
+        r: 3
+    large = Circle
+        r: 5
+    (area_of (-> (-> small))).println!
+    (area_of_grouped (-> (-> large))).println!
+"
+    ));
+    assert_eq!(output, "3\n5\n");
+}
+
+#[test]
+fn test_receiver_returned_through_chained_calls_is_reported() {
+    let source = format!(
+        "{SHAPES}
+area_of = make -> make!!.area!
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (-> (-> circle))).println!
+    (area_of (-> (-> square))).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    let labels = spanned_labels(diagnostic)
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        [
+            "calling this argument twice returns `Circle`",
+            "calling this argument twice returns `Square`"
+        ]
+    );
+}
+
+#[test]
+fn test_receiver_returned_through_a_called_local_is_reported() {
+    let source = format!(
+        "{SHAPES}
+area_of = make ->
+    inner = make!
+    inner!.area!
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (-> (-> circle))).println!
+    (area_of (-> (-> square))).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    let labels = spanned_labels(diagnostic)
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        [
+            "calling this argument twice returns `Circle`",
+            "calling this argument twice returns `Square`"
+        ]
+    );
+}
+
+#[test]
+fn test_conflicting_field_receiver_names_the_fixing_call() {
+    let source = format!(
+        "{SHAPES}
+area_of = pair -> pair.0.area!
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (circle, 1)).println!
+    (area_of (square, 1)).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "argument to 'area_of' does not match its inferred parameter type",
+    );
+    let text = &diagnostic.source.as_ref().unwrap().text;
+    let primary = diagnostic.primary.as_ref().expect("primary label");
+    assert!(
+        text[primary.span.start..].starts_with("square"),
+        "{:?}",
+        &text[primary.span.start..primary.span.end]
+    );
+    // The call that fixed the parameter type is named too.
+    let labels = spanned_labels(diagnostic);
+    assert_eq!(labels.len(), 1, "{labels:?}");
+    assert_eq!(
+        labels[0].0,
+        "parameter type `(Circle, I64)` comes from this call"
+    );
+    assert!(labels[0].1.starts_with("circle"), "{labels:?}");
 }
 
 #[test]

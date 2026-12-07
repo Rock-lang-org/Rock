@@ -219,6 +219,8 @@ main = !->
 
 The postfix `!` calls a function or method with no explicit arguments. A
 method uses a value receiver and a type-associated function uses `::`.
+Each further `!` calls the previous call's result: `make!!` calls `make`, then
+calls the function it returned, the same as `(make!)!`.
 
 ## Structs and enums
 

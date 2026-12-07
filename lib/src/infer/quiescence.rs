@@ -570,6 +570,7 @@ pub(super) fn drive_inference_to_quiescence(
                 &generalizable,
             ));
         }
+        authority::name_conflicting_callers(hir, &mut undetermined_receivers);
         return Err(undetermined_receivers);
     }
 

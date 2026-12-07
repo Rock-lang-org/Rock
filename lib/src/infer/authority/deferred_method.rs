@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::hir::{HirExpr, HirExprKind};
-use crate::lower::ResolveError;
+use crate::lower::{ResolveError, UnfixedReceiver};
 use crate::selection::{type_pattern_matches, ReceiverAdjustment, SelectedMethod, SelectedOrigin};
 use crate::types::{GenericParamId, TraitBound, Type};
 
@@ -359,14 +359,20 @@ impl MethodAuthorityContext<'_> {
                         }
                     }
                 }
-                if matches!(self.resolved_type(&receiver.ty), Type::TypeVar(_)) {
-                    errors.push(ResolveError::undetermined_receiver(
+                if let Type::TypeVar(id) = self.resolved_type(&receiver.ty) {
+                    // Quiescence later names callers that fix this receiver with
+                    // conflicting types, if any (issue #209).
+                    errors.push(ResolveError::undetermined_receiver_of(
                         format!(
                             "cannot infer the receiver type of '{}': no caller fixes it; \
                              add a type annotation",
                             method_name
                         ),
                         receiver.span.clone(),
+                        UnfixedReceiver {
+                            var: id,
+                            method: method_name.to_string(),
+                        },
                     ));
                 } else {
                     errors.push(ResolveError::with_span(

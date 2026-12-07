@@ -280,6 +280,16 @@ impl<'src> Lexer<'src> {
             }
         }
 
+        // Postfix `!` calls chain: `make!!` is `make!` called again, not the
+        // operator `!!`. Only a run of `!` stuck to the end of an operand splits;
+        // prefix `!!x` and runs like `!=` keep their operator.
+        if end - start > 1 && self.input[start..end].bytes().all(|byte| byte == b'!') && {
+            let prev = self.prev_char();
+            Self::is_name_char(prev) || matches!(prev, ')' | ']' | '!')
+        } {
+            end = start + 1;
+        }
+
         if self.input[start..end] == *"=" {
             self.token(TokenType::Equal, 1)
         } else if self.input.len() > 2 && self.input[0..2] == *". " {
