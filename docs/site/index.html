@@ -1255,26 +1255,37 @@ $ rock run --release -- 7</code></pre></div>
 
     // Build the full program once, with every character wrapped in a span so
     // the panel keeps its final size from the first paint while we reveal
-    // characters one by one. Returns a flat list of character spans in order.
+    // characters one by one. Token colours are preserved: each character span
+    // is rebuilt inside a clone of its original token element, so it inherits
+    // the token's colour. Returns a flat list of character spans in order.
+    function wrapNode(source, target, chars) {
+        for (var i = 0; i < source.childNodes.length; i++) {
+            var node = source.childNodes[i];
+            if (node.nodeType === 3) { // text node: one span per character
+                var text = node.nodeValue;
+                for (var j = 0; j < text.length; j++) {
+                    var span = document.createElement("span");
+                    span.className = "ch";
+                    span.textContent = text[j];
+                    target.appendChild(span);
+                    chars.push(span);
+                }
+            } else { // element: clone its tag and classes, recurse
+                var el = document.createElement(node.tagName.toLowerCase());
+                if (node.className) el.className = node.className;
+                wrapNode(node, el, chars);
+                target.appendChild(el);
+            }
+        }
+    }
+
     function buildCharGrid() {
         var chars = [];
         program.forEach(function (line, lineIndex) {
             var container = document.createElement("div");
             container.innerHTML = line.html;
-            // Walk the rendered nodes, wrapping each text character in a span.
-            var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
-            var node;
             var lineFragment = document.createDocumentFragment();
-            while ((node = walker.nextNode())) {
-                var text = node.nodeValue;
-                for (var i = 0; i < text.length; i++) {
-                    var span = document.createElement("span");
-                    span.className = "ch";
-                    span.textContent = text[i];
-                    lineFragment.appendChild(span);
-                    chars.push(span);
-                }
-            }
+            wrapNode(container, lineFragment, chars);
             // Keep line structure: append a newline after each line's content.
             if (lineIndex < program.length - 1) {
                 lineFragment.appendChild(document.createTextNode("\n"));
