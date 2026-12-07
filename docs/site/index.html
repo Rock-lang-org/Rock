@@ -1160,8 +1160,8 @@ $ rock run --release -- 7</code></pre></div>
     /* ---------- Animated background: drifting amber rock shards ---------- */
 
     var canvas = document.getElementById("bg-canvas");
-    if (canvas) {
-        var ctx = canvas.getContext("2d");
+    var ctx = canvas && canvas.getContext ? canvas.getContext("2d") : null;
+    if (ctx) {
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
         var w = 0, h = 0;
         var shards = [];
@@ -1320,10 +1320,10 @@ $ rock run --release -- 7</code></pre></div>
             var ch = chars[index];
             ch.classList.add("on");
             // Keep the caret right after the most recently revealed character.
-            if (heroCaret && ch.nextSibling) {
-                heroCode.insertBefore(heroCaret, ch.nextSibling);
-            } else if (heroCaret) {
-                heroCode.appendChild(heroCaret);
+            // The character lives inside a token span, so insert relative to
+            // its own parent — heroCode.insertBefore would throw here.
+            if (heroCaret) {
+                ch.parentNode.insertBefore(heroCaret, ch.nextSibling);
             }
             index++;
             // Slightly longer pause at line ends for a natural rhythm.
