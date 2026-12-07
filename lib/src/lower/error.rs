@@ -30,9 +30,6 @@ pub struct ResolveError {
 pub(crate) struct UnfixedReceiver {
     pub var: crate::ids::TypeVarId,
     pub method: String,
-    /// The receiver is the result of `calls` calls of a value whose type is
-    /// the variable `base` (`make!.area!`): `(base, calls)`.
-    pub called: Option<(crate::ids::TypeVarId, usize)>,
 }
 
 #[derive(Debug, Clone)]

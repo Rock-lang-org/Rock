@@ -134,6 +134,52 @@ pub(super) fn collect_block_type_vars(
     }
 }
 
+/// The output variables of the callable bounds on `var` (`R` for
+/// `make: FnOnce (), R`).
+pub(super) fn callable_outputs(
+    hir: &PartialHir,
+    var: crate::ids::TypeVarId,
+) -> Vec<crate::ids::TypeVarId> {
+    let Type::TypeVar(var) = hir.engine.resolve(&Type::TypeVar(var)) else {
+        return Vec::new();
+    };
+    let mut outputs = Vec::new();
+    for bound in hir.engine.get_bounds(var) {
+        if bound.type_args.len() != 2
+            || !hir
+                .language_items
+                .callable_protocols()
+                .any(|(_, id, _)| id == bound.trait_id)
+        {
+            continue;
+        }
+        if let Type::TypeVar(output) = hir.engine.resolve(&bound.type_args[1]) {
+            if !outputs.contains(&output) {
+                outputs.push(output);
+            }
+        }
+    }
+    outputs
+}
+
+/// `vars` plus, transitively, the outputs of their callable bounds: calling a
+/// parameter (`make!`, or `inner = make!` then `inner!`) yields a value whose
+/// type the callers fix through what their arguments return.
+fn with_callable_outputs(
+    hir: &PartialHir,
+    mut vars: HashSet<crate::ids::TypeVarId>,
+) -> HashSet<crate::ids::TypeVarId> {
+    let mut pending = vars.iter().copied().collect::<Vec<_>>();
+    while let Some(var) = pending.pop() {
+        for output in callable_outputs(hir, var) {
+            if vars.insert(output) {
+                pending.push(output);
+            }
+        }
+    }
+    vars
+}
+
 fn signature_vars(hir: &PartialHir, function: &HirFunction) -> HashSet<crate::ids::TypeVarId> {
     let mut vars = HashSet::new();
     for ty in function
@@ -165,7 +211,7 @@ fn receiver_signature_vars_from(
     function: &HirFunction,
     visiting: &mut HashSet<crate::ids::DefId>,
 ) -> HashSet<crate::ids::TypeVarId> {
-    let signature = signature_vars(hir, function);
+    let signature = with_callable_outputs(hir, signature_vars(hir, function));
     let mut authority_vars = HashSet::new();
     collect_unresolved_authority_vars(&function.body, &hir.engine, &mut authority_vars);
     let mut result: HashSet<_> = signature.intersection(&authority_vars).copied().collect();

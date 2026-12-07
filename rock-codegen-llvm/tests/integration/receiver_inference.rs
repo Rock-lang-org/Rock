@@ -318,10 +318,10 @@ main = !->
 }
 
 #[test]
-fn test_closures_returning_one_type_are_not_reported_as_conflicting() {
+fn test_closures_returning_one_type_fix_the_receiver() {
     // The closures capture different values, so their types differ, but both
-    // return a Circle: that is not a receiver conflict.
-    let source = format!(
+    // return a Circle: the callers agree on the receiver.
+    let output = compile_and_run(&format!(
         "{SHAPES}
 area_of = make -> make!.area!
 
@@ -333,13 +333,79 @@ main = !->
     (area_of (-> small)).println!
     (area_of (-> large)).println!
 "
+    ));
+    assert_eq!(output, "3\n4\n");
+}
+
+#[test]
+fn test_single_caller_fixes_receiver_returned_by_its_callable() {
+    let output = compile_and_run(&format!(
+        "{SHAPES}
+apply = f, x -> (f x).area!
+
+circle_of: I64 -> Circle
+circle_of = n -> Circle
+    r: n
+
+main = !->
+    (apply circle_of, 3).println!
+"
+    ));
+    assert_eq!(output, "3\n");
+}
+
+#[test]
+fn test_callers_fix_receiver_through_a_called_local() {
+    let output = compile_and_run(&format!(
+        "{SHAPES}
+area_of = make ->
+    inner = make!
+    inner!.area!
+
+main = !->
+    small = Circle
+        r: 3
+    large = Circle
+        r: 5
+    (area_of (-> (-> small))).println!
+    (area_of (-> (-> large))).println!
+"
+    ));
+    assert_eq!(output, "3\n5\n");
+}
+
+#[test]
+fn test_receiver_returned_through_a_called_local_is_reported() {
+    let source = format!(
+        "{SHAPES}
+area_of = make ->
+    inner = make!
+    inner!.area!
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (-> (-> circle))).println!
+    (area_of (-> (-> square))).println!
+"
     );
-    let messages = compile_messages(&source);
-    assert!(
-        messages
-            .iter()
-            .all(|message| !message.contains("callers supply conflicting types")),
-        "{messages:?}"
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    let labels = spanned_labels(diagnostic)
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        [
+            "calling this argument twice returns `Circle`",
+            "calling this argument twice returns `Square`"
+        ]
     );
 }
 

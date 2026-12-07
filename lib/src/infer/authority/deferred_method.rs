@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::hir::{HirExpr, HirExprKind, HirSelectedMethodTarget};
-use crate::ids::{DefId, TypeVarId};
+use crate::hir::{HirExpr, HirExprKind};
 use crate::lower::{ResolveError, UnfixedReceiver};
 use crate::selection::{type_pattern_matches, ReceiverAdjustment, SelectedMethod, SelectedOrigin};
 use crate::types::{GenericParamId, TraitBound, Type};
@@ -373,7 +372,6 @@ impl MethodAuthorityContext<'_> {
                         UnfixedReceiver {
                             var: id,
                             method: method_name.to_string(),
-                            called: self.callable_call_base(receiver),
                         },
                     ));
                 } else {
@@ -424,63 +422,5 @@ impl MethodAuthorityContext<'_> {
             ));
         }
         None
-    }
-}
-
-impl MethodAuthorityContext<'_> {
-    /// When `receiver` is the result of calling a value whose type is still a
-    /// variable (`make!` with `make: _`), that variable and how many calls
-    /// separate it from the receiver. Callers that fix the variable with
-    /// function types then fix the receiver through their return types.
-    fn callable_call_base(&self, receiver: &HirExpr) -> Option<(TypeVarId, usize)> {
-        let callable_traits = [
-            self.language_items
-                .fn_once
-                .as_ref()
-                .map(|items| items.trait_id),
-            self.language_items
-                .fn_mut
-                .as_ref()
-                .map(|items| items.trait_id),
-            self.language_items
-                .fn_trait
-                .as_ref()
-                .map(|items| items.trait_id),
-        ];
-        let is_callable_trait = |trait_id: DefId| callable_traits.contains(&Some(trait_id));
-        let mut expr = receiver;
-        let mut calls = 0;
-        loop {
-            expr = match &expr.kind {
-                HirExprKind::Call(callee, _, _) => callee,
-                HirExprKind::MethodCall(callee, _, _, _, Some(target))
-                    if match &target.target {
-                        HirSelectedMethodTarget::TraitMethod { trait_id, .. } => {
-                            is_callable_trait(*trait_id)
-                        }
-                        HirSelectedMethodTarget::ImplMethod {
-                            selected_trait: Some(member),
-                            ..
-                        } => is_callable_trait(member.trait_id),
-                        HirSelectedMethodTarget::ImplMethod { .. } => false,
-                    } =>
-                {
-                    callee
-                }
-                _ => break,
-            };
-            calls += 1;
-        }
-        if calls == 0 {
-            return None;
-        }
-        let mut ty = self.resolved_type(&expr.ty);
-        while let Type::Reference { inner, .. } = ty {
-            ty = *inner;
-        }
-        match ty {
-            Type::TypeVar(base) => Some((base, calls)),
-            _ => None,
-        }
     }
 }

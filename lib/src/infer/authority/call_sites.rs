@@ -179,9 +179,20 @@ struct CallerSite {
     ty: Type,
     /// The caller argument.
     span: Span,
-    /// The variable is the whole parameter type, so `ty` is the argument's own
-    /// type rather than a part of it.
-    whole_argument: bool,
+    /// How the argument supplies `ty`.
+    via: Via,
+}
+
+/// How a caller argument supplies the type of a signature variable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Via {
+    /// The variable is the whole parameter type: `ty` is the argument's type.
+    Whole,
+    /// `ty` is part of the argument's type (`Circle` in `Option Circle`).
+    Part,
+    /// `ty` is what calling the argument this many times returns: the variable
+    /// is the output of a callable bound (`make!` with `make: FnOnce (), R`).
+    Returned(usize),
 }
 
 /// Record the instance type each source variable takes in one caller argument,
@@ -193,7 +204,7 @@ fn match_instance(
     span: &Span,
     out: &mut HashMap<TypeVarId, Vec<CallerSite>>,
 ) {
-    match_instance_at(engine, source, instance, span, true, out);
+    match_instance_at(engine, source, instance, span, Via::Whole, out);
 }
 
 fn match_instance_at(
@@ -201,16 +212,21 @@ fn match_instance_at(
     source: &Type,
     instance: &Type,
     span: &Span,
-    whole_argument: bool,
+    via: Via,
     out: &mut HashMap<TypeVarId, Vec<CallerSite>>,
 ) {
     let source = engine.resolve(source);
     let instance = engine.resolve(instance);
+    // A part of a returned type is still what the call returns.
+    let nested = match via {
+        Via::Whole => Via::Part,
+        via => via,
+    };
     match (&source, &instance) {
         (Type::TypeVar(id), _) => out.entry(*id).or_default().push(CallerSite {
             ty: instance,
             span: span.clone(),
-            whole_argument,
+            via,
         }),
         (
             Type::Reference { inner: source, .. },
@@ -221,7 +237,7 @@ fn match_instance_at(
         | (Type::Pointer(source), Type::Pointer(instance))
         | (Type::Slice(source), Type::Slice(instance))
         | (Type::Array(source, _), Type::Array(instance, _)) => {
-            match_instance_at(engine, source, instance, span, false, out)
+            match_instance_at(engine, source, instance, span, nested, out)
         }
         (Type::Tuple(sources), Type::Tuple(instances))
         | (
@@ -237,7 +253,7 @@ fn match_instance_at(
             },
         ) => {
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance_at(engine, source, instance, span, false, out);
+                match_instance_at(engine, source, instance, span, nested, out);
             }
         }
         (
@@ -253,9 +269,9 @@ fn match_instance_at(
             },
         ) => {
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance_at(engine, source, instance, span, false, out);
+                match_instance_at(engine, source, instance, span, nested, out);
             }
-            match_instance_at(engine, source_ret, instance_ret, span, false, out);
+            match_instance_at(engine, source_ret, instance_ret, span, nested, out);
         }
         // `F A` against `Vec I64` or `Result I64, E`: like the unifier, the
         // arguments take the leading instance arguments and the constructor
@@ -279,9 +295,9 @@ fn match_instance_at(
             ) else {
                 return;
             };
-            match_instance_at(engine, constructor, &head, span, false, out);
+            match_instance_at(engine, constructor, &head, span, nested, out);
             for (source, instance) in sources.iter().zip(instances) {
-                match_instance_at(engine, source, instance, span, false, out);
+                match_instance_at(engine, source, instance, span, nested, out);
             }
         }
         _ => {}
@@ -342,6 +358,48 @@ struct CallerConflicts {
     sites: HashMap<TypeVarId, Vec<CallerSite>>,
 }
 
+/// The outputs of callable bounds on the bound variables take what each
+/// caller's argument returns (`R` in `make: FnOnce (), R` takes `Circle` from
+/// `-> circle`), transitively, so callers are checked to agree on them too.
+fn add_returned_instances(hir: &PartialHir, instances: &mut HashMap<TypeVarId, Vec<CallerSite>>) {
+    let mut pending = instances.keys().copied().collect::<Vec<_>>();
+    let mut visited = HashSet::new();
+    while let Some(var) = pending.pop() {
+        if !visited.insert(var) {
+            continue;
+        }
+        let outputs = super::type_vars::callable_outputs(hir, var);
+        if outputs.is_empty() {
+            continue;
+        }
+        let sites = instances.get(&var).cloned().unwrap_or_default();
+        for output in outputs {
+            for site in &sites {
+                let mut ty = hir.engine.resolve(&site.ty);
+                while let Type::Reference { inner, .. } = ty {
+                    ty = *inner;
+                }
+                let Type::Function { ret, .. } = ty else {
+                    continue;
+                };
+                let calls = match site.via {
+                    Via::Returned(calls) => calls + 1,
+                    Via::Whole | Via::Part => 1,
+                };
+                match_instance_at(
+                    &hir.engine,
+                    &Type::TypeVar(output),
+                    &ret,
+                    &site.span,
+                    Via::Returned(calls),
+                    instances,
+                );
+            }
+            pending.push(output);
+        }
+    }
+}
+
 /// Signature variables whose direct callers disagree or cannot yet be proved
 /// to agree. Such variables must not be seeded from a particular caller.
 pub(super) fn conflicting_caller_vars(hir: &PartialHir) -> HashSet<TypeVarId> {
@@ -373,6 +431,7 @@ fn caller_conflicts(hir: &PartialHir) -> CallerConflicts {
             for (param, (arg, span)) in function.params.iter().zip(args) {
                 match_instance(&hir.engine, &param.ty, arg, span, &mut call_instances);
             }
+            add_returned_instances(hir, &mut call_instances);
             for (var, types) in call_instances {
                 binding_calls.entry(var).or_default().insert(call_index);
                 instances.entry(var).or_default().extend(types);
@@ -435,97 +494,40 @@ pub(in crate::infer) fn name_conflicting_callers(hir: &PartialHir, errors: &mut 
     }
     let mut keys = sites.keys().copied().collect::<Vec<_>>();
     keys.sort();
-    let key_for = |var: TypeVarId| {
-        let target = hir.engine.resolve(&Type::TypeVar(var));
-        keys.iter()
-            .copied()
-            .find(|key| hir.engine.resolve(&Type::TypeVar(*key)) == target)
-    };
     for error in errors {
         let Some(receiver) = error.unfixed_receiver() else {
             continue;
         };
-        let labels = if let Some(key) = key_for(receiver.var) {
-            sites[&key]
-                .iter()
-                .map(|site| {
-                    let ty = hir.engine.display_type(&site.ty);
-                    // A type matched inside the argument is not the argument's
-                    // own type, so do not call it that.
-                    if site.whole_argument {
-                        (format!("called with `{ty}` here"), site.span.clone())
-                    } else {
-                        (format!("this argument supplies `{ty}`"), site.span.clone())
-                    }
-                })
-                .collect::<Vec<_>>()
-        } else if let Some(labels) = receiver
-            .called
-            .and_then(|(base, calls)| called_receiver_labels(hir, &sites, key_for(base)?, calls))
-        {
-            labels
-        } else {
+        let target = hir.engine.resolve(&Type::TypeVar(receiver.var));
+        let Some(key) = keys
+            .iter()
+            .find(|key| hir.engine.resolve(&Type::TypeVar(**key)) == target)
+        else {
             continue;
         };
         error.message = format!(
             "cannot infer the receiver type of '{}': callers supply conflicting types",
             receiver.method
         );
-        error.labels = labels
-            .into_iter()
-            .map(|(message, span)| crate::diagnostic::DiagnosticLabel::new(message, span))
+        error.labels = sites[key]
+            .iter()
+            .map(|site| {
+                let ty = hir.engine.display_type(&site.ty);
+                // Say how the argument supplies the type: a type matched inside
+                // the argument, or returned by calling it, is not its own type.
+                let message = match site.via {
+                    Via::Whole => format!("called with `{ty}` here"),
+                    Via::Part => format!("this argument supplies `{ty}`"),
+                    Via::Returned(1) => format!("this argument returns `{ty}`"),
+                    Via::Returned(2) => format!("calling this argument twice returns `{ty}`"),
+                    Via::Returned(calls) => {
+                        format!("calling this argument {calls} times returns `{ty}`")
+                    }
+                };
+                crate::diagnostic::DiagnosticLabel::new(message, site.span.clone())
+            })
             .collect();
     }
-}
-
-/// Labels for a receiver that is the result of calling a parameter the callers
-/// fix with function types (`make!.area!` with `area_of (-> circle)` and
-/// `area_of (-> square)`): each caller supplies the receiver through what its
-/// argument returns. `None` unless every caller's argument can be called
-/// `calls` times and the results disagree.
-fn called_receiver_labels(
-    hir: &PartialHir,
-    sites: &HashMap<TypeVarId, Vec<CallerSite>>,
-    base: TypeVarId,
-    calls: usize,
-) -> Option<Vec<(String, Span)>> {
-    let mut returned = Vec::new();
-    for site in &sites[&base] {
-        let mut ty = hir.engine.resolve(&site.ty);
-        for _ in 0..calls {
-            while let Type::Reference { inner, .. } = ty {
-                ty = *inner;
-            }
-            let Type::Function { ret, .. } = ty else {
-                return None;
-            };
-            ty = hir.engine.resolve(&ret);
-        }
-        returned.push((ty, site));
-    }
-    // The arguments may differ in what they capture yet return the same type.
-    let mut probe = hir.engine.clone_for_probe();
-    let (first, rest) = returned.split_first()?;
-    if !rest
-        .iter()
-        .any(|(ty, _)| probe.unify(&first.0, ty).is_err())
-    {
-        return None;
-    }
-    Some(
-        returned
-            .into_iter()
-            .map(|(ty, site)| {
-                let ty = hir.engine.display_type(&ty);
-                let message = if site.whole_argument && calls == 1 {
-                    format!("this argument returns `{ty}`")
-                } else {
-                    format!("this argument supplies `{ty}`")
-                };
-                (message, site.span.clone())
-            })
-            .collect(),
-    )
 }
 
 /// After inference, every direct call to a non-generic function must agree with
