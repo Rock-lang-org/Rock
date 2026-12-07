@@ -19,7 +19,7 @@ default-theme = "ayu"
 preferred-dark-theme = "ayu"
 git-repository-url = "https://github.com/Rock-lang-org/Rock"
 edit-url-template = "https://github.com/Rock-lang-org/Rock/edit/develop/docs/{path}"
-site-url = "/Rock/"
+site-url = "/Rock/book/"
 additional-css = ["theme/rock.css"]
 
 [output.html.fold]

@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rock — functional style, explicit ownership, native code</title>
+<meta name="description" content="Rock is a statically typed, expression-oriented language with significant indentation: algebraic data types, pattern matching, traits, ownership and borrowing, first-class functions, and user-defined operators, compiled to native code through LLVM.">
+<meta name="theme-color" content="#0f141a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rock">
+<meta property="og:description" content="A native language with a functional style and explicit ownership.">
+<meta property="og:url" content="https://rock-lang-org.github.io/Rock/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f59e0b'/%3E%3Cpath d='M9 24 L16 8 L23 24 Z' fill='%23201404'/%3E%3C/svg%3E">
+<style>
+:root {
+    --bg: hsl(210, 25%, 8%);
+    --surface: #14191f;
+    --border: #262f3b;
+    --fg: #c5c5c5;
+    --heading: #e6e1cf;
+    --muted: #98a1b0;
+    --accent: #f59e0b;
+    --accent-bright: #ffb454;
+    --accent-ink: #201404;
+    --code-bg: #211e24;
+    --code-border: #48404e;
+    --code-fg: #f1e7db;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 1.25rem; }
+
+a {
+    color: var(--accent-bright);
+    text-decoration-color: rgba(245, 158, 11, 0.45);
+    text-underline-offset: 2px;
+}
+
+a:hover { color: var(--accent); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+h1, h2, h3 { color: var(--heading); letter-spacing: -0.018em; line-height: 1.25; }
+
+h2 {
+    font-size: 1.55rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.35em;
+    margin: 0 0 1.3rem;
+}
+
+p code,
+.card code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    color: var(--accent-bright);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+    padding: 0.08em 0.35em;
+}
+
+/* Header */
+
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(15, 20, 26, 0.92);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(6px);
+}
+
+.header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    flex-wrap: wrap;
+    min-height: 3.4rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+}
+
+.wordmark {
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: 0.01em;
+    color: var(--heading);
+    text-decoration: none;
+}
+
+.wordmark:hover { color: var(--accent-bright); }
+
+.site-header nav { display: flex; gap: 1.15rem; flex-wrap: wrap; }
+
+.site-header nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.95rem;
+}
+
+.site-header nav a:hover { color: var(--accent-bright); }
+
+/* Header + code example block */
+
+.hero { padding: 4rem 0 2.5rem; text-align: center; }
+
+.hero h1 {
+    font-size: clamp(3rem, 7vw, 4.2rem);
+    font-weight: 800;
+    margin: 0 0 0.9rem;
+}
+
+.hero .rule {
+    width: 64px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--accent);
+    margin: 0 auto 1.4rem;
+}
+
+.tagline {
+    font-size: clamp(1.15rem, 2.4vw, 1.35rem);
+    font-weight: 500;
+    color: var(--heading);
+    max-width: 44ch;
+    margin: 0 auto 0.9rem;
+}
+
+.lede { max-width: 62ch; margin: 0 auto 1.8rem; }
+
+.cta-row {
+    display: flex;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+}
+
+.hero .cta-row { justify-content: center; }
+
+.btn {
+    display: inline-block;
+    padding: 0.65em 1.35em;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--heading);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.btn:hover { border-color: var(--accent); color: var(--accent-bright); }
+
+.btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.btn-primary:hover {
+    background: var(--accent-bright);
+    border-color: var(--accent-bright);
+    color: var(--accent-ink);
+}
+
+.code-panel {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 10px;
+    padding: 1.2rem 1.4rem;
+    overflow-x: auto;
+    text-align: left;
+}
+
+.code-panel pre { margin: 0; }
+
+.code-panel code {
+    font-family: var(--mono);
+    font-size: 0.86rem;
+    line-height: 1.7;
+    color: var(--code-fg);
+    font-variant-ligatures: none;
+    white-space: pre;
+}
+
+.code-caption { color: var(--muted); font-size: 0.92rem; margin: 0.9rem 0 0; text-align: left; }
+
+.hero-code { max-width: 780px; margin: 2.5rem auto 0; }
+
+/* The same token palette the book uses on its dark themes. */
+.keyword { color: #ff887a; }
+.type { color: #ffd070; }
+.function { color: #ffb78f; }
+.property { color: #79dda5; }
+.variable { color: var(--code-fg); }
+.variable.parameter { color: #79dda5; }
+.operator { color: #efbd81; }
+.operator.assignment { color: #bba7ff; }
+.operator.arrow { color: #67d9e8; }
+.punctuation { color: #b3bcca; }
+.punctuation.special { color: #ff8ac5; }
+.string { color: #b5df79; }
+.constant.variant { color: #9daeff; }
+.variable.builtin { color: #ff8ac5; }
+.punctuation.annotation { color: #d6c49a; }
+.function.builtin,
+.function.macro,
+.attribute { color: #eea1ed; }
+.module { color: #74d4cf; }
+
+/* Sections */
+
+.section { padding: 2.25rem 0; }
+
+.section-lede { max-width: 78ch; font-size: 1.03rem; margin: -0.3rem 0 1.6rem; }
+
+.section-outro { max-width: 78ch; color: var(--muted); font-size: 0.95rem; margin: 1.6rem 0 0; }
+
+.section-hint { color: var(--muted); font-size: 0.92rem; margin: -0.6rem 0 1.4rem; }
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1rem;
+}
+
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.3rem 1.4rem;
+}
+
+.card h3 { margin: 0 0 0.55rem; font-size: 1.08rem; }
+
+.card h3::before {
+    content: "";
+    display: inline-block;
+    width: 0.55em;
+    height: 0.55em;
+    border-radius: 2px;
+    background: var(--accent);
+    margin-right: 0.55em;
+}
+
+.card p { margin: 0; font-size: 0.97rem; }
+
+/* Install */
+
+.install-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.4rem;
+}
+
+.install-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem 1.3rem;
+}
+
+.install-card h3 { margin: 0 0 0.75rem; font-size: 1.02rem; }
+
+.install-card > p { margin: 0; font-size: 0.92rem; color: var(--muted); }
+
+.install-cmd {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 10px;
+    padding: 0.85rem 1.1rem;
+    margin: 0 0 0.85rem;
+}
+
+.install-cmd code {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: var(--code-fg);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.install-links { margin-top: 1.3rem; color: var(--muted); font-size: 0.95rem; }
+
+/* Book band */
+
+.book-band p { max-width: 72ch; }
+
+.book-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.7rem;
+    list-style: none;
+    padding: 0;
+    margin: 1.7rem 0 0;
+}
+
+.book-links a {
+    display: block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1.05rem;
+    text-decoration: none;
+}
+
+.book-links a:hover { border-color: var(--accent); }
+
+.book-links .kicker {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    margin-bottom: 0.15rem;
+}
+
+.book-links .name { color: var(--heading); font-weight: 600; font-size: 0.97rem; }
+
+/* At a glance: exclusive feature tabs. One hidden radio per bubble; the
+   checked radio highlights its bubble and reveals its panel below. Radio
+   groups keep focus on the checked item, so the highlight doubles as the
+   focus indicator — no JavaScript required. */
+
+.feature-tabs { position: relative; }
+
+.feature-tabs > input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.chips label {
+    padding: 0.4em 1.05em;
+    font-size: 0.88rem;
+    color: #b9c0cb;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.chips label:hover { color: var(--accent-bright); }
+
+#feat-1:checked ~ .chips label[for="feat-1"],
+#feat-2:checked ~ .chips label[for="feat-2"],
+#feat-3:checked ~ .chips label[for="feat-3"],
+#feat-4:checked ~ .chips label[for="feat-4"],
+#feat-5:checked ~ .chips label[for="feat-5"],
+#feat-6:checked ~ .chips label[for="feat-6"],
+#feat-7:checked ~ .chips label[for="feat-7"],
+#feat-8:checked ~ .chips label[for="feat-8"],
+#feat-9:checked ~ .chips label[for="feat-9"],
+#feat-10:checked ~ .chips label[for="feat-10"],
+#feat-11:checked ~ .chips label[for="feat-11"],
+#feat-12:checked ~ .chips label[for="feat-12"] {
+    border-color: rgba(245, 158, 11, 0.55);
+    color: var(--accent-bright);
+}
+
+.feature-panels { margin-top: 1.2rem; }
+
+.feature-panel {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem 1.3rem;
+}
+
+.feature-panel p { margin: 0 0 1rem; font-size: 0.97rem; }
+
+#feat-1:checked ~ .feature-panels #panel-1,
+#feat-2:checked ~ .feature-panels #panel-2,
+#feat-3:checked ~ .feature-panels #panel-3,
+#feat-4:checked ~ .feature-panels #panel-4,
+#feat-5:checked ~ .feature-panels #panel-5,
+#feat-6:checked ~ .feature-panels #panel-6,
+#feat-7:checked ~ .feature-panels #panel-7,
+#feat-8:checked ~ .feature-panels #panel-8,
+#feat-9:checked ~ .feature-panels #panel-9,
+#feat-10:checked ~ .feature-panels #panel-10,
+#feat-11:checked ~ .feature-panels #panel-11,
+#feat-12:checked ~ .feature-panels #panel-12 {
+    display: block;
+}
+
+/* Footer */
+
+.site-footer {
+    border-top: 1px solid var(--border);
+    margin-top: 3rem;
+    padding: 2rem 0 2.5rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+.footer-inner { display: flex; flex-direction: column; gap: 0.9rem; }
+
+.site-footer nav { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+
+.site-footer nav a { color: var(--muted); text-decoration: none; }
+
+.site-footer nav a:hover { color: var(--accent-bright); }
+
+.site-footer p { margin: 0; }
+
+@media (max-width: 600px) {
+    .hero { padding-top: 3rem; }
+    .code-panel { padding: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+    <div class="wrap header-inner">
+        <a class="wordmark" href="./">Rock</a>
+        <nav aria-label="Site">
+            <a href="#install">Install</a>
+            <a href="book/">Book</a>
+            <a href="#philosophy">Philosophy</a>
+            <a href="https://github.com/Rock-lang-org/Rock">GitHub</a>
+            <a href="https://discord.gg/f6skPNB96J">Discord</a>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <section class="hero wrap" aria-label="Introduction and example program">
+        <h1>Rock</h1>
+        <div class="rule" aria-hidden="true"></div>
+        <p class="tagline">A native language with a functional style and explicit ownership.</p>
+        <p class="lede">
+            Rock is a statically typed, expression-oriented language with significant
+            indentation. It combines algebraic data types, pattern matching, traits,
+            ownership and borrowing, first-class functions, and user-defined operators —
+            with native code generation through LLVM.
+        </p>
+        <div class="cta-row">
+            <a class="btn btn-primary" href="book/">Read the Book</a>
+            <a class="btn" href="#install">Install Rock</a>
+            <a class="btn" href="https://github.com/Rock-lang-org/Rock">GitHub</a>
+        </div>
+        <div class="hero-code">
+            <div class="code-panel"><pre><code><span class="keyword">enum</span> <span class="type">Greeting</span>
+    <span class="constant variant">Hello</span> <span class="operator">&amp;</span><span class="type">Str</span>
+    <span class="constant variant">Goodbye</span>
+
+<span class="function">message</span> <span class="operator assignment">=</span> <span class="variable parameter">greeting</span> <span class="operator arrow">-&gt;</span>
+    <span class="keyword">match</span> <span class="variable parameter">greeting</span>
+        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="variable">name</span> <span class="operator arrow">=&gt;</span> <span class="string">"Hello, "</span> <span class="operator">+</span> <span class="variable">name</span>
+        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Goodbye</span> <span class="operator arrow">=&gt;</span> <span class="string">"See you soon"</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="string">"Rock"</span>
+        <span class="operator">|&gt;</span> <span class="variable">message</span>
+        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span></code></pre></div>
+            <p class="code-caption">
+                A complete Rock program: an enum, a pattern-matching function, and a
+                pipeline of method calls. It prints <code>Hello, Rock</code>.
+            </p>
+        </div>
+    </section>
+
+    <section class="section wrap" id="install">
+        <h2>Install Rock</h2>
+        <p>
+            <code>rockup</code>, Rock's rustup-style toolchain manager, installs the
+            matching compiler, project command, language server, and standard library
+            together. Pick your platform; a C linker and standard system libraries are
+            required first.
+        </p>
+        <div class="install-grid">
+            <div class="install-card">
+                <h3>Linux &amp; macOS</h3>
+                <div class="install-cmd"><code>curl --proto '=https' -fsSL https://github.com/Rock-lang-org/Rock/releases/latest/download/install.sh | sh</code></div>
+                <p>
+                    x86_64 Linux (Ubuntu 24.04 / glibc 2.39 baseline) and macOS on Apple
+                    silicon and Intel. Install a linker first:
+                    <code>sudo apt install build-essential curl ca-certificates</code> on
+                    Ubuntu, or <code>xcode-select --install</code> on macOS.
+                </p>
+            </div>
+            <div class="install-card">
+                <h3>Windows</h3>
+                <div class="install-cmd"><code>&amp; ([scriptblock]::Create((irm https://github.com/Rock-lang-org/Rock/releases/latest/download/install.ps1)))</code></div>
+                <p>
+                    Windows x64. Install Visual Studio Build Tools with "Desktop
+                    development with C++" first, then run the installer and Rock from a
+                    Developer PowerShell.
+                </p>
+            </div>
+            <div class="install-card">
+                <h3>Build from source</h3>
+                <div class="install-cmd"><code>cargo build --release</code></div>
+                <p>
+                    For compiler contributors: Git, Rust/Cargo, LLVM 18 development files
+                    with static archives, and a C toolchain. The README walks through
+                    packaging the matching standard library and installing the
+                    <code>dev</code> toolchain.
+                </p>
+            </div>
+        </div>
+        <p class="install-links">
+            <a href="https://github.com/Rock-lang-org/Rock#install">Full install instructions</a>
+            ·
+            <a href="https://github.com/Rock-lang-org/Rock/releases">All releases</a>
+        </p>
+    </section>
+
+    <section class="section wrap book-band" id="book">
+        <h2>The Rock Programming Language</h2>
+        <p>
+            A practical, beginner-friendly guide to learning Rock, from your first
+            expression to generic functional abstractions and systems programming. The
+            book assumes that you have programmed before — when Rock uses an unfamiliar
+            idea, it introduces the motivation before the syntax.
+        </p>
+        <div class="cta-row" style="margin-top: 1.4rem;">
+            <a class="btn btn-primary" href="book/">Read the Book</a>
+        </div>
+        <ul class="book-links">
+            <li>
+                <a href="book/getting-started/hello-rock.html">
+                    <span class="kicker">Getting started</span>
+                    <span class="name">Hello, Rock!</span>
+                </a>
+            </li>
+            <li>
+                <a href="book/language/ownership.html">
+                    <span class="kicker">Ownership and abstraction</span>
+                    <span class="name">Ownership and Moves</span>
+                </a>
+            </li>
+            <li>
+                <a href="book/functional/higher-kinded-types.html">
+                    <span class="kicker">Functional Rock</span>
+                    <span class="name">Higher-Kinded Types</span>
+                </a>
+            </li>
+            <li>
+                <a href="book/std/http.html">
+                    <span class="kicker">Practical project</span>
+                    <span class="name">Building an HTTP Server</span>
+                </a>
+            </li>
+            <li>
+                <a href="book/reference/limitations.html">
+                    <span class="kicker">Reference</span>
+                    <span class="name">Current Limitations</span>
+                </a>
+            </li>
+        </ul>
+    </section>
+
+    <section class="section wrap" id="philosophy">
+        <h2>Philosophy</h2>
+        <p class="section-lede">
+            Rock is designed around a simple conviction: powerful programs should be easy
+            to read, and nothing important should hide behind syntax. The language makes
+            its machinery explicit — how blocks are formed, who owns each value, and
+            where every operator comes from — so a program can tell you what it does
+            while its types tell you what it can do.
+        </p>
+        <div class="cards">
+            <div class="card">
+                <h3>Powerful programs, easy to read</h3>
+                <p>
+                    Rock embraces a rich syntax while keeping structure visible and
+                    understandable. Indentation forms blocks, blocks are expressions whose
+                    last line is the value, and a program reads from top to bottom. The
+                    syntax takes inspiration from LiveScript, Haskell, and Rust — you do
+                    not need to know any of them.
+                </p>
+            </div>
+            <div class="card">
+                <h3>Ownership you can see</h3>
+                <p>
+                    There is no garbage collector and no hidden copying. Moves, borrows,
+                    and receiver contracts — <code>@</code>, <code>^@</code>, and
+                    <code>~@</code> — state who owns a value and who may use it, and owned
+                    values are cleaned up deterministically through <code>Drop</code>.
+                </p>
+            </div>
+            <div class="card">
+                <h3>Nothing hides behind an operator</h3>
+                <p>
+                    Operators are ordinary library functions with declared precedence,
+                    supplied by the program and its explicit dependencies.
+                    <code>println!</code> is a trait method rather than a special
+                    statement, and <code>do</code> notation is sugar over
+                    <code>bind</code>.
+                </p>
+            </div>
+            <div class="card">
+                <h3>One language at every level</h3>
+                <p>
+                    The same foundations carry you from <code>add 20, 22</code> to traits,
+                    higher-kinded types, and flat <code>do</code> blocks — and on to
+                    files, TCP, threads, FFI to C, and explicit <code>unsafe</code>.
+                    Native code is generated through LLVM.
+                </p>
+            </div>
+        </div>
+        <p class="section-outro">
+            These choices shape the syntax, the standard library, and the limits the
+            compiler refuses to paper over. The book unpacks each of them with complete,
+            runnable programs — the
+            <a href="book/introduction.html">Introduction</a> is the best place to start.
+        </p>
+    </section>
+
+    <section class="section wrap" id="features" aria-label="Features at a glance">
+        <h2>At a glance</h2>
+        <p class="section-hint">Select a bubble for a description and a code example from the book.</p>
+        <div class="feature-tabs">
+            <input type="radio" name="feature" id="feat-1" checked>
+            <input type="radio" name="feature" id="feat-2">
+            <input type="radio" name="feature" id="feat-3">
+            <input type="radio" name="feature" id="feat-4">
+            <input type="radio" name="feature" id="feat-5">
+            <input type="radio" name="feature" id="feat-6">
+            <input type="radio" name="feature" id="feat-7">
+            <input type="radio" name="feature" id="feat-8">
+            <input type="radio" name="feature" id="feat-9">
+            <input type="radio" name="feature" id="feat-10">
+            <input type="radio" name="feature" id="feat-11">
+            <input type="radio" name="feature" id="feat-12">
+            <div class="chips">
+                <label for="feat-1">Statically typed with inference</label>
+                <label for="feat-2">Expression-oriented</label>
+                <label for="feat-3">Significant indentation</label>
+                <label for="feat-4">Algebraic data types</label>
+                <label for="feat-5">Pattern matching</label>
+                <label for="feat-6">Traits</label>
+                <label for="feat-7">Ownership &amp; borrowing</label>
+                <label for="feat-8">Higher-kinded types</label>
+                <label for="feat-9">User-defined operators</label>
+                <label for="feat-10">do notation</label>
+                <label for="feat-11">LLVM native code generation</label>
+                <label for="feat-12">FFI, threads &amp; unsafe</label>
+            </div>
+            <div class="feature-panels">
+                <div class="feature-panel" id="panel-1">
+                    <p>
+                        Types are checked before the program runs, and inference supplies
+                        ordinary signatures and local types. Struct fields, trait
+                        contracts, and foreign APIs still state theirs:
+                        <code>double: I64 -&gt; I64</code>.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="function">double</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span>
+<span class="function">double</span> <span class="operator assignment">=</span> <span class="variable parameter">value</span> <span class="operator arrow">-&gt;</span>
+    <span class="variable parameter">value</span> <span class="operator">*</span> <span class="number">2</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="variable">answer</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator assignment">=</span> <span class="function">double</span> <span class="number">21</span>
+    <span class="variable">answer</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-2">
+                    <p>
+                        There is no <code>return</code> and no split between statements
+                        and expressions: the final expression of a block is the block's
+                        value, so <code>if</code>, <code>match</code>, and <code>do</code>
+                        all produce results.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="function">square</span> <span class="operator assignment">=</span> <span class="variable parameter">number</span> <span class="operator arrow">-&gt;</span>
+    <span class="variable parameter">number</span> <span class="operator">*</span> <span class="variable parameter">number</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="function">square</span> <span class="number">6</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-3">
+                    <p>
+                        Indentation forms blocks — no braces, no semicolons. Every line
+                        indented farther than its header belongs to that header, so the
+                        structure of a program is visible at a glance.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="function">category</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator arrow">-&gt;</span> <span class="operator">&amp;</span><span class="type">Str</span>
+<span class="function">category</span> <span class="operator assignment">=</span> <span class="variable parameter">temperature</span> <span class="operator arrow">-&gt;</span>
+    <span class="keyword">if</span> <span class="variable parameter">temperature</span> <span class="operator">&lt;</span> <span class="number">0</span>
+        <span class="string">"freezing"</span>
+    <span class="keyword">else</span> <span class="keyword">if</span> <span class="variable parameter">temperature</span> <span class="operator">&lt;</span> <span class="number">20</span>
+        <span class="string">"cool"</span>
+    <span class="keyword">else</span>
+        <span class="string">"warm"</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="function">category</span> <span class="number">12</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-4">
+                    <p>
+                        Enums declare alternatives, each with its own payload. The
+                        standard library's <code>Option</code> and <code>Result</code> are
+                        built the same way, with <code>Some</code>/<code>None</code> and
+                        <code>Ok</code>/<code>Err</code>.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="keyword">enum</span> <span class="type">Choice</span> <span class="type">Left</span><span class="punctuation delimiter">,</span> <span class="type">Right</span>
+    <span class="constant variant">First</span> <span class="type">Left</span>
+    <span class="constant variant">Second</span> <span class="type">Right</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="variable">choice</span><span class="punctuation annotation">:</span> <span class="type">Choice</span> <span class="operator">&amp;</span><span class="type">Str</span><span class="punctuation delimiter">,</span> <span class="operator">&amp;</span><span class="type">Str</span> <span class="operator assignment">=</span> <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">First</span> <span class="string">"left"</span>
+    <span class="variable">label</span> <span class="operator assignment">=</span> <span class="keyword">match</span> <span class="variable">choice</span>
+        <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">First</span> <span class="variable">value</span> <span class="operator arrow">=&gt;</span> <span class="variable">value</span>
+        <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">Second</span> <span class="variable">value</span> <span class="operator arrow">=&gt;</span> <span class="string">"right"</span>
+    <span class="variable">label</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-5">
+                    <p>
+                        <code>match</code> picks the first arm whose pattern fits and binds
+                        its payload. Arms are checked against the enum, so a missing case
+                        is a compile-time problem, not a runtime surprise.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="variable">message</span> <span class="operator assignment">=</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="punctuation bracket">(</span><span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"hello"</span><span class="punctuation bracket">)</span>
+    <span class="keyword">match</span> <span class="operator">&amp;</span><span class="variable">message</span>
+        <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="variable">text</span> <span class="operator arrow">=&gt;</span> <span class="variable">text</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span>
+        <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">None</span> <span class="operator arrow">=&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation bracket">)</span>
+    <span class="variable">message</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-6">
+                    <p>
+                        A trait names a capability. Implementations supply it for a type,
+                        generic functions require it without naming concrete types, and the
+                        std builds arithmetic, comparison, cloning, and printing on the
+                        same mechanism.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="keyword">trait</span> <span class="type">Measure</span>
+    <span class="variable builtin"><span class="variable builtin">@</span></span><span class="function">measure</span><span class="punctuation annotation">:</span> <span class="type">I64</span>
+
+<span class="keyword">impl</span> <span class="type">Measure</span> <span class="keyword">for</span> <span class="type">I64</span>
+    <span class="variable builtin"><span class="variable builtin">@</span></span><span class="function">measure</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span> <span class="number">1</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-7">
+                    <p>
+                        Every value has one owner. <code>&amp;</code> borrows,
+                        <code>&amp;mut</code> lends mutable access, and method receivers say
+                        what they need with <code>@</code>, <code>^@</code>, and
+                        <code>~@</code>. Cleanup is deterministic through <code>Drop</code>;
+                        there is no garbage collector.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="function">length</span><span class="punctuation annotation">:</span> <span class="operator">&amp;</span><span class="type">String</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span>
+<span class="function">length</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span> <span class="operator arrow">-&gt;</span> <span class="variable parameter">text</span><span class="punctuation access">.</span><span class="function">len</span><span class="punctuation special">!</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="variable">name</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
+    <span class="variable">first</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
+    <span class="variable">second</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
+    <span class="function macro">%</span><span class="function macro">println</span> <span class="variable">first</span><span class="punctuation delimiter">,</span> <span class="string">"\n"</span><span class="punctuation delimiter">,</span> <span class="variable">second</span><span class="punctuation delimiter">,</span> <span class="string">"\n"</span><span class="punctuation delimiter">,</span> <span class="variable">name</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-8">
+                    <p>
+                        Generic parameters reach type constructors, not just types: a bound
+                        like <code>F _: Functor</code> accepts <code>Option</code>,
+                        <code>Vec</code>, or your own wrapper, so one
+                        <code>&lt;&amp;&gt;</code> maps across all of them.
+                    </p>
+                    <div class="code-panel"><pre><code>I64               : Type
+Option            : Type -&gt; Type
+Result            : Type -&gt; Type -&gt; Type
+Result _, I64     : Type -&gt; Type</code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-9">
+                    <p>
+                        Declare a precedence with <code>infix</code>, then define the
+                        operator with ordinary function syntax. Prefer named functions when
+                        a new symbol would make an API harder to learn.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="keyword">infix</span> <span class="number">9</span> <span class="operator">%%</span>
+
+<span class="function">%%</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span>
+<span class="function">%%</span> <span class="operator assignment">=</span> <span class="variable parameter">left</span><span class="punctuation delimiter">,</span> <span class="variable parameter">right</span> <span class="operator arrow">-&gt;</span> <span class="variable parameter">left</span> <span class="operator">-</span> <span class="variable parameter">right</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="variable">result</span> <span class="operator assignment">=</span> <span class="number">40</span> <span class="operator">%%</span> <span class="number">2</span>
+    <span class="variable">result</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-10">
+                    <p>
+                        <code>&lt;-</code> binds each successful payload and keeps
+                        dependent, fallible work flat in a single block instead of nesting
+                        callbacks. It is sugar over <code>bind</code> and also works with
+                        <code>Option</code> and custom carriers.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="variable">answer</span> <span class="operator assignment">=</span> <span class="keyword">do</span>
+        <span class="variable">first</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">20</span>
+        <span class="variable">_</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">0</span>
+        <span class="variable">second</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">22</span>
+        <span class="function">pure</span> <span class="punctuation bracket">(</span><span class="variable">first</span> <span class="operator">+</span> <span class="variable">second</span><span class="punctuation bracket">)</span>
+    <span class="variable">answer</span><span class="punctuation access">.</span><span class="function">unwrap_or</span> <span class="operator">-</span><span class="number">1</span> <span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span></code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-11">
+                    <p>
+                        Rock compiles to native code through LLVM — no virtual machine, no
+                        interpreter. Debug and release artifacts are kept separately under
+                        <code>build/</code>.
+                    </p>
+                    <div class="code-panel"><pre><code>$ rock build
+$ rock build --debug
+$ rock build --release
+$ rock run --release -- 7</code></pre></div>
+                </div>
+                <div class="feature-panel" id="panel-12">
+                    <p>
+                        <code>extern</code> and imports declare functions supplied by the C
+                        linker, <code>spawn</code> starts threads that compose with the same
+                        <code>Result</code> operators, and <code>unsafe</code> scopes raw
+                        pointers. This example measures a <code>String</code> with C's
+                        <code>strlen</code>.
+                    </p>
+                    <div class="code-panel"><pre><code><span class="keyword import">&gt;</span> <span class="module">std</span><span class="punctuation access">::</span><span class="module">ffi</span><span class="punctuation access">::</span><span class="module">libc</span><span class="punctuation access">::</span><span class="module">strlen</span>
+
+<span class="keyword">unsafe</span> <span class="function">c_string_length</span><span class="punctuation annotation">:</span> <span class="type">String</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span>
+<span class="function">c_string_length</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span> <span class="operator arrow">-&gt;</span>
+    <span class="variable">pointer</span><span class="punctuation annotation">:</span> <span class="operator">*</span><span class="type">U8</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span><span class="punctuation access">.</span><span class="function">as_ptr</span><span class="punctuation special">!</span>
+    <span class="function">strlen</span> <span class="variable">pointer</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="variable">text</span><span class="punctuation annotation">:</span> <span class="type">String</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
+    <span class="variable">length</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator assignment">=</span> <span class="keyword">unsafe</span> <span class="function">c_string_length</span> <span class="variable">text</span>
+    <span class="variable">length</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="wrap footer-inner">
+        <nav aria-label="Footer">
+            <a href="book/">Book</a>
+            <a href="https://github.com/Rock-lang-org/Rock">GitHub</a>
+            <a href="https://github.com/Rock-lang-org/Rock/releases">Releases</a>
+            <a href="https://github.com/Rock-lang-org/Rock/tree/master/examples">Examples</a>
+            <a href="https://discord.gg/f6skPNB96J">Discord</a>
+        </nav>
+        <p>
+            Rock is experimental: syntax, APIs, and tooling can change, and compiler
+            bugs remain.
+        </p>
+        <p>The Rock Project Contributors</p>
+    </div>
+</footer>
+
+</body>
+</html>

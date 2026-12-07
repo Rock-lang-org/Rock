@@ -583,5 +583,5 @@ rock clean          # remove build/
 
 ## Further reading
 
-- The Rock Book: <https://rock-lang-org.github.io/Rock/>
+- The Rock Book: <https://rock-lang-org.github.io/Rock/book/>
 - [README tour](../README.md) and [examples](../examples/)

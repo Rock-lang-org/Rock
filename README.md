@@ -5,7 +5,7 @@
 
 [GitHub Releases](https://github.com/Rock-lang-org/Rock/releases) | [Changelog](CHANGELOG.md) | [Examples](examples/)
 
-<h3 align="center"><a href="https://rock-lang-org.github.io/Rock/">Read the Book</a></h3>
+<h3 align="center"><a href="https://rock-lang-org.github.io/Rock/book/">Read the Book</a></h3>
 
 **A native language with a functional style and explicit ownership.**
 
@@ -17,7 +17,7 @@ Rock is experimental: syntax, APIs, and tooling can change, and compiler bugs re
 
 Recent development adds array-length const generics, imported enum constructors, expression and cross-crate macros, `%format`/`%println`, owned array iteration, and liveness-based closure captures. The book explains these alongside library and multiple-binary package targets.
 
-`rock build` and `rock run` warn about unused bindings, imports, and dead code by default. Use `rock build -D unused` to make those warnings fail the build. See [Editor and Diagnostics](https://rock-lang-org.github.io/Rock/getting-started/editor-and-diagnostics.html) for examples and lint levels.
+`rock build` and `rock run` warn about unused bindings, imports, and dead code by default. Use `rock build -D unused` to make those warnings fail the build. See [Editor and Diagnostics](https://rock-lang-org.github.io/Rock/book/getting-started/editor-and-diagnostics.html) for examples and lint levels.
 
 ## Contents
 
@@ -119,7 +119,7 @@ $ rock run --release
 Hello, Rock!
 ```
 
-Debug and release products are kept separately in `build/debug/` and `build/release/`. See the [build-profile reference](https://rock-lang-org.github.io/Rock/reference/tooling.html#debug-and-release-builds) for artifact and direct-compiler workflows.
+Debug and release products are kept separately in `build/debug/` and `build/release/`. See the [build-profile reference](https://rock-lang-org.github.io/Rock/book/reference/tooling.html#debug-and-release-builds) for artifact and direct-compiler workflows.
 
 All dependency artifacts live inside the current project's `build/` directory,
 under each profile's `deps/` subdirectory; compiling a project does not create
@@ -174,7 +174,7 @@ main = !->
     values[..2].println!
 ```
 
-This prints `total`, `60`, and `[10, 20]`. The range `0..3` visits indices `0`, `1`, and `2`, excluding its upper bound. `values[..2]` borrows the first two elements as a slice; it does not create a new owned array. `mut` makes mutable access explicit. Rock also has `while`, `loop`, `break`, and `continue`; see [Control Flow](https://rock-lang-org.github.io/Rock/language/control-flow.html).
+This prints `total`, `60`, and `[10, 20]`. The range `0..3` visits indices `0`, `1`, and `2`, excluding its upper bound. `values[..2]` borrows the first two elements as a slice; it does not create a new owned array. `mut` makes mutable access explicit. Rock also has `while`, `loop`, `break`, and `continue`; see [Control Flow](https://rock-lang-org.github.io/Rock/book/language/control-flow.html).
 
 ## Functions and Pipelines
 
@@ -306,7 +306,7 @@ main = !->
     text.clone!.println!
 ```
 
-This prints `4`, then `Rock` twice. Borrowing does not copy the allocation; cloning does. Owned values are cleaned up deterministically through `Drop`. See [Ownership](https://rock-lang-org.github.io/Rock/language/ownership.html) for moves, mutable references, and lifetime constraints.
+This prints `4`, then `Rock` twice. Borrowing does not copy the allocation; cloning does. Owned values are cleaned up deterministically through `Drop`. See [Ownership](https://rock-lang-org.github.io/Rock/book/language/ownership.html) for moves, mutable references, and lifetime constraints.
 
 ### UTF-8 Strings and Slicing
 
@@ -323,7 +323,7 @@ main = !->
 
 This prints `10`, `é`, `Some(🦀)`, and `🦀`. Use `&text[start..end]` for a borrowed substring, `char_at` for a zero-based Unicode scalar lookup, and `as_bytes!` for byte indexing. Integer string indexing is intentionally unsupported; a byte, a Unicode scalar, and a displayed character are different units. `String::from_utf8` validates raw bytes and returns `Option String`.
 
-See [Strings and Collections](https://rock-lang-org.github.io/Rock/std/collections.html) for range forms, validation, and Unicode details.
+See [Strings and Collections](https://rock-lang-org.github.io/Rock/book/std/collections.html) for range forms, validation, and Unicode details.
 
 Use `chars!` to traverse Unicode scalars and `char_indices!` to include their byte offsets. Both borrow the text without allocating a collection and work with `for_each` and `for..in`:
 
@@ -403,7 +403,7 @@ main = !->
     source.read!.println!
 ```
 
-This prints `42`. `Source` does not require every implementation to return `I64`; this implementation chooses it with `type Item = I64`. More trait examples, including default methods, are in [Traits and Methods](https://rock-lang-org.github.io/Rock/language/traits.html).
+This prints `42`. `Source` does not require every implementation to return `I64`; this implementation chooses it with `type Item = I64`. More trait examples, including default methods, are in [Traits and Methods](https://rock-lang-org.github.io/Rock/book/language/traits.html).
 
 ## Functional Operators
 
@@ -494,7 +494,7 @@ main = !->
 
 This prints `Ok(21)` and `Err(calculation: division by zero)`. In `quarter`, the parentheses group the inner call so `?` applies to its result before the outer division. The error mapper changes the error type from a borrowed `&Str` to an owned `String`.
 
-`<!>` is supplied through **Bifunctor**, a trait for constructors with two type parameters. `?` also works with `Option`; its general behavior is described by the `Try` and `FromResidual` traits. See [Error Handling](https://rock-lang-org.github.io/Rock/functional/error-handling.html) for propagation across function boundaries.
+`<!>` is supplied through **Bifunctor**, a trait for constructors with two type parameters. `?` also works with `Option`; its general behavior is described by the `Try` and `FromResidual` traits. See [Error Handling](https://rock-lang-org.github.io/Rock/book/functional/error-handling.html) for propagation across function boundaries.
 
 ### Keep Fallible Work Flat with `do`
 
@@ -542,7 +542,7 @@ main = !->
 
 Each `action >>- value -> ...` passes a successful payload to the callback and returns its result; an error skips the callback. The nesting keeps `file` and `first` available to later steps. This version also prints `Ok(22)` on success; `do` expresses the same sequence without the increasing indentation.
 
-`do` also works with `Option` and custom carriers supported by `bind`, using the same closure and ownership rules as explicit callbacks. See [Flat Sequencing with `do`](https://rock-lang-org.github.io/Rock/functional/error-handling.html#flat-sequencing-with-do) for more examples.
+`do` also works with `Option` and custom carriers supported by `bind`, using the same closure and ownership rules as explicit callbacks. See [Flat Sequencing with `do`](https://rock-lang-org.github.io/Rock/book/functional/error-handling.html#flat-sequencing-with-do) for more examples.
 
 ### Apply a Wrapped Function
 
@@ -695,7 +695,7 @@ main = !->
 
 This prints `Some([4, 5])`. Adding a `None` entry would make the result `None`.
 
-Not every container supports every abstraction. `Option` and partially applied `Result` implement `Applicative` and `Monad`; `Vec` currently does not. Its supported HKT operations include mapping, folding, and traversal. See [Higher-Kinded Types](https://rock-lang-org.github.io/Rock/functional/higher-kinded-types.html) for the fuller contracts and current limits.
+Not every container supports every abstraction. `Option` and partially applied `Result` implement `Applicative` and `Monad`; `Vec` currently does not. Its supported HKT operations include mapping, folding, and traversal. See [Higher-Kinded Types](https://rock-lang-org.github.io/Rock/book/functional/higher-kinded-types.html) for the fuller contracts and current limits.
 
 ## Modules and Macros
 
@@ -720,7 +720,7 @@ main = !->
     square 6 .println!
 ```
 
-`rock run` prints `36`. Exported names also have qualified paths such as `math::square`. Larger programs can use directory modules and path dependencies; see [Modules](https://rock-lang-org.github.io/Rock/programs/modules.html) and [Packages](https://rock-lang-org.github.io/Rock/programs/packages.html).
+`rock run` prints `36`. Exported names also have qualified paths such as `math::square`. Larger programs can use directory modules and path dependencies; see [Modules](https://rock-lang-org.github.io/Rock/book/programs/modules.html) and [Packages](https://rock-lang-org.github.io/Rock/book/programs/packages.html).
 
 ### Define an Operator
 
@@ -785,9 +785,9 @@ main = !->
     abs -7 .println!
 ```
 
-This prints `7` using C's integer `abs`. Rock also exposes raw pointers and explicit `unsafe` operations; read the [FFI](https://rock-lang-org.github.io/Rock/systems/ffi.html) and [Unsafe Code](https://rock-lang-org.github.io/Rock/systems/unsafe.html) chapters before working with memory at that boundary.
+This prints `7` using C's integer `abs`. Rock also exposes raw pointers and explicit `unsafe` operations; read the [FFI](https://rock-lang-org.github.io/Rock/book/systems/ffi.html) and [Unsafe Code](https://rock-lang-org.github.io/Rock/book/systems/unsafe.html) chapters before working with memory at that boundary.
 
-For larger examples, explore the [TCP chat program](test_projects/new_new/main.rk), [file I/O guide](https://rock-lang-org.github.io/Rock/std/io-and-files.html), and [concurrency guide](https://rock-lang-org.github.io/Rock/std/concurrency.html). They combine these small building blocks rather than introducing a separate style of language.
+For larger examples, explore the [TCP chat program](test_projects/new_new/main.rk), [file I/O guide](https://rock-lang-org.github.io/Rock/book/std/io-and-files.html), and [concurrency guide](https://rock-lang-org.github.io/Rock/book/std/concurrency.html). They combine these small building blocks rather than introducing a separate style of language.
 
 ## Build From Source
 
@@ -829,10 +829,10 @@ See the [release maintainer guide](docs/releases.md) for packaging a release, ve
 
 ## Keep Exploring
 
-- [The Rock Programming Language](https://rock-lang-org.github.io/Rock/): the complete beginner's guide and reference.
-- [Functions as Values](https://rock-lang-org.github.io/Rock/functional/function-values.html): closures, callable traits, and partial application.
-- [Higher-Kinded Types](https://rock-lang-org.github.io/Rock/functional/higher-kinded-types.html): generic constructor operations in more depth.
-- [Current Limitations](https://rock-lang-org.github.io/Rock/reference/limitations.html): important prototype constraints and known gaps.
+- [The Rock Programming Language](https://rock-lang-org.github.io/Rock/book/): the complete beginner's guide and reference.
+- [Functions as Values](https://rock-lang-org.github.io/Rock/book/functional/function-values.html): closures, callable traits, and partial application.
+- [Higher-Kinded Types](https://rock-lang-org.github.io/Rock/book/functional/higher-kinded-types.html): generic constructor operations in more depth.
+- [Current Limitations](https://rock-lang-org.github.io/Rock/book/reference/limitations.html): important prototype constraints and known gaps.
 - [Examples](examples/) and [test projects](test_projects/): larger programs and language experiments.
 - [Contributing documentation](docs/checks/README.md): book build and syntax-highlighting checks.
 

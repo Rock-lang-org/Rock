@@ -2,6 +2,7 @@
 /build
 /benches/*/build/
 /docs/book/
+/docs/site-dist/
 /docs/.deps/
 /docs/plans/
 /docs/superpowers/

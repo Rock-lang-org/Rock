@@ -15,7 +15,7 @@ The rockup asset format starts with `v0.5.0`. Earlier releases provide historica
 
 ## Repository Transfer
 
-The canonical repository is now `Rock-lang-org/Rock`, and the book is published at <https://rock-lang-org.github.io/Rock/>. Pre-`v0.5.2` release assets still contain the old installer and binary download URLs; transferring the repository or editing source does not rewrite those assets. `v0.5.2` was the first published release built with the updated `rockup` and `scripts/install.sh` targeting the canonical repository after the transfer. Subsequent releases retain those canonical URLs and provide fresh assets and checksum sidecars.
+The canonical repository is now `Rock-lang-org/Rock`, and the book is published at <https://rock-lang-org.github.io/Rock/book/>. Pre-`v0.5.2` release assets still contain the old installer and binary download URLs; transferring the repository or editing source does not rewrite those assets. `v0.5.2` was the first published release built with the updated `rockup` and `scripts/install.sh` targeting the canonical repository after the transfer. Subsequent releases retain those canonical URLs and provide fresh assets and checksum sidecars.
 
 An old `rockup self update` rejects a redirect to the canonical repository. Using the current published release (`v0.5.2` or later), affected users can recover without deleting installed toolchains:
 

@@ -103,3 +103,24 @@ The preprocessor resolves grammar and query paths relative to its script, not
 the caller's working directory. mdBook runs the configured command from `docs`.
 The verifier checks every chapter's rendered Rock blocks against its Markdown
 source and checks individual AST captures in the Resource/Drop example.
+
+## Site Assembly
+
+The published site serves the project homepage at the root and the book under
+`book/`:
+
+- `docs/site/index.html` is the homepage source: one static file with no build
+  step of its own. It links to the book with the relative path `book/`.
+- `scripts/assemble-site.sh` copies the mdBook output from `docs/book/` into
+  `docs/site-dist/book/` next to the homepage. The book workflow uploads
+  `docs/site-dist/` to GitHub Pages, and the book's `site-url` in `book.toml`
+  is `/Rock/book/` to match.
+
+To preview the assembled site locally after fetching the grammar and building
+the book:
+
+```sh
+mdbook build docs
+scripts/assemble-site.sh
+python3 -m http.server --directory docs/site-dist 3002
+```

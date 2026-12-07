@@ -6,6 +6,7 @@ on:
     paths:
       - "docs/**"
       - ".github/workflows/book.yml"
+      - "scripts/assemble-site.sh"
   workflow_dispatch:
 
 permissions:
@@ -36,10 +37,12 @@ jobs:
         run: mdbook build docs
       - name: Verify book
         run: node docs/checks/verify-book.cjs
+      - name: Assemble site
+        run: bash scripts/assemble-site.sh
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: docs/book
+          path: docs/site-dist
 
   # A separate job: a just-uploaded artifact can stay missing from the run's
   # artifact listing for up to a minute (actions/deploy-pages#451), and a
