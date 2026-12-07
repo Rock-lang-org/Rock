@@ -17,6 +17,23 @@ fn ampersand_and_caret_can_start_multi_character_operators() {
 }
 
 #[test]
+fn bang_run_after_an_operand_is_one_call_per_bang() {
+    let tokens = lex_input("make!! (f)!!.x a[0]!! !!b c != d\n").unwrap();
+    let tokens: Vec<_> = tokens.into_iter().map(|token| token.token_type).collect();
+    let bangs = tokens
+        .iter()
+        .filter(|token| {
+            matches!(token, TokenType::Operator(name) | TokenType::StuckOperator(name) if name == "!")
+        })
+        .count();
+    // `make!!`, `(f)!!` and `a[0]!!` split into single calls; prefix `!!b`
+    // and `!=` keep their operators.
+    assert_eq!(bangs, 6, "{tokens:?}");
+    assert!(tokens.contains(&TokenType::StuckOperator("!!".into())));
+    assert!(tokens.contains(&TokenType::Operator("!=".into())));
+}
+
+#[test]
 fn compact_mutable_reborrow_keeps_caret_after_ampersand() {
     let tokens = lex_input("&^*ptr\n").unwrap();
     let tokens: Vec<_> = tokens.into_iter().map(|token| token.token_type).collect();

@@ -356,10 +356,6 @@ impl Lowerer {
             });
         }
 
-        if matches!(&expr.kind, HirExprKind::MethodCall(_, _, _, _, _)) && hir_args.is_empty() {
-            return expr;
-        }
-
         if let HirExprKind::Var(name) = &expr.kind {
             if is_intrinsic_name(name) {
                 if name == crate::hir::OVERFLOW_CHECKS_INTRINSIC {

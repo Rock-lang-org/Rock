@@ -375,6 +375,58 @@ main = !->
 }
 
 #[test]
+fn test_callers_fix_receiver_through_chained_calls() {
+    let output = compile_and_run(&format!(
+        "{SHAPES}
+area_of = make -> make!!.area!
+area_of_grouped = make -> (make!)!.area!
+
+main = !->
+    small = Circle
+        r: 3
+    large = Circle
+        r: 5
+    (area_of (-> (-> small))).println!
+    (area_of_grouped (-> (-> large))).println!
+"
+    ));
+    assert_eq!(output, "3\n5\n");
+}
+
+#[test]
+fn test_receiver_returned_through_chained_calls_is_reported() {
+    let source = format!(
+        "{SHAPES}
+area_of = make -> make!!.area!
+
+main = !->
+    circle = Circle
+        r: 3
+    square = Square
+        s: 4
+    (area_of (-> (-> circle))).println!
+    (area_of (-> (-> square))).println!
+"
+    );
+    let diagnostics = compile_diagnostics(&source);
+    let diagnostic = find_diagnostic(
+        &diagnostics,
+        "cannot infer the receiver type of 'area': callers supply conflicting types",
+    );
+    let labels = spanned_labels(diagnostic)
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        [
+            "calling this argument twice returns `Circle`",
+            "calling this argument twice returns `Square`"
+        ]
+    );
+}
+
+#[test]
 fn test_receiver_returned_through_a_called_local_is_reported() {
     let source = format!(
         "{SHAPES}

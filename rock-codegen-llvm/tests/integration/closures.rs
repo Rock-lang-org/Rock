@@ -962,3 +962,43 @@ main = !->
     );
     assert_eq!(output.trim(), "drop\n10");
 }
+
+#[test]
+fn test_call_results_can_be_called_again_in_a_chain() {
+    let output = compile_and_run(
+        r#"
+struct Counter
+    < value: I64
+
+impl Counter
+    @next = -> Counter
+        value: self.value + 1
+    @get = -> self.value
+    @maker = -> (-> self.value * 10)
+
+struct Holder
+    < counter: Counter
+
+start = -> Counter
+    value: 1
+
+holder = -> Holder
+    counter: start!
+
+make_counter = -> (-> start!)
+make_answer = -> (-> (-> 42))
+
+main = !->
+    holder!.counter.next!.get!.println!
+    (holder!.counter.next!.maker!)!.println!
+    (start!.maker!)!.println!
+    start!.maker!!.println!
+    make_counter!!.next!.next!.get!.println!
+    (make_counter!)!.get!.println!
+    make_answer!!!.println!
+    answer = make_answer!!!
+    answer.println!
+"#,
+    );
+    assert_eq!(output, "2\n20\n10\n10\n3\n1\n42\n42\n");
+}
