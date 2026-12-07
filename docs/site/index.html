@@ -299,6 +299,12 @@ p code,
     animation: blink 1s steps(1) infinite;
 }
 
+/* Per-character reveal for the hero typing effect. Every character is in the
+   DOM from the start (so the panel keeps its final height); un-typed
+   characters are transparent and flip visible as the program types out. */
+.code-panel .ch { opacity: 0; }
+.code-panel .ch.on { opacity: 1; }
+
 @keyframes blink { 50% { opacity: 0; } }
 
 .hero-output {
@@ -698,7 +704,7 @@ h2.section-title.in-view::after { width: 2.2rem; }
                     <span class="dot"></span><span class="dot"></span><span class="dot"></span>
                     <span class="name">greeting.rock</span>
                 </div>
-                <pre><code id="hero-code"></code><span class="caret" id="hero-caret" aria-hidden="true"></span></pre>
+                <pre><code id="hero-code"><span class="caret" id="hero-caret" aria-hidden="true"></span></code></pre>
             </div>
             <p class="hero-output" id="hero-output">$ rock run greeting.rock → Hello, Rock</p>
             <p class="code-caption">
@@ -1247,56 +1253,73 @@ $ rock run --release -- 7</code></pre></div>
         { html: '        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>' }
     ];
 
-    function plainLines() {
-        return program.map(function (l) {
-            var tmp = document.createElement("div");
-            tmp.innerHTML = l.html;
-            return tmp.textContent;
+    // Build the full program once, with every character wrapped in a span so
+    // the panel keeps its final size from the first paint while we reveal
+    // characters one by one. Returns a flat list of character spans in order.
+    function buildCharGrid() {
+        var chars = [];
+        program.forEach(function (line, lineIndex) {
+            var container = document.createElement("div");
+            container.innerHTML = line.html;
+            // Walk the rendered nodes, wrapping each text character in a span.
+            var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+            var node;
+            var lineFragment = document.createDocumentFragment();
+            while ((node = walker.nextNode())) {
+                var text = node.nodeValue;
+                for (var i = 0; i < text.length; i++) {
+                    var span = document.createElement("span");
+                    span.className = "ch";
+                    span.textContent = text[i];
+                    lineFragment.appendChild(span);
+                    chars.push(span);
+                }
+            }
+            // Keep line structure: append a newline after each line's content.
+            if (lineIndex < program.length - 1) {
+                lineFragment.appendChild(document.createTextNode("\n"));
+            }
+            heroCode.appendChild(lineFragment);
         });
+        return chars;
     }
 
     function runHeroTyping() {
         if (!heroCode) return;
+
         if (reduceMotion) {
+            // Render the program fully, no animation.
             heroCode.innerHTML = program.map(function (l) { return l.html; }).join("\n");
             if (heroCaret) heroCaret.style.display = "none";
             if (heroOutput) heroOutput.classList.add("show");
             return;
         }
-        var lines = plainLines();
-        var li = 0, ci = 0;
-        var out = "";
+
+        // Lock the panel to its final height by rendering every character up
+        // front, then reveal them progressively.
+        var chars = buildCharGrid();
+        var index = 0;
+
         function tick() {
-            if (li >= lines.length) {
+            if (index >= chars.length) {
                 if (heroCaret) heroCaret.style.display = "none";
                 if (heroOutput) heroOutput.classList.add("show");
                 return;
             }
-            var line = lines[li];
-            if (ci <= line.length) {
-                // Rebuild current output up to this point.
-                var partial = lines.slice(0, li).join("\n");
-                if (li > 0) partial += "\n";
-                partial += line.slice(0, ci);
-                // Preserve token colours for completed lines by re-rendering
-                // finished lines as HTML, then append the raw partial line.
-                heroCode.innerHTML = program.slice(0, li).map(function (l) { return l.html; }).join("\n")
-                    + (li > 0 ? "\n" : "")
-                    + escapeHtml(line.slice(0, ci));
-                ci++;
-                setTimeout(tick, 14);
-            } else {
-                out += "\n";
-                li++;
-                ci = 0;
-                setTimeout(tick, 60);
+            var ch = chars[index];
+            ch.classList.add("on");
+            // Keep the caret right after the most recently revealed character.
+            if (heroCaret && ch.nextSibling) {
+                heroCode.insertBefore(heroCaret, ch.nextSibling);
+            } else if (heroCaret) {
+                heroCode.appendChild(heroCaret);
             }
+            index++;
+            // Slightly longer pause at line ends for a natural rhythm.
+            var delay = (index % 40 === 0) ? 60 : 14;
+            setTimeout(tick, delay);
         }
         tick();
-    }
-
-    function escapeHtml(s) {
-        return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
     runHeroTyping();
