@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "rock"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "clap",
  "dunce",
@@ -860,7 +860,7 @@ dependencies = [
 
 [[package]]
 name = "rock-codegen-llvm"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "bincode",
  "dunce",
@@ -874,7 +874,7 @@ dependencies = [
 
 [[package]]
 name = "rock-lib"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "ariadne",
  "bincode",
@@ -887,7 +887,7 @@ dependencies = [
 
 [[package]]
 name = "rock-lsp"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "clap",
  "dunce",
@@ -900,7 +900,7 @@ dependencies = [
 
 [[package]]
 name = "rock-shared"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "serde",
  "toml",
@@ -908,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "rock-workspace"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "dunce",
  "rock-shared",
@@ -916,7 +916,7 @@ dependencies = [
 
 [[package]]
 name = "rockc"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "clap",
  "dunce",
@@ -927,7 +927,7 @@ dependencies = [
 
 [[package]]
 name = "rockup"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "clap",
  "dunce",

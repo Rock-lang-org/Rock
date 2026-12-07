@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.8.1
+
+[Release notes](docs/release-notes/v0.8.1.md) ·
+[Compare v0.8.0…v0.8.1](https://github.com/Rock-lang-org/Rock/compare/v0.8.0...v0.8.1)
+
+- Added compile-time `const` items, including associated constants on traits
+  and impls.
+- Reworked `HashMap` as a SwissTable-style map with removal, entry-style
+  lookups, iteration, `Clone`, and `Show`.
+- Added `Show` for references and tuples, tuple `Eq` and `Hash`, and
+  `Option`/`Result` equality.
+- Added `rock check` for project targets.
+- Made the compiler much faster on large crates, linked with `mold` or `lld`
+  when available, and inlined small std functions across crates.
+- `rock format` rewrites tokens, so it keeps `cfg` branches and syntax.
+- Redundant `mut` on a reassignment, extra method-call arguments, and
+  single-letter implicit generics outside signatures and impl headers are now
+  errors; removed `rockc --no-std`.
+- Fixed full-range `U64` literals, nested tuple indices, field-versus-method
+  access, path-call resolution, orphan rules, drops of discarded values, and
+  several borrow-checking and inference gaps.
+
 ## v0.8.0
 
 [Release notes](docs/release-notes/v0.8.0.md) ·

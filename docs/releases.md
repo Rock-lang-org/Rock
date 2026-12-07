@@ -76,7 +76,7 @@ export LLVM_SYS_180_PREFIX=/usr/lib/llvm-18
 
 Static LLVM archives are mandatory; there is no dynamic-linking fallback. Packaging rejects runtime libraries outside the operating system (`ldd` on Linux, `otool -L` on macOS, `dumpbin /dependents` on Windows) and includes LLVM license notices under `share/licenses/llvm/`.
 
-Before tagging, synchronize the package versions in `rock/Cargo.toml`, `rockc/Cargo.toml`, `rockup/Cargo.toml`, `rock-lsp/Cargo.toml`, `lib/Cargo.toml`, and `rock-shared/Cargo.toml`, and refresh `Cargo.lock`; the script rejects mismatched package versions. Write the release changelog, migration notes, installation requirements, and comparison link in `docs/release-notes/v0.7.1.md` (using the actual tag for subsequent releases). Packaging rejects a missing or empty notes file, and both draft-creation paths use that file verbatim as the GitHub release body. Existing output directories are never overwritten. The separate std archive extracts directly to a target component directory and includes its manifests, artifact, and object file.
+Before tagging, synchronize the package versions in `rock/Cargo.toml`, `rockc/Cargo.toml`, `rockup/Cargo.toml`, `rock-lsp/Cargo.toml`, `lib/Cargo.toml`, `rock-shared/Cargo.toml`, `rock-workspace/Cargo.toml`, and `rock-codegen-llvm/Cargo.toml`, and refresh `Cargo.lock`; the script rejects mismatched package versions. Write the release changelog, migration notes, installation requirements, and comparison link in `docs/release-notes/v0.7.1.md` (using the actual tag for subsequent releases). Packaging rejects a missing or empty notes file, and both draft-creation paths use that file verbatim as the GitHub release body. Existing output directories are never overwritten. The separate std archive extracts directly to a target component directory and includes its manifests, artifact, and object file.
 
 Before accepting the output, inspect archive layouts, verify every sidecar from the output directory, and smoke-test with a disposable `HOME` and `ROCKUP_HOME`. Test that the bootstrap installs the manager, shims, shell setup, and selected toolchain in one invocation. Remove temporary downloads afterward: `rockup self install` must persist the downloaded manager at `ROCKUP_HOME/bin/rockup`. Activate the shell, then check `rock --version`, `rock-lsp --help`, and compilation/execution of a small application with the packaged std without a separate install command. All three shims must work even though the bootstrap staging directory is gone. A shim pointing into the build or download staging directory is a release blocker.
 
@@ -113,11 +113,11 @@ The tag workflow for `v*` builds, tests and packages each target natively, insta
 
 No local packaging command or tag workflow should silently publish publicly. Do not claim musl, ARM Linux or Windows, nightly, automatic cross-target support, or Rustup feature parity. If the public smoke test fails, communicate the problem and correct the release deliberately rather than telling users to skip checksum checks.
 
-## v0.8.0 Preparation
+## v0.8.1 Preparation
 
-The next release is v0.8.0, the first with macOS and Windows assets. See the
-[release notes](release-notes/v0.8.0.md) and [changelog](../CHANGELOG.md). All
-six Cargo packages must use 0.8.0 with a matching lockfile. Leave published
+The next release is v0.8.1. See the
+[release notes](release-notes/v0.8.1.md) and [changelog](../CHANGELOG.md). All
+eight Cargo packages must use 0.8.1 with a matching lockfile. Leave published
 release notes unchanged.
 
 Before merging `develop` into `master`:
@@ -133,11 +133,10 @@ Before merging `develop` into `master`:
 - Confirm packaging smoke projects use `[[bin]]`, not `[lib]`, for executables.
 - Review the release notes and commit the version, lockfile, and release changes.
 
-After the reviewed merge, create the v0.8.0 tag on the intended `master` commit
+After the reviewed merge, create the v0.8.1 tag on the intended `master` commit
 through the maintainer's normal process. Tagging triggers the release workflow:
 native packaging for all four targets, fresh-runner install tests, then draft
-creation. This is the workflow's first run with the macOS and Windows jobs on a
-tag; review every job's logs and confirm the draft has all four targets' assets,
-`install.sh`, and `install.ps1` before publishing. Local Arch Linux builds can
+creation. Review every job's logs and confirm the draft has all four targets'
+assets, `install.sh`, and `install.ps1` before publishing. Local Arch Linux builds can
 validate functionality but must not be treated as glibc 2.39-compatible release
 assets.

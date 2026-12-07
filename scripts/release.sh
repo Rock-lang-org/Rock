@@ -51,7 +51,7 @@ fi
 export LLVM_SYS_180_PREFIX
 LLVM_SYS_180_PREFIX=$("$llvm_config" --prefix | tr -d '\r')
 # Keep --version output consistent with the release tag.
-for package in rock rockc rockup rock-lsp lib rock-shared; do
+for package in rock rockc rockup rock-lsp lib rock-shared rock-workspace rock-codegen-llvm; do
     version=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' "$package/Cargo.toml" | head -n 1)
     [[ $version == "${tag#v}" ]] || die "$package/Cargo.toml version $version does not match $tag"
 done
