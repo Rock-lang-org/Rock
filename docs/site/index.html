@@ -808,6 +808,29 @@ h2.section-title.in-view::after { width: 2.2rem; }
                     <div class="out">38</div>
                 </div>
             </article>
+
+            <article class="story">
+                <div class="story-text">
+                    <p class="story-kicker">Threads</p>
+                    <h3>Concurrency with the same operators</h3>
+                    <p>
+                        Threads use the same <code>Result</code> operators as every other
+                        fallible operation. One chain starts a task, joins it, and handles
+                        either outcome — <code>&gt;&gt;-</code> joins, <code>&lt;&amp;&gt;</code>
+                        prints the result, and <code>&lt;!&gt;</code> reports failure.
+                    </p>
+                </div>
+                <div class="shot">
+                    <pre><code><span class="keyword import">&gt;</span> <span class="module">std</span><span class="punctuation access">::</span><span class="module">concurrency</span><span class="punctuation access">::</span><span class="module">thread</span><span class="punctuation access">::</span><span class="module">spawn</span>
+
+<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
+    <span class="function">spawn</span> <span class="punctuation bracket">(</span><span class="operator arrow">-&gt;</span> <span class="number">42</span><span class="punctuation bracket">)</span>
+        <span class="operator">&gt;&gt;-</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">join</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>
+        &lt;<span class="operator">&amp;&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>
+        &lt;<span class="operator">!&gt;</span> <span class="variable">_</span> <span class="operator arrow">!-&gt;</span> <span class="string">"thread failed"</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
+                    <div class="out">42</div>
+                </div>
+            </article>
         </div>
     </section>
 
