@@ -107,6 +107,10 @@ pub struct ExprContext {
     pub disallow_multiline_operators: bool,
     pub after_multiline_dot: bool,
     pub infix_continuation_indent: Option<usize>,
+    /// Chain indent of the call enclosing a same-line lambda body passed as an
+    /// inline argument. Multiline dots at or below it continue that call's
+    /// chain, so the lambda body must not consume them.
+    pub lambda_body_chain_indent: Option<usize>,
 }
 
 /// Controls whether integer literals are accepted as const-generic type arguments.

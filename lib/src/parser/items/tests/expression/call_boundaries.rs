@@ -191,3 +191,107 @@ fn ungrouped_propagation_ends_the_call_before_a_comma() {
             .is_err()
     );
 }
+
+fn lambda_argument(secondary: &SecondaryExpr) -> &LambdaDecl {
+    let SecondaryExpr::Arguments(arguments) = secondary else {
+        panic!("expected call arguments: {secondary:?}");
+    };
+    let Operand::LambdaDecl(lambda) = &primary(&arguments[0].arg).operand else {
+        panic!("expected a lambda argument: {arguments:?}");
+    };
+    lambda
+}
+
+fn lambda_body(lambda: &LambdaDecl) -> &Expression {
+    let [Statement::Expression(body)] = lambda.body.statements.as_slice() else {
+        panic!("expected a single expression body: {lambda:?}");
+    };
+    body
+}
+
+#[test]
+fn same_line_lambda_body_ends_before_the_next_chain_link() {
+    let parsed = parse_in_body(
+        "read_line!\n    .map_err _ -> \"Could not read input.\"\n    .and_then parse_guess\n    .map (.cmp &secret)\n    .and_then check_order\n    .map (win next)\n    .map_err (retry secret, next)",
+    );
+    let links = secondaries(&parsed);
+    assert_eq!(links.len(), 13, "{parsed:?}");
+    assert!(links
+        .iter()
+        .skip(1)
+        .step_by(2)
+        .all(|link| matches!(link, SecondaryExpr::Dot(_))));
+    let body = lambda_body(lambda_argument(&links[2]));
+    assert!(
+        matches!(primary(body).operand, Operand::Literal(_)) && secondaries(body).is_empty(),
+        "{body:?}"
+    );
+
+    for source in [
+        "values\n    .map value -> value.amount\n    .filter keep",
+        "values\n    .map value -> scale value, 2\n    .filter keep",
+        "values\n    .map value -> scale value\n\n    // Keep the chain going.\n    .filter keep",
+        "values\n    .map value -> other -> value\n    .filter keep",
+        "values\n    .each value !-> value.println!\n    .filter keep",
+    ] {
+        let parsed = parse_in_body(source);
+        let links = secondaries(&parsed);
+        assert!(
+            matches!(
+                links,
+                [
+                    SecondaryExpr::Dot(_),
+                    SecondaryExpr::Arguments(_),
+                    SecondaryExpr::Dot(_),
+                    SecondaryExpr::Arguments(_)
+                ]
+            ),
+            "{source}: {parsed:?}"
+        );
+        lambda_argument(&links[1]);
+    }
+}
+
+#[test]
+fn multiline_lambda_bodies_keep_their_deeper_continuations() {
+    // A deeper dot continues the same-line body; the next link at the chain's
+    // indentation still belongs to the enclosing chain.
+    let parsed =
+        parse_in_body("values\n    .map value -> value\n        .amount\n    .filter keep");
+    let links = secondaries(&parsed);
+    assert_eq!(links.len(), 4, "{parsed:?}");
+    let body = lambda_body(lambda_argument(&links[1]));
+    assert!(
+        matches!(secondaries(body), [SecondaryExpr::Dot(_)]),
+        "{body:?}"
+    );
+
+    // An indented block body keeps its own multiline chain.
+    let parsed = parse_in_body(
+        "values\n    .map value ->\n        value\n            .amount\n            .round!\n    .filter keep",
+    );
+    let links = secondaries(&parsed);
+    assert_eq!(links.len(), 4, "{parsed:?}");
+    let body = lambda_body(lambda_argument(&links[1]));
+    assert!(
+        matches!(
+            secondaries(body),
+            [
+                SecondaryExpr::Dot(_),
+                SecondaryExpr::Dot(_),
+                SecondaryExpr::Arguments(_)
+            ]
+        ),
+        "{body:?}"
+    );
+
+    // Outside a chain, an indented dot after a same-line body still extends it.
+    let parsed = parse_in_body("consume value -> value\n    .amount");
+    let links = secondaries(&parsed);
+    assert!(matches!(links, [SecondaryExpr::Arguments(_)]), "{parsed:?}");
+    let body = lambda_body(lambda_argument(&links[0]));
+    assert!(
+        matches!(secondaries(body), [SecondaryExpr::Dot(_)]),
+        "{body:?}"
+    );
+}

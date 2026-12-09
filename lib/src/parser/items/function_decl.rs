@@ -34,9 +34,21 @@ pub fn function_decl(stream: Input<'_>) -> IResult<'_, FunctionDecl> {
         .map_err(|e| e.with_context("function declaration"))
 }
 
-fn lambda_block(stream: Input) -> IResult<Block> {
+fn lambda_block(mut stream: Input) -> IResult<Block> {
     // Save the current indent level before parsing the lambda body
     let saved_indent = stream.indent_level;
+    let saved_chain_indent = stream.expr_ctx.lambda_body_chain_indent;
+
+    // In `xs\n    .map x -> f x\n    .filter p`, the same-line body of an
+    // inline argument ends before the next link of the enclosing chain.
+    // Nested same-line lambdas keep the outer boundary.
+    let same_line_body = !matches!(
+        stream.tokens.first().map(|token| &token.token_type),
+        Some(TokenType::Eol)
+    );
+    if same_line_body && stream.expr_ctx.arg_list.is_inline() {
+        stream.expr_ctx.lambda_body_chain_indent = Some(saved_indent);
+    }
 
     // Parse the block with reset argument list flags
     let result = reset_inside_argument_list(block).process(stream);
@@ -45,6 +57,7 @@ fn lambda_block(stream: Input) -> IResult<Block> {
     match result {
         Ok((mut stream, block)) => {
             stream.indent_level = saved_indent;
+            stream.expr_ctx.lambda_body_chain_indent = saved_chain_indent;
             Ok((stream, block))
         }
         Err(e) => Err(e),

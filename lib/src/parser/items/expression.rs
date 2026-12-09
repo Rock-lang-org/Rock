@@ -1016,8 +1016,14 @@ pub fn dot(stream: Input) -> IResult<IdentOrNumber> {
         // If the dot's indent level is less than the current indent level,
         // it belongs to an outer scope and should not be consumed here
         // This prevents lambda bodies from consuming dots that belong to the outer expression
+        // A same-line lambda body in an inline argument also leaves dots at
+        // the enclosing chain's indent to that chain.
         if (dot_indent_level as usize) < stream.indent_level
             || stream.expr_ctx.infix_continuation_indent == Some(dot_indent_level as usize)
+            || stream
+                .expr_ctx
+                .lambda_body_chain_indent
+                .is_some_and(|chain_indent| dot_indent_level as usize <= chain_indent)
         {
             return Err(ParseError::Fail);
         }
