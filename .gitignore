@@ -1,6 +1,6 @@
 /target
 /build
-/benches/*/build/
+/std/benches/*/build/
 /docs/book/
 /docs/site-dist/
 /docs/.deps/
