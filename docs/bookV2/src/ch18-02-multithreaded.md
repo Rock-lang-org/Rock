@@ -25,11 +25,11 @@ first_line = raw ->
 
 route_request: U64 -> String -> String
 route_request = request_id, request_line ~>
-    if request_line.starts_with "GET / HTTP/1.1"
-    then format_response "200 OK", (%format "Hello from Rock! (request #", request_id, ")\n").as_str!
-    else if request_line.starts_with "GET /health HTTP/1.1"
-    then format_response "200 OK", "ok\n"
-    else format_response "404 Not Found", "404: route not found\n"
+    match request_line.as_str!
+        "GET / HTTP/1.1" =>
+            format_response "200 OK", (%format "Hello from Rock! (request #", request_id, ")\n").as_str!
+        "GET /health HTTP/1.1" => format_response "200 OK", "ok\n"
+        _ => format_response "404 Not Found", "404: route not found\n"
 
 decode_request: &[U8] -> I64 -> Result String, IoError
 decode_request = buffer, count ->
