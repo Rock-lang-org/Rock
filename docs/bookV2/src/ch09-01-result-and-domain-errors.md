@@ -54,11 +54,10 @@ impl Show for AgeError
 
 validate_age: I64 -> Result I64, AgeError
 validate_age = age ->
-    if age < 0
-    then Err AgeError::Negative
-    else if age > 150
-    then Err AgeError::TooLarge
-    else Ok age
+    match age
+        n if n < 0 => Err AgeError::Negative
+        n if n > 150 => Err AgeError::TooLarge
+        n => Ok n
 
 main = !->
     match validate_age -5

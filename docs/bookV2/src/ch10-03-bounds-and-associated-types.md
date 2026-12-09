@@ -51,8 +51,8 @@ label = value ->
     %format "[", (String::from value), "]"
 
 main = !->
-    (label 42).println!
-    (label "ok").println!
+    label 42 .println!
+    label "ok" .println!
 ```
 
 ## Generic `impl` Blocks
@@ -74,8 +74,7 @@ impl Wrapper T where T: Show
         %println "<", self.value, ">"
 
 main = !->
-    w = Wrapper::new 99
-    w.print_wrapped!
+    Wrapper::new 99 .print_wrapped!
 ```
 
 A `Wrapper` holding a type that implements `Show` gets `.print_wrapped!`; a `Wrapper` holding a type without `Show` still works as a `Wrapper`, it just doesn't expose `.print_wrapped!`.

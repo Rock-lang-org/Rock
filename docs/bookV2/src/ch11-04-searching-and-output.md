@@ -35,11 +35,12 @@ impl Config
 
     build: &[String] -> Result Config, AppError
     build = args ->
-        if args.len! >= 4 && args[1].as_str! == "-i"
-        then Ok (Config::new args[2].clone!, args[3].clone!, true)
-        else if args.len! < 3
-        then Err AppError::NotEnoughArgs
-        else Ok (Config::new args[1].clone!, args[2].clone!, false)
+        match args
+            [_, flag, query, file_path, ..] if flag.as_str! == "-i" =>
+                Ok (Config::new query.clone!, file_path.clone!, true)
+            [_, query, file_path, ..] =>
+                Ok (Config::new query.clone!, file_path.clone!, false)
+            _ => Err AppError::NotEnoughArgs
 
     @query: &Str
     @query = -> self.query.as_str!
@@ -52,14 +53,16 @@ impl Config
 
 search: &Str -> &Str -> Vec String
 < search = query, contents ->
-    contents.lines!
-        .filter (line -> line.contains query)
+    contents
+        .lines!
+        .filter (.contains query)
 
 search_case_insensitive: &Str -> &Str -> Vec String
 < search_case_insensitive = query, contents ->
     needle = query.to_lowercase!
-    contents.lines!
-        .filter (line -> line.to_lowercase!.contains needle.as_str!)
+    contents
+        .lines!
+        .filter (.to_lowercase!.contains needle.as_str!)
 
 find_matches: &Config -> String -> Vec String
 find_matches = config, contents ->
@@ -75,7 +78,7 @@ run: Config -> Result (), AppError
 < run = config ->
     read_to_string config.file_path!
         <!> AppError::Io
-        <&> (contents -> find_matches &config, contents)
+        <&> find_matches &config, _
         <&> print_lines
 ```
 

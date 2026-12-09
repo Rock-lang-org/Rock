@@ -70,10 +70,10 @@ run: Config -> Result (), AppError
     path = config.file_path!
     read_to_string path
         <!> AppError::Io
-        <&> (contents -> report_loaded path, contents)
+        <&> report_loaded path, _
 ```
 
-Look how cleanly `<!> AppError::Io` converts `Result String, IoError` into `Result String, AppError` without any `match` boilerplate!
+Look how cleanly `<!> AppError::Io` converts `Result String, IoError` into `Result String, AppError` without any `match` boilerplate, and `report_loaded path, _` uses a call hole `_` ([Chapter 12](ch12-02-partial-application.md)) so we don't need a wrapper lambda!
 
 ## Keeping `src/main.rk` Thin and Functional
 

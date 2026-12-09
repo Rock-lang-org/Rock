@@ -55,7 +55,7 @@ classify = score ->
     else "needs practice"
 
 main = !->
-    (classify 85).println!
+    classify 85 .println!
 ```
 
 ## Repetition with Loops
