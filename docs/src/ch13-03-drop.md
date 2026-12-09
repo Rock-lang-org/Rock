@@ -17,7 +17,7 @@ impl CustomResource
 
 impl Drop for CustomResource
     ~@drop = ->
-        %println "Dropping resource: ", self.label
+        %println "Dropping resource: ", @label
         return
 
 main = ->

@@ -21,7 +21,7 @@ impl Article
         author: String::from author
 
 impl Summary for Article
-    @summarize = -> %format self.headline, " by ", self.author
+    @summarize = -> %format @headline, " by ", @author
 
 struct Post
     username: String
@@ -34,7 +34,7 @@ impl Post
         content: String::from content
 
 impl Summary for Post
-    @summarize = -> %format self.username, ": ", self.content
+    @summarize = -> %format @username, ": ", @content
 
 main = ->
     article = Article::new "Rock v0.8.1 Released", "Ada"
@@ -65,7 +65,7 @@ impl Note
         writer: String::from writer
 
 impl Summary for Note
-    @author = -> self.writer.as_str!
+    @author = -> @writer.as_str!
 
 main = ->
     note = Note::new "Linus"

@@ -180,9 +180,9 @@ impl Point
     @sum = -> @x + @y                   // `@`  : shared borrow of self (`@x` = self.x)
 
     ^@shift = dx !->                    // `^@` : mutable borrow of self
-        self.x = self.x + dx
+        @x = @x + dx
 
-    ~@into_tuple = -> (self.x, self.y)  // `~@` : consumes self
+    ~@into_tuple = -> (@x, @y)          // `~@` : consumes self
 
 main = !->
     mut p = Point::new 1, 2
@@ -285,7 +285,7 @@ struct Resource
     < id: I64
 
 impl Drop for Resource
-    ~@drop = !-> %println "dropping ", self.id
+    ~@drop = !-> %println "dropping ", @id
 
 struct Meters
     < value: I64
@@ -361,7 +361,7 @@ struct Rect
     < h: I64
 
 impl Area for Rect
-    @area = -> self.w * self.h
+    @area = -> @w * @h
 
 // Associated types.
 trait Source
@@ -370,7 +370,7 @@ trait Source
 
 impl Source for Rect
     type Item = I64
-    @read = -> self.w
+    @read = -> @w
 
 // Generic function with a bound.
 print_area: &T -> () where T: Area

@@ -23,7 +23,7 @@ impl Alert
         text: String::from text
 
 impl Summary for Alert
-    @summarize = -> self.text.clone!
+    @summarize = -> @text.clone!
 
 main = ->
     alert = Alert::new "Tests passed"
@@ -71,7 +71,7 @@ impl Wrapper T
 impl Wrapper T where T: Show
     @print_wrapped: ()
     @print_wrapped = ->
-        %println "<", self.value, ">"
+        %println "<", @value, ">"
 
 main = ->
     Wrapper::new 99 .print_wrapped!
@@ -98,7 +98,7 @@ impl BoxedInt
 
 impl Container for BoxedInt
     type Item = I64
-    @first = -> Some &self.value
+    @first = -> Some &@value
 
 inspect_first: &C -> Option &C::Item where C: Container
 inspect_first = container ->

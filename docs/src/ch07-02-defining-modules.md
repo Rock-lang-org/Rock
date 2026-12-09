@@ -72,7 +72,7 @@ impl Account
         balance: initial
 
     @balance: I64
-    @balance = -> self.balance
+    @balance = -> @balance
 
 main = ->
     acct = Account::open (String::from "Ada"), 100

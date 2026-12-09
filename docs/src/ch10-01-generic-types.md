@@ -18,10 +18,10 @@ impl Pair A, B
         second: second
 
     @first_ref: &A
-    @first_ref = -> &self.first
+    @first_ref = -> &@first
 
     @second_ref: &B
-    @second_ref = -> &self.second
+    @second_ref = -> &@second
 
 main = ->
     p = Pair::new 42, "answer"
@@ -46,10 +46,10 @@ impl Pair A, B
         second: second
 
     @first: &A
-    @first = -> &self.first
+    @first = -> &@first
 
     @second: &B
-    @second = -> &self.second
+    @second = -> &@second
 
 sum_same: Pair I64 -> I64
 sum_same = pair -> *(pair.first!) + *(pair.second!)
@@ -125,7 +125,7 @@ impl Buffer T, N
         data: data
 
     @at: I64 -> &T
-    @at = idx -> &self.data[idx]
+    @at = idx -> &@data[idx]
 
 filled: [I64; N] -> [I64; N]
 filled = _ -> [7; N]

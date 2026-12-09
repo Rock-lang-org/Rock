@@ -56,10 +56,10 @@ impl Config
         else Ok (Config::new args[1].clone!, args[2].clone!)
 
     @query: &Str
-    @query = -> self.query.as_str!
+    @query = -> @query.as_str!
 
     @file_path: &Str
-    @file_path = -> self.file_path.as_str!
+    @file_path = -> @file_path.as_str!
 
 report_loaded: &Str -> String -> ()
 report_loaded = path, contents !->

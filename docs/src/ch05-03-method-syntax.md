@@ -18,7 +18,7 @@ impl Rectangle
         height: height
 
     @area: I64
-    @area = -> self.width * self.height
+    @area = -> @width * @height
 
 main = ->
     rect1 = Rectangle::new 30, 50
@@ -54,14 +54,14 @@ impl Counter
         value: value
 
     @read: I64
-    @read = -> self.value
+    @read = -> @value
 
     ^@add: I64 -> ()
     ^@add = amount ->
-        self.value = self.value + amount
+        @value = @value + amount
 
     ~@into_value: I64
-    ~@into_value = -> self.value
+    ~@into_value = -> @value
 
 main = ->
     mut counter = Counter::new 10
@@ -79,9 +79,9 @@ Notice how readable the API is at a glance: just by looking at `@`, `^@`, or `~@
 
 ### Field vs. Method Shorthand
 
-Inside a method body, you access fields through `self.field` (or `@field` as a concise shorthand). If a struct has a field and a method with the **same name** (for example, a `size` field and a `@size` method), Rock disambiguates them cleanly:
+Inside a method body, you access fields with `@field`. If a struct has a field and a method with the **same name** (for example, a `size` field and a `@size` method), Rock disambiguates them cleanly:
 
-- `self.size` reads the **field**.
+- `@size` reads the **field**.
 - `self.size!` calls the zero-argument **method**.
 
 ## Methods with More Parameters
@@ -100,11 +100,11 @@ impl Rectangle
         height: height
 
     @area: I64
-    @area = -> self.width * self.height
+    @area = -> @width * @height
 
     @can_hold: &Rectangle -> Bool
     @can_hold = other ->
-        self.width > other.width && self.height > other.height
+        @width > other.width && @height > other.height
 
 main = ->
     rect1 = Rectangle::new 30, 50
@@ -132,7 +132,7 @@ impl Rectangle
             height: size
 
     @area: I64
-    @area = -> self.width * self.height
+    @area = -> @width * @height
 
 main = ->
     sq = Rectangle::square 12

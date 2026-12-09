@@ -52,16 +52,16 @@ impl Vec2
         y: y
 
     @x: I64
-    @x = -> self.x
+    @x = -> @x
 
     @y: I64
-    @y = -> self.y
+    @y = -> @y
 
 trait AddVec Rhs
     @<+>: &Rhs -> Vec2
 
 impl AddVec Vec2 for Vec2
-    @<+> = other -> Vec2::new (self.x + other.x), (self.y + other.y)
+    @<+> = other -> Vec2::new (@x + other.x), (@y + other.y)
 
 main = ->
     a = Vec2::new 1, 2

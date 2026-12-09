@@ -43,13 +43,13 @@ impl Config
             _ => Err AppError::NotEnoughArgs
 
     @query: &Str
-    @query = -> self.query.as_str!
+    @query = -> @query.as_str!
 
     @file_path: &Str
-    @file_path = -> self.file_path.as_str!
+    @file_path = -> @file_path.as_str!
 
     @ignore_case: Bool
-    @ignore_case = -> self.ignore_case
+    @ignore_case = -> @ignore_case
 
 search: &Str -> &Str -> Vec String
 < search = query, contents ->
