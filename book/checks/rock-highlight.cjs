@@ -4,7 +4,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const repoRoot = path.resolve(__dirname, "../..");
-const grammarRoot = path.join(repoRoot, "docs/.deps/tree-sitter-rock");
+const grammarRoot = path.join(repoRoot, "book/.deps/tree-sitter-rock");
 const queryPath = path.join(grammarRoot, "queries/highlights.scm");
 const localsPath = path.join(grammarRoot, "queries/locals.scm");
 
@@ -57,7 +57,7 @@ function htmlSource(html) {
 function highlightSources(sources) {
     if (!sources.length) return [];
     for (const file of [queryPath, localsPath]) {
-        if (!fs.existsSync(file)) throw new Error(`Missing Rock AST highlight query: ${file}. Run \`node checks/fetch-grammar.cjs\` from docs (or \`node docs/checks/fetch-grammar.cjs\` from the repository root) before building or serving the book.`);
+        if (!fs.existsSync(file)) throw new Error(`Missing Rock AST highlight query: ${file}. Run \`node checks/fetch-grammar.cjs\` from book (or \`node book/checks/fetch-grammar.cjs\` from the repository root) before building or serving the book.`);
     }
     const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "rock-book-"));
     try {

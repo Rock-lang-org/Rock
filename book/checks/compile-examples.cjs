@@ -48,7 +48,7 @@ function main() {
     console.log(`Compiler: ${compiler}\nLogs: ${output}`);
     const std = artifact("std", path.join(root, "std/src/lib.rk"), []);
     const examples = [];
-    for (const file of [path.join(root, "README.md"), path.join(root, "std/README.md"), path.join(root, "docs/LANGUAGE_SPECIFICATION.md"), ...walk(path.join(root, "docs/src"))]
+    for (const file of [path.join(root, "README.md"), path.join(root, "std/README.md"), path.join(root, "docs/LANGUAGE_SPECIFICATION.md"), ...walk(path.join(root, "book/src"))]
         .filter(file => file.endsWith(".md"))) {
         // The root README uses GitHub's Haskell highlighting for Rock sources.
         // Preserve offsets so diagnostics still point to the original lines.
@@ -81,7 +81,7 @@ function main() {
             });
         }
     }
-    for (const file of walk(path.join(root, "docs/examples")).filter(file => file.endsWith(".rk"))) {
+    for (const file of walk(path.join(root, "book/examples")).filter(file => file.endsWith(".rk"))) {
         examples.push({ location: path.relative(root, file), source: fs.readFileSync(file, "utf8"), namedFiles: [] });
     }
 

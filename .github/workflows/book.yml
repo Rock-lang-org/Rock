@@ -4,7 +4,7 @@ on:
   push:
     branches: [master]
     paths:
-      - "docs/**"
+      - "book/**"
       - ".github/workflows/book.yml"
       - "scripts/assemble-site.sh"
   workflow_dispatch:
@@ -30,19 +30,19 @@ jobs:
         with:
           node-version: 22
       - name: Fetch pinned grammar and generate Rock parser
-        run: node docs/checks/fetch-grammar.cjs
+        run: node book/checks/fetch-grammar.cjs
       - name: Test book highlighting
-        run: node --test docs/checks/rock-highlight.test.cjs
+        run: node --test book/checks/rock-highlight.test.cjs
       - name: Build book
-        run: mdbook build docs
+        run: mdbook build book
       - name: Verify book
-        run: node docs/checks/verify-book.cjs
+        run: node book/checks/verify-book.cjs
       - name: Assemble site
         run: bash scripts/assemble-site.sh
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: docs/site-dist
+          path: book/site-dist
 
   # A separate job: a just-uploaded artifact can stay missing from the run's
   # artifact listing for up to a minute (actions/deploy-pages#451), and a

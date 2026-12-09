@@ -68,7 +68,7 @@ fn rock_sources() -> Vec<PathBuf> {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut files = Vec::new();
-    for tree in ["docs/examples", "examples", "lib/tests/fixtures", "std/src"] {
+    for tree in ["book/examples", "examples", "lib/tests/fixtures", "std/src"] {
         collect(&root.join(tree), &mut files);
     }
     files

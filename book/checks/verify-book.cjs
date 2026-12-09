@@ -25,7 +25,7 @@ function fail(message) {
 }
 
 if (!fs.existsSync(outputRoot)) {
-    fail("The rendered book is missing; run `mdbook build docs` first.");
+    fail("The rendered book is missing; run `mdbook build book` first.");
 }
 
 const summaryPath = path.join(sourceRoot, "SUMMARY.md");
