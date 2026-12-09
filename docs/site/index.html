@@ -261,7 +261,7 @@ p code,
 
 .code-caption { color: var(--muted); font-size: 0.92rem; margin: 0.9rem 0 0; text-align: left; }
 
-.hero-code { max-width: 780px; margin: 2.7rem auto 0; }
+.hero-code { max-width: 900px; margin: 2.7rem auto 0; }
 
 /* Terminal-style chrome for the hero panel */
 .panel-bar {
@@ -783,8 +783,9 @@ h2.section-title.in-view::after { width: 100%; }
                     <p>
                         Threads use the same <code>Result</code> operators as every other
                         fallible operation. One chain starts a task, joins it, and handles
-                        either outcome — <code>&gt;&gt;-</code> joins, <code>&lt;&amp;&gt;</code>
-                        prints the result, and <code>&lt;!&gt;</code> reports failure.
+                        either outcome — <code>&gt;&gt;-</code> is <code>Monad::bind</code>,
+                        <code>&lt;&amp;&gt;</code> is <code>Functor::fmap</code>, and
+                        <code>&lt;!&gt;</code> is the catch operator.
                     </p>
                 </div>
                 <div class="shot">
