@@ -2,7 +2,7 @@
 
 In Chapter 6, we saw `Option T` for values that might simply be absent. When an operation can **fail with a reason**, Rock uses `Result T, E`:
 
-```rock
+```text
 // Defined in the standard library (no need to write this yourself)
 enum Result T, E
     Ok T

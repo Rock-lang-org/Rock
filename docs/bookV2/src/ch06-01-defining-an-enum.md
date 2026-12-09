@@ -1,15 +1,6 @@
 # Defining an Enum
 
-Suppose we are modeling traffic lights, which can only ever be red, yellow, or green. An enum captures that constraint directly in the type system:
-
-```rock
-enum Light
-    Red
-    Yellow
-    Green
-```
-
-Each variant is listed indented under `enum Light`. To construct a value, qualify the variant with its enum name and `::`:
+Suppose we are modeling traffic lights, which can only ever be red, yellow, or green. An enum captures that constraint directly in the type system. Each variant is listed indented under `enum Light`, and you construct a value by qualifying the variant with its enum name and `::`:
 
 ```rock
 enum Light
@@ -76,7 +67,7 @@ main = !->
 
 Many languages have a `null` or `nil` value that can silently stand in for any object, leading to infamous null-pointer crashes at runtime. Rock does **not** have `null`. Instead, when a value might be absent, Rock uses the standard library's `Option` enum:
 
-```rock
+```text
 // Defined in the standard library (no need to write this yourself)
 enum Option T
     Some T

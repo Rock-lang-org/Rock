@@ -67,7 +67,8 @@ main = !->
         n + step
 
     result = apply_twice &mut bump, 10
-    %println "result = ", result, ", step = ", step
+    %println "result = ", result
+    %println "one more = ", bump 10
 ```
 
 Notice two helpful details here:

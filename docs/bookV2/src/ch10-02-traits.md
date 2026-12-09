@@ -11,15 +11,15 @@ trait Summary
     @summarize: String
 
 struct Article
-    headline: String
-    author: String
+    < headline: String
+    < author: String
 
 impl Summary for Article
     @summarize = -> %format self.headline, " by ", self.author
 
 struct Post
-    username: String
-    content: String
+    < username: String
+    < content: String
 
 impl Summary for Post
     @summarize = -> %format self.username, ": ", self.content
@@ -49,7 +49,7 @@ trait Summary
     @summarize = -> %format "(Read more from ", self.author!, "...)"
 
 struct Note
-    writer: String
+    < writer: String
 
 impl Summary for Note
     @author = -> self.writer.as_str!

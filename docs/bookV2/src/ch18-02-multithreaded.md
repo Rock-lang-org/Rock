@@ -1,11 +1,10 @@
 # Turning It into a Multithreaded Server
 
-In our single-threaded server, if one client sends a slow request, every other client has to wait in line. Let's upgrade `hello_server` so that each incoming connection is handled concurrently on its own OS thread, and let's track the total number of requests served using an `Arc AtomicU64`!
+In our single-threaded server, if one client sends a slow request, every other client has to wait in line. Let's upgrade `hello_server` so that each incoming connection is handled concurrently on its own OS thread, and let's track the total number of requests served using an `Arc (Mutex U64)`!
 
 Update `src/main.rk`:
 
 ```rock
-> std::concurrency::atomic::AtomicU64
 > std::concurrency::thread::spawn_detached
 > std::io::Read
 > std::io::Write
@@ -46,6 +45,13 @@ handle_connection = mut stream, request_id !->
                     stream.write_str bad.as_str!
         Err err => %println "read error: ", err
 
+next_request_id: &Arc (Mutex U64) -> U64
+next_request_id = counter ->
+    mut guard = (*(*counter)).lock!
+    value = guard.get_mut!
+    *value = *value + (1 as U64)
+    *value
+
 main = !->
     addr = SocketAddrV4::localhost 7878
     listener = match TcpListener::bind addr
@@ -54,7 +60,7 @@ main = !->
             %println "Failed to bind 127.0.0.1:7878: ", err
             return
 
-    request_count = Arc::new (AtomicU64::new 0)
+    request_count = Arc::new (Mutex::new (0 as U64))
     "Multithreaded server listening on http://127.0.0.1:7878".println!
 
     loop
@@ -62,7 +68,7 @@ main = !->
             Ok stream =>
                 counter = request_count.clone!
                 match spawn_detached (->
-                    id = (*counter).fetch_add 1 + 1
+                    id = next_request_id &counter
                     handle_connection stream, id
                     return)
                     Ok _ => ()
@@ -72,8 +78,8 @@ main = !->
 
 Notice how seamlessly Rock's ownership and concurrency rules fit together:
 
-1. `stream` (an owned `TcpStream`) and `counter` (an owned clone of `Arc AtomicU64`) are both `Owned` and `Send`, so the closure moves them safely into the worker thread.
-2. `(*counter).fetch_add 1 + 1` atomically assigns every request a unique sequential number without needing a mutex lock.
+1. `stream` (an owned `TcpStream`) and `counter` (an owned clone of `Arc (Mutex U64)`) are both `Owned` and `Send`, so the closure moves them safely into the worker thread.
+2. `next_request_id` locks the mutex, increments the counter, and immediately drops the `MutexGuard` before `handle_connection` even starts reading from the socket.
 3. When each worker finishes `handle_connection`, `stream` and `counter` are dropped automatically.
 
 Run `rock run` and send several requests with `curl http://127.0.0.1:7878/` — you'll see the request counter increment on every call!

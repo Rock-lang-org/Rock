@@ -8,8 +8,8 @@ Put type parameters after the type name, separated by commas:
 
 ```rock
 struct Pair A, B
-    first: A
-    second: B
+    < first: A
+    < second: B
 
 impl Pair A, B
     @first_ref: &A
@@ -30,8 +30,8 @@ You can give trailing type parameters a default inside curly braces `{B = A}`. C
 
 ```rock
 struct Pair A, {B = A}
-    first: A
-    second: B
+    < first: A
+    < second: B
 
 main = !->
     same: Pair I64 = Pair
@@ -50,6 +50,11 @@ Use `type` to give a shorter name to a complex or frequently repeated type:
 ```rock
 type GridRow = [I64; 3]
 type IntResult E = Result I64, E
+
+main = !->
+    row: GridRow = [1, 2, 3]
+    ok: IntResult &Str = Ok row[0]
+    %println ok
 ```
 
 A type alias does not create a brand-new type; it is a transparent synonym for the underlying type.
@@ -95,7 +100,7 @@ Generics aren't limited to types — you can also parameterize over **fixed arra
 
 ```rock
 struct Buffer T, {N: usize = 4}
-    data: [T; N]
+    < data: [T; N]
 
 filled: [I64; N] -> [I64; N]
 filled = _ -> [7; N]

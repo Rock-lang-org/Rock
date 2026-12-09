@@ -15,7 +15,7 @@ notify = item !->
     %println "Breaking news! ", item.summarize!
 
 struct Alert
-    text: String
+    < text: String
 
 impl Summary for Alert
     @summarize = -> self.text.clone!
@@ -33,6 +33,10 @@ announce: &T -> () where T: Show, T: Clone
 announce = item !->
     copy = item.clone!
     %println "Item: ", copy
+
+main = !->
+    name = String::from "Rock"
+    announce &name
 ```
 
 Rock also allows `where` clauses to constrain **concrete types** — for example, `where String: From T`, which says "`String` must know how to be constructed from `T`":
@@ -40,7 +44,7 @@ Rock also allows `where` clauses to constrain **concrete types** — for example
 ```rock
 label: T -> String where String: From T
 label = value ->
-    %format "[", String::from value, "]"
+    %format "[", (String::from value), "]"
 
 main = !->
     (label 42).println!
@@ -53,7 +57,7 @@ You can implement methods or traits conditionally — only for types that satisf
 
 ```rock
 struct Wrapper T
-    value: T
+    < value: T
 
 impl Wrapper T where T: Show
     @print_wrapped: ()
@@ -78,7 +82,7 @@ trait Container
     @first: Option &Self::Item
 
 struct BoxedInt
-    value: I64
+    < value: I64
 
 impl Container for BoxedInt
     type Item = I64

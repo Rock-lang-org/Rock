@@ -42,8 +42,8 @@ Making an operator a trait method lets different types supply their own implemen
 infix 9 <+>
 
 struct Vec2
-    x: I64
-    y: I64
+    < x: I64
+    < y: I64
 
 trait AddVec Rhs
     @<+>: &Rhs -> Vec2

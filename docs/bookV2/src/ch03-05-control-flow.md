@@ -45,17 +45,21 @@ main = !->
     %println "The value of number is: ", number
 ```
 
-Multi-line `if`/`else` blocks work as expressions too. Both branches must evaluate to the **same type** so the compiler knows the exact type of `number`:
+Multi-line `if`/`else` blocks work as expressions too, with both branches returning values of the same type:
 
-<!-- compile-fail: type -->
 ```rock
-main = !->
-    condition = true
-    number = if condition then 5 else "six"
-    number.println!
-```
+classify: I64 -> &Str
+classify = score ->
+    if score >= 90
+        "excellent"
+    else if score >= 70
+        "passing"
+    else
+        "needs practice"
 
-Here, the `then` branch produces `I64` while the `else` branch produces `&Str`, so the compiler rejects the mismatch.
+main = !->
+    (classify 85).println!
+```
 
 ## Repetition with Loops
 

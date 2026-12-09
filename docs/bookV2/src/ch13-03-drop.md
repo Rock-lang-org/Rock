@@ -8,7 +8,7 @@ Implement `Drop` by defining its single consuming method `~@drop`:
 
 ```rock
 struct CustomResource
-    label: &Str
+    < label: &Str
 
 impl Drop for CustomResource
     ~@drop = ->

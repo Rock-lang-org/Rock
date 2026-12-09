@@ -52,50 +52,22 @@ main = !->
 
 There is a lot going on in this short program! Let's walk through it line by line, knowing that we'll unpack every piece thoroughly in later chapters.
 
-First, to read from standard input, we bring `stdin` and the `Read` capability into scope from the standard library:
-
-```rock
-> std::io::stdin
-> std::io::Read
-```
+First, to read from standard input, we bring `stdin` and the `Read` capability into scope from the standard library using `> std::io::stdin` and `> std::io::Read`.
 
 In Rock, `>` imports items from another module (we'll cover modules and imports in Chapter 7). A small set of common types and helpers — like `String`, `Option`, `Result`, `Some`, `None`, `Ok`, `Err`, and `%println` — are already available everywhere automatically through the *prelude*.
 
 Next, we define a small helper function `read_line = ->` that takes no arguments and returns an `Option String` (either `Some` text or `None` if reading failed or reached end-of-file):
 
-```rock
-    mut input = stdin!
-    mut buffer: [U8; 128] = [0; 128]
-```
+- `mut input = stdin!` calls the zero-argument `stdin` function to get a handle to standard input. We mark `input` with `mut` because reading from it mutates its internal state.
+- `mut buffer: [U8; 128] = [0; 128]` creates a fixed-size array of 128 bytes initialized to all zeroes, marked `mut` because `input.read` will write bytes into it.
 
-- `stdin!` calls the zero-argument `stdin` function to get a handle to standard input. We mark `input` with `mut` because reading from it mutates its internal state.
-- `buffer` is a fixed-size array of 128 bytes (`[U8; 128]`), initialized to all zeroes (`[0; 128]`). We also mark it `mut` because `input.read` will write bytes into it.
-
-Then we call `input.read (&mut buffer)`:
-
-```rock
-    match input.read (&mut buffer)
-        Ok count =>
-            if count <= 0
-                None
-            else
-                String::from_utf8 (&buffer[..count])
-        Err _ => None
-```
+Then we call `input.read (&mut buffer)` and `match` on its result:
 
 - `&mut buffer` passes a *mutable reference* to `buffer` so `read` can fill it with the bytes you typed without taking ownership of the array (Chapter 4).
 - `input.read` returns a `Result` — either `Ok count` (the number of bytes read) or `Err` (an I/O error). We use `match` to handle both outcomes (Chapters 6 and 9).
 - When `count` is positive, `&buffer[..count]` slices just the bytes that were actually read, and `String::from_utf8` turns those bytes into a valid UTF-8 `String` wrapped in `Option`.
 
-Finally, in `main`:
-
-```rock
-    match read_line!
-        Some line => %println "You guessed: ", line.trim!
-        None => "Could not read input.".println!
-```
-
-We call `read_line!`, match on whether we got `Some line` or `None`, strip the trailing newline with `.trim!`, and print the guess using `%println`.
+Finally, in `main`, we call `read_line!`, match on whether we got `Some line` or `None`, strip the trailing newline with `.trim!`, and print the guess using `%println`.
 
 Test it out with `rock run`:
 
@@ -203,17 +175,7 @@ main = !->
                 break
 ```
 
-Look how much cleaner this version is too! Notice a subtle and powerful Rock feature we just used: **`match` is an expression that produces a value**.
-
-```rock
-        guess = match line.trim!.parse_i64!
-            Some number => number
-            None =>
-                "Please type a valid number!".println!
-                continue
-```
-
-Instead of nesting `match` inside `match`, we bind `guess` directly to the result of the `match`:
+Look how much cleaner this version is too! Notice a subtle and powerful Rock feature we just used: **`match` is an expression that produces a value**. Instead of nesting `match` inside `match`, we bind `guess` directly to the result of `match line.trim!.parse_i64!`:
 
 - If parsing succeeds (`Some number`), the `match` evaluates to `number`, which gets bound to `guess`.
 - If parsing fails (`None`), we print a friendly message and execute `continue`, which jumps straight back to the top of the `loop` to ask for another guess without incrementing `attempts`.

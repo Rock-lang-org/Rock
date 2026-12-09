@@ -6,32 +6,41 @@ Writing full paths like `std::collections::hash_map::HashMap` every time gets no
 
 ```rock
 > std::io::stdin
-> std::io::Read
+> std::io::stdout
+
+main = !->
+    _in = stdin!
+    _out = stdout!
 ```
 
-Once imported, you can refer to `stdin` and `Read` directly by their short names. Unresolved imports are always compile-time errors — even if you never reference the imported name — so typos are caught right away.
+Once imported, you can refer to `stdin` and `stdout` directly by their short names. Unresolved imports are always compile-time errors — even if you never reference the imported name — so typos are caught right away.
 
 ### Glob Imports
 
 To import all exported items from a module, use `*`:
 
+### `greetings.rk`
+
 ```rock
-> std::io::*
+hello: () -> &Str
+< hello = -> "Hello, Rock!"
+```
+
+### `main.rk`
+
+```rock
+mod greetings
+> greetings::*
+
+main = !->
+    hello!.println!
 ```
 
 If an explicit import and a glob import both provide the same name, the **explicit import wins**. (Note that exported macros are never imported by globs; they always require an explicit import, which we'll revisit in Chapter 17.)
 
 ### Re-Exporting with `<`
 
-A library module can import an internal item and immediately re-export it as part of its own public API using `<`:
-
-```rock
-// Inside src/math/mod.rk
-mod stats
-< stats::average
-```
-
-Now callers can write `> mylib::math::average` without knowing or caring about the internal `stats` submodule.
+A library module can import an internal item and immediately re-export it as part of its own public API using `<` — for example, writing `mod stats` followed by `< stats::average` inside `src/math/mod.rk`. Now callers can write `> mylib::math::average` without knowing or caring about the internal `stats` submodule.
 
 ## Target-Specific Code with `cfg`
 
@@ -39,12 +48,13 @@ Sometimes a module needs different implementations on Linux, macOS, and Windows.
 
 ```rock
 cfg(target_family = "unix")
-    mod unix_backend
-    > unix_backend::platform_id
+    platform_name = -> "Unix-like OS"
 
 cfg(target_family = "windows")
-    mod windows_backend
-    > windows_backend::platform_id
+    platform_name = -> "Windows"
+
+main = !->
+    platform_name!.println!
 ```
 
 On inactive targets, the declarations disappear before any files are loaded or imports resolved. Supported keys are:

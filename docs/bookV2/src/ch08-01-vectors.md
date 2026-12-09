@@ -19,17 +19,21 @@ main = !->
 
 Notice that `scores` is marked `mut` because `push` takes a mutable receiver (`^@push`).
 
-## Reading Elements
+## Reading and Removing Elements
 
-You can read elements by index (`scores[0]`), or remove the last element safely with `.pop!` (which returns an `Option T`, giving `None` if the vector is empty):
+You can read elements by index (`stack[0]`), safely look up an index with `.get` (returning `Option &T`), or remove an element by index with `.swap_remove` (returning `Option T`):
 
 ```rock
 main = !->
     mut stack = Vec::from [10, 20, 30]
     %println "first = ", stack[0]
 
-    match stack.pop!
-        Some last => %println "popped: ", last
+    match stack.get 1
+        Some value => %println "second = ", value
+        None => "out of bounds".println!
+
+    match stack.swap_remove 0
+        Some removed => %println "removed: ", removed
         None => "empty".println!
 ```
 

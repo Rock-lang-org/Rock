@@ -80,7 +80,7 @@ plus_one = x ->
 main = !->
     six = plus_one (Some 5)
     none = plus_one None
-    %println six == Some 6, " ", none == None
+    %println (six == Some 6), " ", (none == None)
 ```
 
 ## Catch-All Patterns, Wildcards, and Constants

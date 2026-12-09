@@ -49,13 +49,19 @@ The standard prelude also provides the stream-copy operator `|>>`, which copies 
 
 ```rock
 > std::io::fs::File
+> std::io::IoError
 > std::io::stdout
 
-copy_file_to_stdout: &Str -> Result I64, std::io::IoError
+copy_file_to_stdout: &Str -> Result I64, IoError
 copy_file_to_stdout = path ->
     file = File::open path?
     out = stdout!
     file |>> &out
+
+main = !->
+    match copy_file_to_stdout "poem.txt"
+        Ok bytes => %println "Copied ", bytes, " bytes"
+        Err err => %println "Copy error: ", err
 ```
 
 For `rockgrep`, reading the file with `read_to_string` is ideal. Now let's refactor our growing `main.rk` into a clean library and binary!

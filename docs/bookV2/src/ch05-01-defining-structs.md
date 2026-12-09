@@ -2,28 +2,16 @@
 
 Structs are similar to tuples in that they hold multiple values that can have different types. Unlike tuples, every piece of data in a struct has a **name**, so you never have to remember whether `.0` is the width or the height.
 
-## Declaring a Struct
+## Declaring and Instantiating a Struct
 
-Use the `struct` keyword followed by a `PascalCase` name, then indent each field as `name: Type`:
-
-```rock
-struct User
-    username: String
-    email: String
-    sign_in_count: I64
-    active: Bool
-```
-
-## Creating and Using an Instance
-
-To create an instance of a struct, write the struct's name followed by indented `field: value` lines:
+Use the `struct` keyword followed by a `PascalCase` name, then indent each field as `< name: Type`. In Rock, fields are **private to the struct's own `impl` block by default** — prefixing a field with `<` makes it constructible and readable from outside `impl` (including in `main`):
 
 ```rock
 struct User
-    username: String
-    email: String
-    sign_in_count: I64
-    active: Bool
+    < username: String
+    < email: String
+    < sign_in_count: I64
+    < active: Bool
 
 main = !->
     user1 = User
@@ -35,7 +23,7 @@ main = !->
     %println user1.username, " (", user1.email, ")"
 ```
 
-You read a field with dot notation: `user1.username`.
+To create an instance of a struct, write the struct's name followed by indented `field: value` lines. You read a field with dot notation: `user1.username`.
 
 ### Updating Fields
 
@@ -43,10 +31,10 @@ To change a field on an existing struct instance, assign to `instance.field`. Wh
 
 ```rock
 struct User
-    username: String
-    email: String
-    sign_in_count: I64
-    active: Bool
+    < username: String
+    < email: String
+    < sign_in_count: I64
+    < active: Bool
 
 main = !->
     mut user = User
@@ -72,8 +60,8 @@ If all of a struct's fields are `Copy` (for example, `I64` or `F64`), you can op
 
 ```rock
 struct Point
-    x: I64
-    y: I64
+    < x: I64
+    < y: I64
 
 impl Copy for Point
 
@@ -89,8 +77,8 @@ Structs whose fields are compile-time constants can also be used inside `const` 
 
 ```rock
 struct Point
-    x: I64
-    y: I64
+    < x: I64
+    < y: I64
 
 const ORIGIN: Point = Point
     x: 0
@@ -100,6 +88,6 @@ main = !->
     %println ORIGIN.x, ", ", ORIGIN.y
 ```
 
-## Field Visibility Preview
+## Keeping Fields Private
 
-Inside the same module, all fields of a struct are accessible. When you share a struct across modules (Chapter 7), fields are private by default unless you prefix them with `<` (such as `< x: I64`).
+Whenever you want to hide internal fields so callers must go through a constructor or methods (just like `std`'s `Vec` and `HashMap` do), simply omit `<` on those fields. We'll see how `impl` blocks work in Section 5.3, and how `<` controls module-level visibility in Chapter 7.

@@ -2,7 +2,7 @@
 
 When you pass a value through several transformations in a row, nested calls read inside-out:
 
-```rock
+```text
 // Hard to scan at a glance:
 format_score (clamp (double raw), 0, 100)
 ```

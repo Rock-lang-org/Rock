@@ -108,7 +108,9 @@ abs_value = n ->
     n
 
 main = !->
-    %println abs_value -7, " ", abs_value 4
+    %println (abs_value -7), " ", (abs_value 4)
 ```
+
+Notice the parentheses around `(abs_value -7)` inside `%println`: because function calls consume comma-separated arguments, parenthesizing a call inside `%println` or `%format` keeps the following comma as a separator for `%println` rather than another argument to `abs_value`.
 
 Most Rock functions simply let the final expression be the return value, using `return` only for early exits.

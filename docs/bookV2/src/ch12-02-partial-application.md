@@ -47,7 +47,7 @@ For single-step operations, Rock supports two ultra-compact shorthands:
 main = !->
     nums = Vec::from [1, 2, 3]
     plus_ten = nums.map (+ 10)
-    for_each &plus_ten, (!.println!)
+    for_each plus_ten, (!.println!)
 ```
 
 ## Methods as Values
@@ -56,7 +56,7 @@ Remember from Chapter 1 why zero-argument calls require `!`? Because omitting `!
 
 ```rock
 struct Counter
-    value: I64
+    < value: I64
 
 impl Counter
     @get: I64

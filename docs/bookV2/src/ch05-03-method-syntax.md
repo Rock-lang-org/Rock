@@ -8,8 +8,8 @@ Let's turn `area` from the previous section into a method on `Rectangle`:
 
 ```rock
 struct Rectangle
-    width: I64
-    height: I64
+    < width: I64
+    < height: I64
 
 impl Rectangle
     @area: I64
@@ -43,7 +43,7 @@ Here is a single `Counter` struct demonstrating all three contracts side by side
 
 ```rock
 struct Counter
-    value: I64
+    < value: I64
 
 impl Counter
     @read: I64
@@ -84,8 +84,8 @@ Methods can take additional parameters after `=`, just like ordinary functions:
 
 ```rock
 struct Rectangle
-    width: I64
-    height: I64
+    < width: I64
+    < height: I64
 
 impl Rectangle
     @area: I64
@@ -106,8 +106,8 @@ main = !->
         width: 60
         height: 45
 
-    %println "Can rect1 hold rect2? ", rect1.can_hold &rect2
-    %println "Can rect1 hold rect3? ", rect1.can_hold &rect3
+    %println "Can rect1 hold rect2? ", (rect1.can_hold &rect2)
+    %println "Can rect1 hold rect3? ", (rect1.can_hold &rect3)
 ```
 
 ## Associated Functions

@@ -14,8 +14,9 @@ src/
 
 In `src/math.rk`, write your helper functions and prefix anything you want other modules to see with `<` (think of `<` as an arrow pointing *out* of the module — exporting):
 
+### `math.rk`
+
 ```rock
-// src/math.rk
 square: I64 -> I64
 < square = n -> n * n
 
@@ -25,8 +26,9 @@ helper = n -> n + 1
 
 In `src/main.rk`, load the module with `mod math` and call the exported function using `math::square`:
 
+### `main.rk`
+
 ```rock
-// src/main.rk
 mod math
 
 main = !->
@@ -59,10 +61,22 @@ Privacy works cleanly on custom types too:
 - **Structs**: Prefixing a struct with `<` makes the type public, while each field remains **private by default** unless you also mark that field with `<`:
 
 ```rock
-// Exported struct with one public field and one private field
 < struct Account
     < owner: String
     balance: I64
+
+impl Account
+    open: String -> I64 -> Account
+    open = owner, initial -> Account
+        owner: owner
+        balance: initial
+
+    @balance: I64
+    @balance = -> self.balance
+
+main = !->
+    acct = Account::open (String::from "Ada"), 100
+    %println acct.owner, ": ", acct.balance!
 ```
 
 This lets you keep invariants private (like `balance`) and expose only controlled methods for modifying them.

@@ -45,7 +45,7 @@ main = !->
         *entry = *entry + 1
 
     for (word, count) in counts.iter!
-        %println word, ": ", count
+        %println *word, ": ", count
 ```
 
 Look how clean that word-frequency counter is! `counts.get_or_insert word, 0` looks up `word`, inserts `0` if it isn't there yet, and returns a `&mut I64` that we increment with `*entry = *entry + 1`.
@@ -88,7 +88,7 @@ main = !->
 
     pos = (1, 2)
     match grid.get &pos
-        Some label => label.println!
+        Some label => (*label).println!
         None => "empty".println!
 ```
 

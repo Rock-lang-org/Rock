@@ -22,22 +22,14 @@ Save the file. We'll run it using Rock's project tool in the very next section, 
 
 ## Anatomy of a Rock Program
 
-Look at the first line:
-
-```rock
-main = !->
-```
+Look at the first line, `main = !->`.
 
 This defines a function named `main`. The `main` function is special: it is always the first code that runs in every executable Rock program.
 
 - `=` binds the name `main` to its definition.
 - `!->` starts a function body that takes no parameters, runs for its side effects (such as printing to the screen), and produces no meaningful return value. When `main` finishes, your program exits cleanly with status `0`.
 
-Now look at the second line:
-
-```rock
-    "Hello, Rock!".println!
-```
+Now look at the second line, `"Hello, Rock!".println!`.
 
 Notice three things here:
 

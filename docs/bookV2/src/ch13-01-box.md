@@ -39,7 +39,7 @@ The standard library provides `sizeof` (in the prelude) to inspect the stack siz
 ```rock
 main = !->
     a: I64 = 0
-    b = Box::new [0; 64]
+    b = Box::new ([0; 64])
     %println "I64 bytes: ", sizeof &a
     %println "Box bytes: ", sizeof &b
 ```

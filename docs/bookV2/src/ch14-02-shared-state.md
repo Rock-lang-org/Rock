@@ -22,7 +22,7 @@ main = !->
             mut guard = (*shared).lock!
             value = guard.get_mut!
             *value = *value + 1
-            return)
+            1)
             Ok handle => handles.push handle
             Err err => %println "spawn failed: ", err
 

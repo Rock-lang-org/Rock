@@ -12,7 +12,7 @@ area = width, height ->
 main = !->
     width1 = 30
     height1 = 50
-    %println "The area of the rectangle is ", area width1, height1, " square pixels."
+    %println "The area of the rectangle is ", (area width1, height1), " square pixels."
 ```
 
 This works, but `area` takes two anonymous `I64` parameters. Nothing in the signature tells you that those two numbers describe a single rectangle, and it's easy to accidentally pass `height` before `width`.
@@ -28,7 +28,7 @@ area = dimensions ->
 
 main = !->
     rect1 = (30, 50)
-    %println "The area of the rectangle is ", area rect1, " square pixels."
+    %println "The area of the rectangle is ", (area rect1), " square pixels."
 ```
 
 That's a little better — now `area` takes one argument — but `dimensions.0` and `dimensions.1` are cryptic. If we later draw the rectangle on screen, we'd have to remember which index is width and which is height.
@@ -39,8 +39,8 @@ Now let's give the data real names with a `Rectangle` struct:
 
 ```rock
 struct Rectangle
-    width: I64
-    height: I64
+    < width: I64
+    < height: I64
 
 area: &Rectangle -> I64
 area = rectangle ->
@@ -51,7 +51,7 @@ main = !->
         width: 30
         height: 50
 
-    %println "The area of the rectangle is ", area &rect1, " square pixels."
+    %println "The area of the rectangle is ", (area &rect1), " square pixels."
 ```
 
 Look how much clearer this is:
