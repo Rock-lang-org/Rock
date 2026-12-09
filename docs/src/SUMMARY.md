@@ -100,3 +100,4 @@
   - [C - Tooling, Editor Setup, and Diagnostics](appendix-03-tooling.md)
   - [D - The Standard Library Prelude and Common Traits](appendix-04-prelude.md)
   - [E - Current Compiler Limitations and Stability Notes](appendix-05-limitations.md)
+  - [F - Learn Rock in Y Minutes](appendix-06-learn-rock-in-y-minutes.md)

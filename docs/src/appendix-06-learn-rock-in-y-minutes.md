@@ -1,18 +1,12 @@
-# Learn Rock in Y Minutes
+# Appendix F: Learn Rock in Y Minutes
 
-Rock is a natively compiled (LLVM) language with a functional style and
-explicit ownership. It borrows layout and lambdas from LiveScript, type
-classes and operators from Haskell, and ownership from Rust. Types are
-inferred almost everywhere.
+Rock is a natively compiled (LLVM) language with a functional style and explicit ownership. It borrows layout and lambdas from LiveScript, type classes and operators from Haskell, and ownership from Rust. Types are inferred almost everywhere.
 
-Every code block below is a complete `src/main.rk`: create a project with
-`rock new tour && cd tour`, paste a block, and `rock run`. The std prelude
-(`Option`, `Result`, `Vec`, `String`, operators, `%println`, ...) is in scope
-automatically.
+Every code block below is a complete `src/main.rk`: create a project with `rock new tour && cd tour`, paste a block, and run `rock run`. The standard library prelude (`Option`, `Result`, `Some`, `None`, `Ok`, `Err`, `Vec`, `String`, operators, `%println`, ...) is in scope automatically.
 
-## 1. Hello, comments and layout
+## 1. Hello, Comments, and Layout
 
-```haskell
+```rock
 // Line comment.
 /* Block comment. */
 
@@ -23,9 +17,9 @@ main = !->
     "Hello, Rock!".println!     // `.method!` calls a method with no arguments
 ```
 
-## 2. Values and bindings
+## 2. Values and Bindings
 
-```haskell
+```rock
 main = !->
     // Bindings are immutable by default; types are inferred.
     answer = 42
@@ -34,7 +28,7 @@ main = !->
     letter = 'R'                // Char: one Unicode scalar
     name = "Rock"               // string literal: &Str (borrowed UTF-8)
 
-    // Optional annotations.
+    // Optional type annotations.
     big: I64 = 1000
     small: U8 = 7
 
@@ -51,30 +45,30 @@ main = !->
     message.println!
 ```
 
-## 3. Arrays, tuples, slices, ranges
+## 3. Arrays, Tuples, Slices, and Ranges
 
-```haskell
+```rock
 main = !->
-    values = [10, 20, 30]               // fixed-length array [I64; 3]
-    sevens = [7; 4]                     // [7, 7, 7, 7]
-    pair = ("total", 3)                 // tuple
+    values = [10, 20, 30]       // fixed-length array [I64; 3]
+    sevens = [7; 4]             // [7, 7, 7, 7]
+    pair = ("total", 3)         // tuple
 
-    pair.0.println!                     // tuple fields: .0, .1, ...
-    values[1].println!                  // indexing
-    values[..2].println!                // borrowed slice: [10, 20]
+    pair.0.println!             // tuple fields: .0, .1, and so on
+    values[1].println!          // indexing
+    values[..2].println!        // borrowed slice: [10, 20]
     sevens.println!
 
     mut sum = 0
-    for i in 0..3                       // 0, 1, 2  (exclusive)
+    for i in 0..3               // 0, 1, 2 (exclusive)
         sum = sum + values[i]
-    for i in 1..=2                      // 1, 2     (inclusive)
+    for i in 1..=2              // 1, 2 (inclusive)
         sum = sum + i
-    sum.println!                        // 63
+    sum.println!                // 63
 ```
 
-## 4. Control flow — everything is an expression
+## 4. Control Flow — Everything Is an Expression
 
-```haskell
+```rock
 category = temperature ->
     if temperature < 0
         "freezing"
@@ -86,7 +80,7 @@ category = temperature ->
 main = !->
     category 12 .println!
 
-    // One-line if uses `then`.
+    // One-line `if` uses `then`.
     parity = if 4 % 2 == 0 then "even" else "odd"
     parity.println!
 
@@ -97,7 +91,7 @@ main = !->
             continue
         if n == 4
             break
-        n.println!                      // 1, 3
+        n.println!              // 1, 3
 
     loop
         "looping once".println!
@@ -106,7 +100,7 @@ main = !->
 
 ## 5. Functions
 
-```haskell
+```rock
 // Signatures are optional; inference handles both of these.
 add: I64 -> I64 -> I64
 add = left, right -> left + right
@@ -130,19 +124,19 @@ clamp = value ->
 
 main = !->
     // Arguments are comma-separated; no parentheses needed.
-    add 2, 3 .println!                  // a spaced ` .` applies to the whole call
+    add 2, 3 .println!          // a spaced ` .` applies to the whole call
     hypot_sq 3, 4 .println!
     answer!.println!
     clamp 500 .println!
 
     // A nested call takes its own arguments.
-    square add 1, 2 .println!           // square (add 1, 2) = 9
-    (square 3) + 1 .println!            // parentheses only group
+    square add 1, 2 .println!   // square (add 1, 2) = 9
+    (square 3) + 1 .println!    // parentheses only group
 ```
 
-## 6. Lambdas, currying, holes, sections, pipelines
+## 6. Lambdas, Currying, Holes, Sections, and Pipelines
 
-```haskell
+```rock
 add = left, right ~> left + right       // `~>` makes it curried
 multiply = left, right -> left * right  // `->` is not curried
 
@@ -157,7 +151,7 @@ main = !->
     5
         |> add 10
         |> multiply _, 2
-        |> (.println!)                  // method section: x -> x.println!
+        |> (.println!)                  // receiver section: x -> x.println!
 
     5
         |> (* 2)                        // operator section: x -> x * 2
@@ -169,9 +163,9 @@ main = !->
     apply (l, r -> l - r), 10, 3 .println!
 ```
 
-## 7. Structs, impls and receivers
+## 7. Structs, Impls, and Receivers
 
-```haskell
+```rock
 struct Point
     < x: I64                            // `<` exports (makes public)
     < y: I64
@@ -198,9 +192,9 @@ main = !->
     t.0.println!
 ```
 
-## 8. Enums and pattern matching
+## 8. Enums and Pattern Matching
 
-```haskell
+```rock
 enum Shape
     Circle I64
     Rect I64, I64
@@ -208,10 +202,10 @@ enum Shape
 
 area = shape ->
     match shape
-        Shape::Circle r          => 3 * r * r
+        Shape::Circle r => 3 * r * r
         Shape::Rect w, h if w == h => w * w      // guard
-        Shape::Rect w, h         => w * h
-        Shape::Empty             => 0
+        Shape::Rect w, h => w * h
+        Shape::Empty => 0
 
 // Generic enum.
 enum Answer T
@@ -227,42 +221,45 @@ main = !->
     area Shape::Circle 2 .println!
     area Shape::Rect 3, 4 .println!
 
-    // Literal, tuple and wildcard patterns.
+    // Literal, tuple, and wildcard patterns.
     match (1, "one")
-        (0, _)    => "zero".println!
+        (0, _) => "zero".println!
         (n, name) => %println n, " is ", name
 
     Answer::Value 42 |> value_or 0 |> (.println!)
     Answer::Missing |> value_or 7 |> (.println!)
 ```
 
-## 9. Option, Result and `?`
+## 9. `Option`, `Result`, and `?`
 
-```haskell
+```rock
 divide = numerator, denominator ->
     if denominator == 0
-    then Result::Err "division by zero"
-    else Result::Ok numerator / denominator
+        Err "division by zero"
+    else
+        Ok numerator / denominator
 
 // `?` unwraps Ok/Some or returns the Err/None early.
-quarter = value -> divide (divide value, 2?), 2
+quarter = value ->
+    half = divide value, 2?
+    divide half, 2
 
 main = !->
     quarter 84 .println!                // Ok(21)
     divide 1, 0 .println!               // Err(division by zero)
 
-    maybe = Option::Some 5
+    maybe = Some 5
     match maybe
-        Option::Some v => v.println!
-        Option::None   => "nothing".println!
+        Some v => v.println!
+        None => "nothing".println!
 
-    nothing = Option::None
+    nothing = None
     nothing.unwrap_or 9 .println!       // 9
 ```
 
-## 10. Ownership, borrowing, cloning
+## 10. Ownership, Borrowing, and Cloning
 
-```haskell
+```rock
 length = text -> text.len!              // takes a borrow if given one
 
 consume = text !-> text.println!        // takes ownership
@@ -281,11 +278,9 @@ main = !->
     n.println!                          // 2
 ```
 
-Values are dropped deterministically at end of scope. Implement `Drop` to run
-code on drop. Tuples and arrays copy structurally; structs and enums copy only
-with an explicit `impl Copy for Type` (all fields `Copy`, no `Drop`).
+Values are dropped deterministically at the end of scope. Implement `Drop` to run code on drop. Tuples and arrays copy structurally; structs and enums copy only with an explicit `impl Copy for Type` (all fields `Copy`, no `Drop`).
 
-```haskell
+```rock
 struct Resource
     < id: I64
 
@@ -310,7 +305,7 @@ main = !->
 
 ## 11. Strings (UTF-8)
 
-```haskell
+```rock
 main = !->
     text = String::from "aé中🦀"
     text.len!.println!                  // 10 — lengths are in bytes
@@ -327,7 +322,7 @@ main = !->
 
 ## 12. Collections
 
-```haskell
+```rock
 main = !->
     numbers: Vec _ = [1, 2, 3, 4].into!     // array -> Vec
     mut more = Vec::new!
@@ -335,7 +330,8 @@ main = !->
     more.push 6
     more.len!.println!
 
-    numbers.filter (v -> v % 2 == 0)        // filter borrows each element
+    numbers
+        .filter v -> v % 2 == 0             // filter borrows each element
         <&> (* 10)                          // map
         |> (.println!)                      // [20, 40]
 
@@ -346,13 +342,13 @@ main = !->
     scores.insert "ann", 10
     scores.insert "bob", 20
     match scores.get &"ann"
-        Option::Some s => s.println!
-        Option::None   => "missing".println!
+        Some s => s.println!
+        None => "missing".println!
 ```
 
 ## 13. Traits
 
-```haskell
+```rock
 trait Area
     @area: I64
 
@@ -389,9 +385,9 @@ main = !->
     r.read!.println!
 ```
 
-## 14. Generics and const generics
+## 14. Generics and Const Generics
 
-```haskell
+```rock
 struct Pair A, B
     < first: A
     < second: B
@@ -418,44 +414,47 @@ main = !->
     buf.len!.println!
 ```
 
-## 15. Functional operators (Functor, Applicative, Monad...)
+## 15. Functional Operators (`Functor`, `Applicative`, `Monad`)
 
-They are all ordinary std functions backed by traits.
+They are all ordinary standard library functions backed by traits.
 
-```haskell
+```rock
 add = l, r ~> l + r
 double = v -> v * 2
-half_even = v -> if v % 2 == 0 then Option::Some v / 2 else Option::None
+half_even = v -> if v % 2 == 0 then Some v / 2 else None
 
 main = !->
-    double <$> Option::Some 21 |> (.println!)        // fmap:  Some(42)
-    Option::Some 21 <&> double |> (.println!)        // flipped fmap
-    Option::None <|> Option::Some 7 |> (.println!)   // fallback: Some(7)
+    double <$> Some 21 |> (.println!)           // fmap: Some(42)
+    Some 21 <&> double |> (.println!)           // flipped fmap
+    None <|> Some 7 |> (.println!)              // fallback: Some(7)
 
-    Option::Some 84                                  // bind (Monad)
+    Some 84                                     // bind (Monad)
         >>- half_even
         >>- half_even
-        |> (.println!)                               // Some(21)
+        |> (.println!)                          // Some(21)
 
-    add <$> Option::Some 20 <*> Option::Some 22 |> (.println!)  // Applicative
+    add <$> Some 20 <*> Some 22 |> (.println!)  // Applicative
 
-    bad: Result I64, &Str = Result::Err "boom"
-    bad <!> (e -> %format "error: ", e) |> (.println!)  // map the error side
+    bad: Result I64, &Str = Err "boom"
+    bad
+        <!> e -> %format "error: ", e           // map the error side
+        |> (.println!)
 
-    // Folding and traversing.
+    // Folding.
     values: Vec _ = [1, 2, 3].into!
     foldl (acc_x -> acc_x.0 + acc_x.1), 0, values .println!    // 6
 ```
 
-## 16. `do` notation
+## 16. `do` Notation
 
-Flat sequencing for anything with `bind` (`Option`, `Result`, your types).
+Flat sequencing for anything with `bind` (`Option`, `Result`, or your own types).
 
-```haskell
+```rock
 parse_digit = c ->
     if c >= '0' && c <= '9'
-    then Option::Some 7
-    else Option::None
+        Some 7
+    else
+        None
 
 sum_two = a, b -> do
     x <- parse_digit a                  // `<-` binds the success payload
@@ -468,9 +467,9 @@ main = !->
     sum_two '1', 'x' .println!          // None
 ```
 
-## 17. Higher-kinded types: implement Functor yourself
+## 17. Higher-Kinded Types: Implement `Functor` Yourself
 
-```haskell
+```rock
 enum Wrap T
     Value T
 
@@ -488,9 +487,9 @@ main = !->
     Wrap::Value 41 <&> (+ 1) |> (.unwrap!) |> (.println!)   // 42
 ```
 
-## 18. Custom operators
+## 18. Custom Operators
 
-```haskell
+```rock
 infix 9 %%                              // declare precedence (application is 8)
 
 %% = left, right -> left * 10 + right   // define it like a function
@@ -499,11 +498,11 @@ main = !->
     4 %% 2 .println!                    // 42
 ```
 
-Even `+` and `==` are declared this way in std; the compiler hard-codes none.
+Even `+` and `==` are declared this way in `std`; the compiler hard-codes none.
 
 ## 19. Macros
 
-```haskell
+```rock
 macro make_constant
     $name:ident $value:expr =>
         $name = -> $value
@@ -518,17 +517,18 @@ Fragments: `ident`, `expr`, `ty`. Inspect expansion with `rock expand`.
 
 ## 20. Modules
 
-`src/math.rk`:
+### `math.rk`
 
-```haskell
+```rock
+square: I64 -> I64
 square = value -> value * value
 
 < square                                // `<` exports
 ```
 
-`src/main.rk`:
+### `main.rk`
 
-```haskell
+```rock
 mod math                                // loads math.rk next to this file
 > math::square                          // `>` imports
 
@@ -536,9 +536,9 @@ main = !->
     square 6 .println!
 ```
 
-## 21. Threads, files, FFI, unsafe
+## 21. Threads, Files, FFI, and `unsafe`
 
-```haskell
+```rock
 > std::concurrency::thread::spawn
 > std::io::fs::File
 > std::io::IoError
@@ -570,7 +570,7 @@ main = !->
     v.println!
 ```
 
-## Tooling cheatsheet
+## Tooling Cheatsheet
 
 ```sh
 rock new app        # new project (rock.toml + src/main.rk)
@@ -581,7 +581,9 @@ rock expand         # show macro-expanded source
 rock clean          # remove build/
 ```
 
-## Further reading
+## Further Reading
 
-- The Rock Book: <https://rock-lang-org.github.io/Rock/book/>
-- [README tour](../README.md) and [examples](../examples/)
+- [Getting Started](ch01-00-getting-started.md) and [Programming a Guessing Game](ch02-00-guessing-game.md)
+- [Understanding Ownership](ch04-00-understanding-ownership.md)
+- [Higher-Kinded Types and `do` Notation](ch15-00-higher-kinded-types.md)
+- [Rock on GitHub](https://github.com/Rock-lang-org/Rock)

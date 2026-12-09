@@ -61,7 +61,7 @@ function main() {
             const sectionEnd = markdown.indexOf("\n## ", fence.end);
             const section = markdown.slice(sectionStart, sectionEnd < 0 ? undefined : sectionEnd);
             const namedFiles = [];
-            if (["modules.md", "packages.md", "ch07-02-defining-modules.md", "ch07-03-imports-cfg-and-lints.md", "README.md"].includes(path.basename(file))) {
+            if (["modules.md", "packages.md", "ch07-02-defining-modules.md", "ch07-03-imports-cfg-and-lints.md", "appendix-06-learn-rock-in-y-minutes.md", "README.md"].includes(path.basename(file))) {
                 for (const listing of rockFences(section)) {
                     const name = section.slice(0, listing.start).match(/### `([^`]+\.rk)`\s*$/)?.[1];
                     if (name) namedFiles.push([name, listing.source]);

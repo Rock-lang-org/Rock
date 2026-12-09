@@ -7,3 +7,4 @@ The following appendixes contain quick-reference tables and tooling details that
 - **[Appendix C](appendix-03-tooling.md): Tooling, Editor Setup, and Diagnostics**
 - **[Appendix D](appendix-04-prelude.md): The Standard Library Prelude and Common Traits**
 - **[Appendix E](appendix-05-limitations.md): Current Compiler Limitations and Stability Notes**
+- **[Appendix F](appendix-06-learn-rock-in-y-minutes.md): Learn Rock in Y Minutes**

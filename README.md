@@ -5,7 +5,7 @@
 
 [GitHub Releases](https://github.com/Rock-lang-org/Rock/releases) | [Changelog](CHANGELOG.md) | [Examples](examples/)
 
-<h3 align="center"><a href="https://rock-lang-org.github.io/Rock/">Website</a> · <a href="https://rock-lang-org.github.io/Rock/book/">Read the Book</a></h3>
+<h3 align="center"><a href="https://rock-lang-org.github.io/Rock/">Website</a> · <a href="https://rock-lang-org.github.io/Rock/book/">Read the Book</a> · <a href="https://rock-lang-org.github.io/Rock/book/appendix-06-learn-rock-in-y-minutes.html">Learn Rock in Y Minutes</a></h3>
 
 **A native language with a functional style and explicit ownership.**
 
