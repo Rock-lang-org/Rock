@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.8.2
+
+[Release notes](docs/release-notes/v0.8.2.md) ·
+[Compare v0.8.1…v0.8.2](https://github.com/Rock-lang-org/Rock/compare/v0.8.1...v0.8.2)
+
+- Added a project homepage and moved the book under `/book/`.
+- Rewrote the book; every runnable example is checked against the compiler.
+- Added `std::io::read_line`, `Stdin::read_line`, and `Vec::pop`.
+- `Show::println` returns `()` instead of `I32`.
+
 ## v0.8.1
 
 [Release notes](docs/release-notes/v0.8.1.md) ·

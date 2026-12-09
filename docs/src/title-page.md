@@ -20,4 +20,4 @@ main = ->
         |> (.println!)
 ```
 
-The examples in this book target **Rock v0.8.1** and the matching standard library.
+The examples in this book target **Rock v0.8.2** and the matching standard library.
