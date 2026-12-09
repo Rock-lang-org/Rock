@@ -1,10 +1,14 @@
 // Portable IO traits and errors.
 
 > std::sys::errno_location
+> std::sys::eintr
 > std::sys::fd_read
 > std::sys::fd_write
 > std::concurrency::arc::Arc
+> std::collections::vec::Vec
+> std::control::option::Option
 > std::control::result::Result
+> std::string::owned::String
 > std::show::Show
 > std::fmt::format
 
@@ -68,6 +72,39 @@ impl Stdin
             Result::Err (last_os_error!)
         else
             Result::Ok count
+
+    // Read one UTF-8 line from stdin, including the trailing '\n' if present.
+    // Returns an empty String on immediate EOF.
+    ^@read_line: Result String, IoError
+    ^@read_line = ->
+        mut bytes: Vec U8 = Vec::new!
+        mut byte: [U8; 1] = [0; 1]
+        done = false
+        while !done
+            match self.read_bytes (&mut byte)
+                Result::Ok count =>
+                    if count <= 0
+                        done = true
+                    else
+                        b = byte[0]
+                        bytes.push b
+                        if (b as I64) == 10
+                            done = true
+                Result::Err (IoError::Os code) =>
+                    if code != eintr!
+                        failure: Result String, IoError = Result::Err (IoError::Os code)
+                        return failure
+                Result::Err error =>
+                    failure: Result String, IoError = Result::Err error
+                    return failure
+        match String::from_utf8 bytes.as_slice!
+            Option::Some text => Result::Ok text
+            Option::None => Result::Err IoError::InvalidData
+
+read_line: () -> Result String, IoError
+< read_line = ->
+    mut input = stdin!
+    input.read_line!
 
 impl Read for Stdin
     ^@read = buf -> self.read_bytes buf
