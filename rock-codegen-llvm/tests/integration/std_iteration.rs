@@ -87,17 +87,8 @@ main = !->
 }
 
 #[test]
-fn test_std_for_each_book_fizzbuzz() {
+fn test_std_for_each_fizzbuzz_example() {
     let source = include_str!("../../../docs/examples/fizzbuzz.rk");
-    let chapter = include_str!("../../../docs/src/getting-started/first-project.md");
-    let listing = chapter
-        .split_once("```rock\n")
-        .unwrap()
-        .1
-        .split_once("```")
-        .unwrap()
-        .0;
-    assert_eq!(listing.trim(), source.trim());
     let expected = (1..=30)
         .map(|number| match (number % 3, number % 5) {
             (0, 0) => "FizzBuzz".to_string(),

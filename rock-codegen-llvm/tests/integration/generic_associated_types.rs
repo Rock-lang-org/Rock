@@ -118,17 +118,36 @@ main = !-> ()
 }
 
 #[test]
-fn test_generic_associated_type_book_example() {
-    let chapter = include_str!("../../../docs/src/language/generics.md");
-    let listing = chapter
-        .split_once("### Associated Types of a Generic Parameter")
-        .unwrap()
-        .1
-        .split_once("```rock\n")
-        .unwrap()
-        .1
-        .split_once("```")
-        .unwrap()
-        .0;
-    assert_eq!(compile_and_run(listing), "1500\n");
+fn test_generic_associated_type_through_blanket_impl() {
+    let output = compile_and_run(
+        r#"
+trait Measure
+    type Unit
+    @describe: Self::Unit
+
+trait Report
+    type Unit
+    @report: Self::Unit
+
+struct Distance
+    < meters: I64
+
+impl Measure for Distance
+    type Unit = I64
+    @describe = -> self.meters
+
+impl Report for T where T: Measure
+    type Unit = T::Unit
+    @report = -> self.describe!
+
+read: T -> T::Unit where T: Measure
+read = value -> value.describe!
+
+main = !->
+    distance = Distance
+        meters: 1500
+    read distance .println!
+"#,
+    );
+    assert_eq!(output, "1500\n");
 }

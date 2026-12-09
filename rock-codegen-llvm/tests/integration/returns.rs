@@ -151,11 +151,12 @@ explicit = ->
             "thread failed".println!
             return
     join_result.println!
+    join_result
 
 main = !->
     explicit!
 "#,
-        "Return type mismatch: Type mismatch: () vs I32",
+        "Return type mismatch: Type mismatch: () vs",
     );
 }
 

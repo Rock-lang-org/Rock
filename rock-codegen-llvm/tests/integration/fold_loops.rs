@@ -270,7 +270,7 @@ main = !->
     mut indexed = "é🦀".char_indices!
     match indexed.next!
         Option::Some pair => pair.0.println!
-        Option::None => -1.println!
+        Option::None => (-1).println!
     for (offset, ch) in indexed
         offset.println!
         ch.println!

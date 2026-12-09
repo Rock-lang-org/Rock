@@ -49,7 +49,7 @@ main = ->
 fn test_std_option_inspect_borrows_payload_and_returns_option() {
     let output = compile_and_run(
         r#"
-print_ref: &I64 -> I32
+print_ref: &I64 -> ()
 print_ref = x -> *x .println!
 
 main = ->
@@ -67,7 +67,7 @@ main = ->
 fn test_std_option_inspect_owned_string_borrows_and_returns_owned_option() {
     let output = compile_and_run(
         r#"
-print_len: &String -> I32
+print_len: &String -> ()
 print_len = value -> value.len! .println!
 
 main = ->
@@ -85,7 +85,7 @@ main = ->
 fn test_std_option_inspect_owned_string_consumes_receiver() {
     compile_should_fail(
         r#"
-print_len: &String -> I32
+print_len: &String -> ()
 print_len = value -> value.len! .println!
 
 main = ->

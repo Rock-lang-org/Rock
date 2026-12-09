@@ -257,27 +257,50 @@ main = !->
 }
 
 #[test]
-fn test_string_methods_book_examples() {
-    let chapter = include_str!("../../../docs/src/std/collections.md");
-    let section = chapter
-        .split_once("## String methods")
-        .unwrap()
-        .1
-        .split_once("## `Vec T`")
-        .unwrap()
-        .0;
-    let listings: Vec<&str> = section
-        .split("```rock\n")
-        .skip(1)
-        .map(|block| block.split_once("```").unwrap().0)
-        .collect();
-    assert_eq!(listings.len(), 2);
+fn test_string_methods_search_split_parse() {
+    let output = compile_and_run(
+        r#"
+main = !->
+    line = "  name = Rock  "
+    trimmed = line.trim!
+    trimmed.println!
+    (trimmed.starts_with "name").println!
+    (trimmed.find "=").println!
+    match trimmed.split_once " = "
+        Some pair =>
+            pair.0.println!
+            pair.1.to_uppercase!.println!
+        None => "no separator".println!
+    words = "red green  blue".split_whitespace!
+    (words.join ", ").println!
+    ("1,2,,3".split ",").len!.println!
+    ("a-b-c".replace "-", "+").println!
+    ("42".parse_i64!).println!
+    ("4x".parse_i64!).println!
+"#,
+    );
     assert_eq!(
-        compile_and_run(listings[0]),
+        output,
         "name = Rock\ntrue\nSome(5)\nname\nROCK\nred, green, blue\n4\na+b+c\nSome(42)\nNone\n"
     );
-    assert_eq!(
-        compile_and_run(listings[1]),
-        "Hello, Rock!\nSome(!)\nHello\n0\n"
+}
+
+#[test]
+fn test_string_methods_build_in_place() {
+    let output = compile_and_run(
+        r#"
+main = !->
+    mut text = String::with_capacity 16
+    text.push_str "Rock"
+    text.push '!'
+    text.insert_str 0, "Hello, "
+    text.println!
+    text.pop!.println!
+    text.truncate 5
+    text.println!
+    text.clear!
+    text.len!.println!
+"#,
     );
+    assert_eq!(output, "Hello, Rock!\nSome(!)\nHello\n0\n");
 }
