@@ -29,13 +29,13 @@ main = ->
         worker = -> increment_shared shared
         handles_ref = &mut handles
         spawn worker
-            <&> (handle !-> handles_ref.push handle)
-            <!> (err -> %println "spawn failed: ", err)
+            <&> handle -> handles_ref.push handle
+            <!> err -> %println "spawn failed: ", err
         i = i + 1
 
     for handle in handles
         handle.join!
-            <!> (err -> %println "join failed: ", err)
+            <!> err -> %println "join failed: ", err
 
     final_guard = (*counter).lock!
     %println "final count = ", *(final_guard.get!)

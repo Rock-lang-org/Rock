@@ -15,11 +15,10 @@ double = n -> n * 2
 
 clamp: I64 -> I64 -> I64 -> I64
 clamp = value, low, high ->
-    if value < low
-    then low
-    else if value > high
-    then high
-    else value
+    match value
+        v if v < low => low
+        v if v > high => high
+        v => v
 
 main = ->
     raw = 60

@@ -34,8 +34,8 @@ main = !->
     "Please input your guess:".println!
 
     read_line!
-        <&> (line -> %println "You guessed: ", line.trim!)
-        <!> (_ -> "Could not read input.".println!)
+        <&> line -> %println "You guessed: ", line.trim!
+        <!> _ -> "Could not read input.".println!
 ```
 
 Let's walk through this short program line by line, knowing that we'll unpack every piece thoroughly in later chapters:
@@ -81,7 +81,7 @@ main = !->
     "Please input your guess:".println!
 
     read_line!
-        <!> (_ -> "Could not read input.")
+        <!> _ -> "Could not read input."
         >>- parse_guess
         <&> describe_guess secret
         <&> (.println!)
@@ -90,7 +90,7 @@ main = !->
 
 Look how clean and flat that pipeline is — **not a single `match` in `main`**:
 
-1. **`read_line! <!> (_ -> "Could not read input.")`**: reads a line and maps any `IoError` into a user-friendly `&Str`.
+1. **`read_line! <!> _ -> "Could not read input."`**: reads a line and maps any `IoError` into a user-friendly `&Str`.
 2. **`>>- parse_guess`**: trims whitespace, parses the digits into `Option I64`, and converts `None` into `Err "Please type a valid number!"` with `!>`.
 3. **`<&> describe_guess secret`**: transforms `Ok guess` into a feedback message (`Result &Str, &Str`) using our curried `describe_guess` (`~>`).
 4. **`<&> (.println!)`** and **`<!> (.println!)`**: print the message on the `Ok` path or the `Err` path respectively.
@@ -129,7 +129,7 @@ play = secret, attempts !->
     "Please input your guess:".println!
     next = attempts + 1
     read_line!
-        <!> (_ -> "Could not read input.")
+        <!> _ -> "Could not read input."
         >>- parse_guess
         <&> (.cmp &secret)
         >>- check_order
@@ -157,7 +157,7 @@ play = secret, attempts !->
     "Please input your guess:".println!
     next = attempts + 1
     read_line!
-        .map_err (_ -> "Could not read input.")
+        .map_err _ -> "Could not read input."
         .and_then parse_guess
         .map (.cmp &secret)
         .and_then check_order

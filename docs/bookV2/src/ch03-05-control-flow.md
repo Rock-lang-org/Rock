@@ -17,6 +17,19 @@ main = ->
 
 Notice that `else` aligns with the `if` it belongs to, and the condition must be a `Bool` — Rock will not automatically treat non-zero numbers as `true`.
 
+When a branch needs multiple statements (or an indented block), omit `then` and indent the branch body directly under `if` and `else`:
+
+```rock
+main = ->
+    temperature = -5
+
+    if temperature < 0
+        "Freezing!".println!
+        "Wear a coat.".println!
+    else
+        "Above freezing.".println!
+```
+
 You can chain multiple conditions with `else if`:
 
 ```rock

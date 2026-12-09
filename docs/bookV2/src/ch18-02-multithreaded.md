@@ -20,7 +20,7 @@ format_response = status, body ->
 first_line: String -> Result String, IoError
 first_line = raw ->
     raw.split_once "\r\n"
-        <&> (pair -> pair.0)
+        <&> pair -> pair.0
         !> IoError::InvalidData
 
 route_request: U64 -> String -> String
@@ -41,7 +41,7 @@ read_request: &mut TcpStream -> Result String, IoError
 read_request = stream ->
     mut buffer: [U8; 1024] = [0; 1024]
     stream.read (&mut buffer)
-        >>- (count -> decode_request &buffer[..], count)
+        >>- decode_request &buffer[..], _
 
 next_request_id: &Arc (Mutex U64) -> U64
 next_request_id = counter ->
@@ -62,7 +62,7 @@ handle_connection = mut stream, request_id !->
     read_request &mut stream
         >>- first_line
         <&> route_request request_id
-        >>- (response -> stream.write_str response.as_str!)
+        >>- response -> stream.write_str response.as_str!
         <!> log_io_error "connection error"
 
 dispatch_connection: &Arc (Mutex U64) -> TcpStream -> ()
@@ -80,7 +80,7 @@ serve_concurrent = listener !->
     "Multithreaded server listening on http://127.0.0.1:7878".println!
     loop
         listener.accept!
-            <&> (stream !-> dispatch_connection &request_count, stream)
+            <&> stream -> dispatch_connection &request_count, stream
             <!> log_io_error "accept error"
 
 main = !->

@@ -25,7 +25,7 @@ For two-parameter constructors like `Result` (`F _, _: Bifunctor`), `Bifunctor` 
 ```rock
 main = ->
     bad: Result I64, I64 = Err 404
-    tagged = bad <!> (code -> %format "HTTP ", code)
+    tagged = bad <!> code -> %format "HTTP ", code
     %println tagged
 ```
 

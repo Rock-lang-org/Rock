@@ -17,7 +17,7 @@ log_error = err -> %println "thread failed: ", err
 main = !->
     spawn compute_answer
         >>- (.join!)
-        <&> (value -> %println "worker returned: ", value)
+        <&> value -> %println "worker returned: ", value
         <!> log_error
 ```
 
@@ -35,8 +35,8 @@ background_work = ->
 
 main = !->
     spawn_detached background_work
-        <&> (_ -> "launched background task".println!)
-        <!> (err -> %println "spawn failed: ", err)
+        <&> _ -> "launched background task".println!
+        <!> err -> %println "spawn failed: ", err
 ```
 
 Keep in mind that exiting `main` ends the whole process without waiting for detached threads. Whenever work *must* complete before the program exits, use `spawn` and `.join!`.
@@ -60,7 +60,7 @@ main = !->
     spawn worker
         >>- (.join!)
         <&> (.println!)
-        <!> (err -> %println "thread failed: ", err)
+        <!> err -> %println "thread failed: ", err
 ```
 
 Here `message` moves into `worker`, runs on the spawned thread, and moves back to `main` via `.join!`, where `<&> (.println!)` prints it directly.

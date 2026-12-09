@@ -29,7 +29,7 @@ format_response = status, body ->
 first_line: String -> Result String, IoError
 first_line = raw ->
     raw.split_once "\r\n"
-        <&> (pair -> pair.0)
+        <&> pair -> pair.0
         !> IoError::InvalidData
 
 route_request: String -> String
@@ -49,7 +49,7 @@ read_request: &mut TcpStream -> Result String, IoError
 read_request = stream ->
     mut buffer: [U8; 1024] = [0; 1024]
     stream.read (&mut buffer)
-        >>- (count -> decode_request &buffer[..], count)
+        >>- decode_request &buffer[..], _
 
 log_error: &Str -> (IoError -> ())
 log_error = label -> err ->
@@ -60,7 +60,7 @@ handle_connection = mut stream !->
     read_request &mut stream
         >>- first_line
         <&> route_request
-        >>- (response -> stream.write_str response.as_str!)
+        >>- response -> stream.write_str response.as_str!
         <!> log_error "connection error"
 
 serve_forever: TcpListener -> ()

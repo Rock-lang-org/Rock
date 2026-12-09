@@ -29,10 +29,10 @@ main = ->
     %println "first = ", stack[0]
 
     stack.get 1
-        <&> (value -> %println "second = ", *value)
+        <&> value -> %println "second = ", *value
 
     stack.pop!
-        <&> (last -> %println "popped = ", last)
+        <&> last -> %println "popped = ", last
 
     %println "remaining = ", stack
 ```

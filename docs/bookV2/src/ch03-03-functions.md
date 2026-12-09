@@ -47,11 +47,10 @@ Rock can often infer a function's parameter and return types from its body and h
 ```rock
 clamp: I64 -> I64 -> I64 -> I64
 clamp = value, low, high ->
-    if value < low
-    then low
-    else if value > high
-    then high
-    else value
+    match value
+        v if v < low => low
+        v if v > high => high
+        v => v
 
 main = ->
     %println clamp 120, 0, 100
