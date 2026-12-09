@@ -191,6 +191,27 @@ Look how purely functional the entire game loop is:
 - `check_order` turns `Ordering::Equal` into `Ok ()` (win!) and `Less`/`Greater` into `Err` hints.
 - `play` is a single operator pipeline: read → parse (`>>-`) → attach the invalid-input error (`!>`) → compare (`<&> (.cmp &secret)`) → check (`>>- check_order`) → celebrate on `Ok` (`<&> win next`) or print the hint and recurse on `Err` (`<!> retry secret, next`)!
 
+### Reading the Pipeline in Plain Words
+
+Every operator in `play` is just a concise spelling for an ordinary method name on `Option` and `Result` (`>>-` is `.and_then`, `!>` is `.ok_or`, `<&>` is `.map`, and `<!>` is `.map_err`). Written with plain method names, the exact same `play` function reads like this:
+
+<!-- no-compile -->
+```rock
+play: I64 -> I64 -> ()
+play = secret, attempts !->
+    "Please input your guess:".println!
+    next = attempts + 1
+    read_line!
+        .and_then parse_guess
+        .ok_or "Please type a valid number!"
+        .map (.cmp &secret)
+        .and_then check_order
+        .map (win next)
+        .map_err (retry secret, next)
+```
+
+Both versions do the exact same thing and compile to the exact same code — use the plain method names whenever you're still learning the symbols, and the operators once they feel natural!
+
 Run `rock run` and play a round:
 
 ```text

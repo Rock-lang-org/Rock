@@ -66,7 +66,31 @@ main = !->
         |> (!.println!)
 ```
 
-Look how flat and readable `parse_port_fp` is: trim & parse → turn `None` into an `Err` with `!>` → validate range with `>>-`, and in `main`, fall back with `<|>`, increment with `<&>`, and print with `|>`. (We'll explore the full power behind these operators in [Chapter 12](ch12-03-pipelines.md) and [Chapter 15](ch15-02-functor-applicative-monad.md).)
+Look how flat and readable `parse_port_fp` is: trim & parse → turn `None` into an `Err` with `!>` → validate range with `>>-`, and in `main`, fall back with `<|>`, increment with `<&>`, and print with `|>`.
+
+For reference, here is the exact same pipeline written with plain method names (`.ok_or`, `.and_then`, `.or`, `.map`):
+
+```rock
+check_range: I64 -> Result I64, &Str
+check_range = port ->
+    if port < 1 || port > 65535
+    then Err "port out of range"
+    else Ok port
+
+parse_port_words: &Str -> Result I64, &Str
+parse_port_words = text ->
+    text.trim!.parse_i64!
+        .ok_or "port must be an integer"
+        .and_then check_range
+
+main = !->
+    (parse_port_words "bad")
+        .or (parse_port_words "8080")
+        .map (+ 1)
+        .println!
+```
+
+(We'll explore the full power behind these operators in [Chapter 12](ch12-03-pipelines.md) and [Chapter 15](ch15-02-functor-applicative-monad.md).)
 
 ## Early Exit vs. Continuing: `ControlFlow`
 

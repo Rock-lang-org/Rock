@@ -80,9 +80,9 @@ main = !->
 
 Look how readable every single stage is:
 
-- `handle_connection` is a straight four-step pipeline: `read_request` → extract `first_line` with `<&>` → `route_request` with `<&>` → write the response with `>>-` → log any error with `<!>`.
+- `handle_connection` is a straight four-step pipeline: `read_request` → extract `first_line` with `>>-` (`.and_then`) → `route_request` with `<&>` (`.map`) → write the response with `>>-` (`.and_then`) → log any error with `<!>` (`.map_err`).
 - `serve_forever` loops on `listener.accept! <&> handle_connection <!> ...`, moving each owned `TcpStream` into `handle_connection`, where `Drop` closes the socket automatically when the function finishes.
-- `main` binds the address and pipes straight into `serve_forever` — zero nested `match` blocks anywhere!
+- `main` binds the address and chains straight into `serve_forever` — zero nested `match` blocks anywhere!
 
 ## Testing the Server
 

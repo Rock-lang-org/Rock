@@ -66,7 +66,22 @@ main = !->
         |> (!.println!)
 ```
 
-Notice how writing functional operators on indented continuation lines forms a clean **multiline pipeline** — much easier to read than nesting parentheses around operators!
+Notice how writing functional operators on indented continuation lines forms a clean **multiline pipeline** — much easier to read than nesting parentheses around operators! In plain method names, the exact same chain is:
+
+```rock
+half_even: I64 -> Option I64
+half_even = n ->
+    if n % 2 == 0
+    then Some (n / 2)
+    else None
+
+main = !->
+    (Some 20)
+        .and_then half_even
+        .and_then half_even
+        .map (+ 1)
+        .println!
+```
 
 Here `20` → `Some 10` → `Some 5` → `Some 6`, printed directly. If any step returns `None`, the chain short-circuits immediately.
 
