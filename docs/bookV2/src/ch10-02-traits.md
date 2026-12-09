@@ -36,7 +36,7 @@ impl Post
 impl Summary for Post
     @summarize = -> %format self.username, ": ", self.content
 
-main = !->
+main = ->
     article = Article::new "Rock v0.8.1 Released", "Ada"
     post = Post::new "grace", "Traits keep abstractions clean!"
 
@@ -67,7 +67,7 @@ impl Note
 impl Summary for Note
     @author = -> self.writer.as_str!
 
-main = !->
+main = ->
     note = Note::new "Linus"
     note.summarize!.println!
 ```
@@ -94,7 +94,7 @@ impl Units for Kilometers
     const SYMBOL: &Str = "km"
     const SCALE: I64 = 1000
 
-main = !->
+main = ->
     %println Meters::SYMBOL, " (scale ", Meters::SCALE, ")"
     %println Kilometers::SYMBOL, " (scale ", Kilometers::SCALE, ")"
 ```

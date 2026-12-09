@@ -33,8 +33,8 @@ main = !->
     %println "Searching for '", query, "' in ", file_path
 
     read_to_string file_path.as_str!
-        <&> (contents !-> %println "With text:\n", contents)
-        <!> (error !-> %println "Could not read file: ", error)
+        <&> (contents -> %println "With text:\n", contents)
+        <!> (error -> %println "Could not read file: ", error)
 ```
 
 Run it with `rock run -- frog poem.txt` and you'll see the entire poem printed out. Try passing a filename that doesn't exist, too — `IoError` implements `Show`, so you get a clear diagnostic message right away.
@@ -56,7 +56,7 @@ copy_file_to_stdout = path ->
     out = stdout!
     file |>> &out
 
-main = !->
+main = ->
     match copy_file_to_stdout "poem.txt"
         Ok bytes => %println "Copied ", bytes, " bytes"
         Err err => %println "Copy error: ", err

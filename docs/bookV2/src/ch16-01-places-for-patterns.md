@@ -11,7 +11,7 @@ Patterns appear in four places across Rock:
 sum_pair: (I64, I64) -> I64
 sum_pair = (left, right) -> left + right
 
-main = !->
+main = ->
     pairs = [(1, 2), (3, 4), (5, 6)]
     for (x, y) in pairs
         %println sum_pair (x, y)

@@ -5,7 +5,7 @@ For simple lock-free counters or low-level synchronization primitives, Rock's st
 ```rock
 > std::concurrency::atomic::AtomicU64
 
-main = !->
+main = ->
     counter = AtomicU64::new (0 as U64)
     exchanged = counter.exchange (3 as U64)
     previous = counter.fetch_add (1 as U64)
@@ -26,7 +26,7 @@ This prints `exchanged: 0, previous: 3, before_sub: 5`.
 > std::concurrency::thread::yield_now
 > std::concurrency::thread::sleep_ms
 
-main = !->
+main = ->
     tid = current_id!
     %println "thread id: ", tid
     yield_now!

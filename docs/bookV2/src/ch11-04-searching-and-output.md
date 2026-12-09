@@ -71,8 +71,8 @@ find_matches = config, contents ->
     else search config.query!, contents.as_str!
 
 print_lines: Vec String -> ()
-print_lines = lines !->
-    for_each lines, (!.println!)
+print_lines = lines ->
+    for_each lines, (.println!)
 
 run: Config -> Result (), AppError
 < run = config ->

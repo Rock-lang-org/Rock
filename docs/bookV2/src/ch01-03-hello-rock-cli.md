@@ -40,7 +40,7 @@ This file is your project's *manifest*, written in TOML format:
 Now open `src/main.rk`:
 
 ```rock
-main = !->
+main = ->
     "Hello, Rock!".println!
 ```
 

@@ -23,7 +23,7 @@ impl Pair A, B
     @second_ref: &B
     @second_ref = -> &self.second
 
-main = !->
+main = ->
     p = Pair::new 42, "answer"
     %println p.first_ref!, " -> ", *p.second_ref!
 ```
@@ -54,7 +54,7 @@ impl Pair A, B
 sum_same: Pair I64 -> I64
 sum_same = pair -> *(pair.first!) + *(pair.second!)
 
-main = !->
+main = ->
     same = Pair::new 1, 2
     mixed = Pair::new 1, true
     %println (sum_same same), " ", mixed.second!
@@ -68,7 +68,7 @@ Use `type` to give a shorter name to a complex or frequently repeated type:
 type GridRow = [I64; 3]
 type IntResult E = Result I64, E
 
-main = !->
+main = ->
     row: GridRow = [1, 2, 3]
     ok: IntResult &Str = Ok row[0]
     %println ok
@@ -87,7 +87,7 @@ identity = value -> value
 first_of: (A, B) -> A
 first_of = pair -> pair.0
 
-main = !->
+main = ->
     %println identity 42
     %println identity "rock"
     %println first_of (10, true)
@@ -100,11 +100,11 @@ main = !->
 When you omit a function's signature, Rock infers a generic interface automatically if the function works across multiple call sites:
 
 ```rock
-print_twice = value !->
+print_twice = value ->
     value.println!
     value.println!
 
-main = !->
+main = ->
     print_twice 7
     print_twice "hello"
 ```
@@ -130,7 +130,7 @@ impl Buffer T, N
 filled: [I64; N] -> [I64; N]
 filled = _ -> [7; N]
 
-main = !->
+main = ->
     buf = Buffer::new (filled [1, 2])
     default_buf = Buffer::new ([0; 4])
     %println (buf.at 1), " ", (default_buf.at 0)

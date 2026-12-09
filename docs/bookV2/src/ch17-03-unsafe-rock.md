@@ -13,7 +13,7 @@ For those boundaries, Rock provides **`unsafe`**. Marking a block or function `u
 Unlike `&T` and `&mut T`, a raw pointer `*T` can be null, can alias arbitrarily, and is not tracked for lifetimes. Creating a raw pointer from a reference is safe; **dereferencing** it requires `unsafe`:
 
 ```rock
-main = !->
+main = ->
     mut value = 10
     ptr: *I64 = &mut value as *I64
 
@@ -38,7 +38,7 @@ safe_get = slice, index ->
     then None
     else Some (unsafe read_offset slice.as_ptr!, index)
 
-main = !->
+main = ->
     data = [10, 20, 30]
     %println safe_get &data[..], 1
     %println safe_get &data[..], 9

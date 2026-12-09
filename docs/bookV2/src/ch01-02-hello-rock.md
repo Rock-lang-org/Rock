@@ -14,7 +14,7 @@ cd ~/projects/hello_world
 Inside `hello_world`, create a file named `main.rk` with the following contents:
 
 ```rock
-main = !->
+main = ->
     "Hello, Rock!".println!
 ```
 
@@ -22,12 +22,12 @@ Save the file. We'll run it using Rock's project tool in the very next section, 
 
 ## Anatomy of a Rock Program
 
-Look at the first line, `main = !->`.
+Look at the first line, `main = ->`.
 
 This defines a function named `main`. The `main` function is special: it is always the first code that runs in every executable Rock program.
 
 - `=` binds the name `main` to its definition.
-- `!->` starts a function body that takes no parameters, runs for its side effects (such as printing to the screen), and produces no meaningful return value. When `main` finishes, your program exits cleanly with status `0`.
+- `->` introduces the function body. Because `main` takes no parameters, nothing appears before `->`. When `main` finishes with `()` (unit), your program exits cleanly with status `0`.
 
 Now look at the second line, `"Hello, Rock!".println!`.
 
@@ -40,7 +40,7 @@ Notice three things here:
 You can also print multiple values on one line using `%println`, which joins its arguments and prints them with a trailing newline:
 
 ```rock
-main = !->
+main = ->
     %println "Hello, ", "Rock!"
 ```
 

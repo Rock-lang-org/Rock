@@ -31,7 +31,7 @@ In `src/main.rk`, load the module with `mod math` and call the exported function
 ```rock
 mod math
 
-main = !->
+main = ->
     %println math::square 7
 ```
 
@@ -74,7 +74,7 @@ impl Account
     @balance: I64
     @balance = -> self.balance
 
-main = !->
+main = ->
     acct = Account::open (String::from "Ada"), 100
     %println acct.owner, ": ", acct.balance!
 ```

@@ -10,7 +10,7 @@ score = values ->
         [only] => *only
         [first, ..middle, last] => *first + middle.len! + *last
 
-main = !->
+main = ->
     items = Vec::from [1, 2, 3, 4]
     %println score items.as_slice!
 ```
@@ -23,7 +23,7 @@ Here, for `[1, 2, 3, 4]`:
 On an owned fixed-size array, `..middle` binds an owned fixed-size array of the remaining elements:
 
 ```rock
-main = !->
+main = ->
     [first, ..middle, last] = [10, 20, 30, 40]
     %println first, " | ", middle[0], ",", middle[1], " | ", last
 ```

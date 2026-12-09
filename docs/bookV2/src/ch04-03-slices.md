@@ -7,7 +7,7 @@
 A *string slice* is a reference to part (or all) of a `String`, written with the type `&Str`. Create one with a range inside square brackets:
 
 ```rock
-main = !->
+main = ->
     s = String::from "hello world"
     hello = &s[0..5]
     world = &s[6..11]
@@ -17,7 +17,7 @@ main = !->
 The range `0..5` starts at byte index `0` and goes up to (but not including) byte index `5`. You can omit the start when slicing from `0`, omit the end when slicing to the end, or omit both to borrow the entire string as a `&Str`:
 
 ```rock
-main = !->
+main = ->
     s = String::from "hello world"
     first = &s[..5]
     rest = &s[6..]
@@ -32,7 +32,7 @@ main = !->
 Remember string literals like `"Hello, Rock!"` from [Chapter 1](ch01-00-getting-started.md)? Now you know their exact type:
 
 ```rock
-main = !->
+main = ->
     greeting: &Str = "Hello, Rock!"
     greeting.println!
 ```
@@ -50,7 +50,7 @@ first_word = text ->
         Some space_idx => &text[..space_idx]
         None => text
 
-main = !->
+main = ->
     owned = String::from "hello world"
     literal = "rock language"
 
@@ -72,7 +72,7 @@ sum_slice = values ->
         total = total + n
     total
 
-main = !->
+main = ->
     a = [10, 20, 30, 40, 50]
     middle: &[I64] = &a[1..4]
     %println "middle sum = ", sum_slice middle
@@ -85,13 +85,13 @@ You can also create a mutable slice `&mut [T]` from a `mut` array when a functio
 
 ```rock
 zero_out: &mut [I64] -> ()
-zero_out = values !->
+zero_out = values ->
     i = 0
     while i < values.len!
         values[i] = 0
         i = i + 1
 
-main = !->
+main = ->
     mut nums = [1, 2, 3, 4]
     zero_out &mut nums[1..3]
     %println nums[0], " ", nums[1], " ", nums[2], " ", nums[3]

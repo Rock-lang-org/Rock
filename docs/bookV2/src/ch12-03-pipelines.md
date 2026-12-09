@@ -21,13 +21,13 @@ clamp = value, low, high ->
     then high
     else value
 
-main = !->
+main = ->
     raw = 60
     raw
         |> double
         |> clamp _, 0, 100
         |> (+ 5)
-        |> (!.println!)
+        |> (.println!)
 ```
 
 Look how naturally every tool from this chapter snaps together:
@@ -35,18 +35,18 @@ Look how naturally every tool from this chapter snaps together:
 1. `raw` (`60`) flows into `double` → `120`.
 2. `120` flows into the call hole `clamp _, 0, 100` → `100`.
 3. `100` flows into the operator section `(+ 5)` → `105`.
-4. `105` flows into the receiver section `(!.println!)`, printing `105`.
+4. `105` flows into the receiver section `(.println!)`, printing `105`.
 
 ## Mixing Operators and Method Stages
 
 Multiline expressions in Rock can freely alternate between operators (like `|>`) and dotted method calls on indented continuation lines:
 
 ```rock
-main = !->
+main = ->
     "  rock language  "
         .trim!
         .to_uppercase!
-        |> (!.println!)
+        |> (.println!)
 ```
 
 This prints `ROCK LANGUAGE`.

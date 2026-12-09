@@ -15,7 +15,7 @@ Keep these three rules in mind as we work through the examples:
 A *scope* is the range within a program for which a binding is valid. Look at this simple binding:
 
 ```rock
-main = !->
+main = ->
     // `greeting` is not valid here; it hasn't been declared yet
     greeting = "hello" // `greeting` is valid from this point forward
     greeting.println!
@@ -29,7 +29,7 @@ For simple fixed-size values like `I64`, `Bool`, or string literals, memory is t
 So far we've seen string literals like `"hello"`, which are hardcoded directly into your program and cannot grow. For text that is built or modified at runtime, Rock provides the `String` type:
 
 ```rock
-main = !->
+main = ->
     mut s = String::from "hello"
     s.push_str ", world!"
     s.println!
@@ -44,7 +44,7 @@ When `s` goes out of scope at the end of `main`, Rock automatically frees the he
 Now look at what happens when we assign one `String` to another:
 
 ```rock
-main = !->
+main = ->
     s1 = String::from "hello"
     s2 = s1
     s2.println!
@@ -91,7 +91,7 @@ After `s2 = s1`, `s2` is the sole owner of the string. If you try to use `s1` af
 
 <!-- compile-fail: move -->
 ```rock
-main = !->
+main = ->
     s1 = String::from "hello"
     s2 = s1
     %println s1, " ", s2
@@ -104,7 +104,7 @@ Because `s1` was moved into `s2`, only `s2` will free the memory when it goes ou
 If you genuinely *do* want two independent heap-allocated copies of a `String`, call `.clone!`:
 
 ```rock
-main = !->
+main = ->
     s1 = String::from "hello"
     s2 = s1.clone!
     %println "s1 = ", s1, ", s2 = ", s2
@@ -134,7 +134,7 @@ Both `s1` and `s2` own their own data, so both remain valid. Writing `.clone!` m
 Wait — why did this work in [Chapter 3](ch03-00-common-programming-concepts.md) without needing `.clone!`?
 
 ```rock
-main = !->
+main = ->
     x = 5
     y = x
     %println "x = ", x, ", y = ", y
@@ -156,14 +156,14 @@ Passing a value to a function follows the exact same move-or-copy rules as assig
 
 ```rock
 take_ownership: String -> ()
-take_ownership = text !->
+take_ownership = text ->
     text.println!
 
 make_copy: I64 -> ()
-make_copy = number !->
+make_copy = number ->
     number.println!
 
-main = !->
+main = ->
     s = String::from "hello"
     take_ownership s
     // `s` has moved into `take_ownership` and is no longer valid here
@@ -185,7 +185,7 @@ take_and_give_back: String -> String
 take_and_give_back = text ->
     text
 
-main = !->
+main = ->
     s1 = give_ownership!
     s2 = String::from "hello"
     s3 = take_and_give_back s2

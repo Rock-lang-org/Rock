@@ -19,7 +19,7 @@ impl Deref for MyBox T
     type Target = T
     @* = -> &self.value
 
-main = !->
+main = ->
     x = 5
     y = MyBox::new x
     %println "x == *y: ", x == *y

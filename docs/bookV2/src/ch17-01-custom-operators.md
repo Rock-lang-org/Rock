@@ -7,7 +7,7 @@ In Rock, operators are not magical compiler hardcodings: even `+`, `|>`, and `+=
 The standard library provides compound assignment operators (`+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, and `>>=`), backed by `std::ops` traits (`AddAssign`, `SubAssign`, `ShrAssign`, etc.). They work on mutable bindings and indexed places (via `IndexMut`):
 
 ```rock
-main = !->
+main = ->
     mut total = 4
     total += 2 * 3
     total >>= 1
@@ -30,7 +30,7 @@ infix 9 %%
 %%: I64 -> I64 -> I64
 %% = left, right -> left - right
 
-main = !->
+main = ->
     %println 40 %% 2
 ```
 
@@ -63,7 +63,7 @@ trait AddVec Rhs
 impl AddVec Vec2 for Vec2
     @<+> = other -> Vec2::new (self.x + other.x), (self.y + other.y)
 
-main = !->
+main = ->
     a = Vec2::new 1, 2
     b = Vec2::new 3, 4
     c = a <+> &b

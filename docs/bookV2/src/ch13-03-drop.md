@@ -20,7 +20,7 @@ impl Drop for CustomResource
         %println "Dropping resource: ", self.label
         return
 
-main = !->
+main = ->
     first = CustomResource::new "first"
     second = CustomResource::new "second"
     "Resources created.".println!

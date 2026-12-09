@@ -5,7 +5,7 @@ In [Chapter 4](ch04-00-understanding-ownership.md), we learned that every value 
 For shared ownership, Rock provides `Arc T` (**Atomic Reference Counted**, in the prelude):
 
 ```rock
-main = !->
+main = ->
     shared = Arc::new (String::from "configuration")
     reader_a = shared.clone!
     reader_b = shared.clone!

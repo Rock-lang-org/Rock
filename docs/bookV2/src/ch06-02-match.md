@@ -21,7 +21,7 @@ value_in_cents = coin ->
         Coin::Dime => 10
         Coin::Quarter => 25
 
-main = !->
+main = ->
     %println value_in_cents Coin::Dime
 ```
 
@@ -44,7 +44,7 @@ value_in_cents = coin ->
         Coin::Dime => 10
         Coin::Quarter => 25
 
-main = !->
+main = ->
     %println value_in_cents Coin::Penny
 ```
 
@@ -63,7 +63,7 @@ describe_area = shape ->
         Shape::Circle radius => 3.14159 * radius * radius
         Shape::Rectangle width, height => width * height
 
-main = !->
+main = ->
     %println describe_area (Shape::Circle 2.0)
     %println describe_area (Shape::Rectangle 3.0, 4.0)
 ```
@@ -77,7 +77,7 @@ plus_one = x ->
         Some i => Some (i + 1)
         None => None
 
-main = !->
+main = ->
     six = plus_one (Some 5)
     none = plus_one None
     %println (six == Some 6), " ", (none == None)
@@ -97,7 +97,7 @@ describe_roll = roll ->
         MAX_ROLL => "critical hit!"
         _ => "ordinary roll"
 
-main = !->
+main = ->
     %println describe_roll 1
     %println describe_roll 4
     %println describe_roll 6
@@ -119,7 +119,7 @@ classify = value ->
         Some _ => "positive odd"
         None => "missing"
 
-main = !->
+main = ->
     %println classify (Some -3)
     %println classify (Some 4)
     %println classify (Some 7)

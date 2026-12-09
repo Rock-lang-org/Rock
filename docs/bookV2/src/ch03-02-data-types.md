@@ -25,7 +25,7 @@ An *integer* is a number without a fractional component. Rock provides signed (`
 When you write an integer literal without a type annotation, Rock defaults to `I64` — a great default for everyday arithmetic.
 
 ```rock
-main = !->
+main = ->
     default_int = 42
     byte: U8 = 255
     offset: I32 = -12
@@ -47,7 +47,7 @@ Never rely on wrapping overflow for correctness unless you explicitly intend it.
 Rock has two primitive types for numbers with decimal points: `F32` (32-bit) and `F64` (64-bit). The default is `F64`, which offers roughly double the precision at comparable speed on modern CPUs:
 
 ```rock
-main = !->
+main = ->
     x = 2.0
     y: F32 = 3.5
     %println x, " ", y
@@ -58,7 +58,7 @@ main = !->
 Rock supports the standard arithmetic operators on numbers of the same type: `+`, `-`, `*`, `/`, and `%` (remainder). Integer division truncates toward zero.
 
 ```rock
-main = !->
+main = ->
     sum = 5 + 10
     difference = 95.5 - 4.3
     product = 4 * 30
@@ -71,7 +71,7 @@ main = !->
 Rock does **not** implicitly convert between numeric types — adding an `I64` and an `F64` is a type error. Use `as` to convert explicitly:
 
 ```rock
-main = !->
+main = ->
     whole: I64 = 7
     precise: F64 = (whole as F64) / 2.0
     %println precise
@@ -82,7 +82,7 @@ main = !->
 `Bool` has two possible values: `true` and `false`. Booleans are primarily used in conditions such as `if` expressions:
 
 ```rock
-main = !->
+main = ->
     t = true
     f: Bool = false
     %println t, " ", f
@@ -93,7 +93,7 @@ main = !->
 `Char` represents a single **Unicode scalar value**, written in single quotes (as opposed to double quotes for strings):
 
 ```rock
-main = !->
+main = ->
     letter = 'z'
     greek: Char = 'λ'
     spark = '★'
@@ -111,7 +111,7 @@ A `Char` can hold accented letters, emoji, CJK characters, and mathematical symb
 A *tuple* groups together a fixed number of values that can have **different** types. Write a tuple as a comma-separated list inside parentheses:
 
 ```rock
-main = !->
+main = ->
     tup: (I64, F64, Bool) = (500, 6.4, true)
     (x, y, z) = tup
     %println "y is ", y
@@ -124,7 +124,7 @@ You can access tuple elements in two ways:
 2. **Dot indexing**: `tup.0` gets the first element, `tup.1` the second, and so on (indices start at `0`). Nested tuples can be indexed directly without extra parentheses, such as `nested.1.0`:
 
 ```rock
-main = !->
+main = ->
     nested = (1, (20, 30))
     %println nested.1.0
 ```
@@ -136,7 +136,7 @@ The empty tuple `()` is called **unit**. It has only one value — also written 
 An *array* holds a fixed number of values that must all have the **same** type. Write an array as a comma-separated list inside square brackets:
 
 ```rock
-main = !->
+main = ->
     numbers = [10, 20, 30, 40, 50]
     first = numbers[0]
     second = numbers[1]
@@ -148,7 +148,7 @@ An array's type is written `[T; N]`, where `T` is the element type and `N` is it
 ```rock
 const BOARD_SIZE: U64 = 4
 
-main = !->
+main = ->
     zeros: [I64; BOARD_SIZE] = [0; BOARD_SIZE]
     grid = [[1, 2], [3, 4]]
     %println zeros[0], " ", grid[1][0]

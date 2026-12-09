@@ -13,7 +13,7 @@ struct User
     < sign_in_count: I64
     < active: Bool
 
-main = !->
+main = ->
     user1 = User
         username: String::from "ada"
         email: String::from "ada@example.com"
@@ -36,7 +36,7 @@ struct User
     < sign_in_count: I64
     < active: Bool
 
-main = !->
+main = ->
     mut user = User
         username: String::from "ada"
         email: String::from "ada@example.com"
@@ -65,7 +65,7 @@ struct Point
 
 impl Copy for Point
 
-main = !->
+main = ->
     p1 = Point
         x: 3
         y: 4
@@ -84,7 +84,7 @@ const ORIGIN: Point = Point
     x: 0
     y: 0
 
-main = !->
+main = ->
     %println ORIGIN.x, ", ", ORIGIN.y
 ```
 

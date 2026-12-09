@@ -51,10 +51,10 @@ next_request_id = counter ->
     *value
 
 log_io_error: &Str -> (IoError -> ())
-log_io_error = label -> err !->
+log_io_error = label -> err ->
     %println label, ": ", err
 
-log_spawn_error = err !->
+log_spawn_error = err ->
     %println "spawn error: ", err
 
 handle_connection: TcpStream -> U64 -> ()

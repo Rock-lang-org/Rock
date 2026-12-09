@@ -20,7 +20,7 @@
 | Conditional compilation | `cfg(target_os = "linux")` | [Ch. 7.3](ch07-03-imports-cfg-and-lints.md) |
 | Generics & defaults | `struct Pair A, {B = A}` / `N: usize` | [Ch. 10.1](ch10-01-generic-types.md) |
 | Traits & bounds | `trait T` / `impl T for S` / `where A: T` | Ch. 10.2–3 |
-| Call holes & sections | `f _, 10`, `(+ 1)`, `(.len!)`, `(!.println!)` | [Ch. 12.2](ch12-02-partial-application.md) |
+| Call holes & sections | `f _, 10`, `(+ 1)`, `(.len!)`, `(.println!)` | [Ch. 12.2](ch12-02-partial-application.md) |
 | Higher-kinded bounds | `where F _: Functor` / `Result _, E` | [Ch. 15.1](ch15-01-type-constructors.md) |
 | `do` notation | `do` / `x <- action` / `pure x` | [Ch. 15.3](ch15-03-do-notation.md) |
 | Custom operator | `infix 9 %%` | [Ch. 17.1](ch17-01-custom-operators.md) |

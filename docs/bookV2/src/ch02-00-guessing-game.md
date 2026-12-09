@@ -34,8 +34,8 @@ main = !->
     "Please input your guess:".println!
 
     read_line!
-        <&> (line !-> %println "You guessed: ", line.trim!)
-        <!> (_ !-> "Could not read input.".println!)
+        <&> (line -> %println "You guessed: ", line.trim!)
+        <!> (_ -> "Could not read input.".println!)
 ```
 
 Let's walk through this short program line by line, knowing that we'll unpack every piece thoroughly in later chapters:
@@ -84,8 +84,8 @@ main = !->
         <!> (_ -> "Could not read input.")
         >>- parse_guess
         <&> describe_guess secret
-        <&> (!.println!)
-        <!> (!.println!)
+        <&> (.println!)
+        <!> (.println!)
 ```
 
 Look how clean and flat that pipeline is — **not a single `match` in `main`**:
@@ -93,7 +93,7 @@ Look how clean and flat that pipeline is — **not a single `match` in `main`**:
 1. **`read_line! <!> (_ -> "Could not read input.")`**: reads a line and maps any `IoError` into a user-friendly `&Str`.
 2. **`>>- parse_guess`**: trims whitespace, parses the digits into `Option I64`, and converts `None` into `Err "Please type a valid number!"` with `!>`.
 3. **`<&> describe_guess secret`**: transforms `Ok guess` into a feedback message (`Result &Str, &Str`) using our curried `describe_guess` (`~>`).
-4. **`<&> (!.println!)`** and **`<!> (!.println!)`**: print the message on the `Ok` path or the `Err` path respectively.
+4. **`<&> (.println!)`** and **`<!> (.println!)`**: print the message on the `Ok` path or the `Err` path respectively.
 
 (We'll explore functional operators in depth in [Chapter 9](ch09-03-combinators-and-control-flow.md), [Chapter 12](ch12-03-pipelines.md), and [Chapter 15](ch15-02-functor-applicative-monad.md).)
 
@@ -117,10 +117,10 @@ check_order = order ->
         Ordering::Less => Err "Too small!"
         Ordering::Greater => Err "Too big!"
 
-win = attempts -> _ !->
+win = attempts -> _ ->
     %println "You win in ", attempts, " attempts!"
 
-retry = secret, attempts -> message !->
+retry = secret, attempts -> message ->
     message.println!
     play secret, attempts
 
@@ -136,7 +136,7 @@ play = secret, attempts !->
         <&> win next
         <!> retry secret, next
 
-main = !->
+main = ->
     "Guess the number (1 to 100)!".println!
     play 42, 0
 ```

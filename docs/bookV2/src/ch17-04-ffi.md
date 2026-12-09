@@ -9,7 +9,7 @@ Use `extern` to declare a C function's signature. Calling any foreign function r
 ```rock
 extern abs: I32 -> I32
 
-main = !->
+main = ->
     result = unsafe abs (-42 as I32)
     %println "abs(-42) = ", result
 ```
@@ -21,7 +21,7 @@ Sometimes a C symbol's name clashes with a Rock name or doesn't follow your nami
 ```rock
 extern "abs" c_abs: I32 -> I32
 
-main = !->
+main = ->
     result = unsafe c_abs (-7 as I32)
     %println "c_abs(-7) = ", result
 ```
@@ -35,7 +35,7 @@ C APIs expect NUL-terminated byte pointers (`*U8`). Rock's `String` stores a tra
 ```rock
 extern strlen: *U8 -> U64
 
-main = !->
+main = ->
     text = String::from "Rock FFI"
     len = unsafe strlen text.as_ptr!
     %println "C strlen = ", len

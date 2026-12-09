@@ -9,7 +9,7 @@ Rock supports two comment styles:
 
 ```rock
 // A simple greeting program
-main = !->
+main = ->
     // Print a friendly message
     "Hello, Rock!".println!
 

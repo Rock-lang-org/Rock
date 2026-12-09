@@ -52,7 +52,7 @@ read_request = stream ->
         >>- (count -> decode_request &buffer[..], count)
 
 log_error: &Str -> (IoError -> ())
-log_error = label -> err !->
+log_error = label -> err ->
     %println label, ": ", err
 
 handle_connection: TcpStream -> ()

@@ -9,7 +9,7 @@ area: I64 -> I64 -> I64
 area = width, height ->
     width * height
 
-main = !->
+main = ->
     width1 = 30
     height1 = 50
     %println "The area of the rectangle is ", (area width1, height1), " square pixels."
@@ -26,7 +26,7 @@ area: (I64, I64) -> I64
 area = dimensions ->
     dimensions.0 * dimensions.1
 
-main = !->
+main = ->
     rect1 = (30, 50)
     %println "The area of the rectangle is ", (area rect1), " square pixels."
 ```
@@ -46,7 +46,7 @@ area: &Rectangle -> I64
 area = rectangle ->
     rectangle.width * rectangle.height
 
-main = !->
+main = ->
     rect1 = Rectangle
         width: 30
         height: 50

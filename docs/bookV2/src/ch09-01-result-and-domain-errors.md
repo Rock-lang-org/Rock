@@ -25,7 +25,7 @@ divide = numerator, denominator ->
     then Err "division by zero"
     else Ok (numerator / denominator)
 
-main = !->
+main = ->
     match divide 10, 2
         Ok value => %println "10 / 2 = ", value
         Err message => %println "Error: ", message
@@ -59,7 +59,7 @@ validate_age = age ->
         n if n > 150 => Err AgeError::TooLarge
         n => Ok n
 
-main = !->
+main = ->
     match validate_age -5
         Ok valid => %println "Accepted: ", valid
         Err err => %println "Invalid age: ", err
@@ -72,7 +72,7 @@ When a conversion between two types always succeeds, Rock's standard library use
 ```rock
 > std::num::parse::ParseIntError
 
-main = !->
+main = ->
     parsed: Result I64, ParseIntError = I64::try_from "123"
     bad: Result I64, ParseIntError = I64::try_from "12x"
 

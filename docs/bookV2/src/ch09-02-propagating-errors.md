@@ -20,7 +20,7 @@ parse_and_add = left, right ->
     b = I64::try_from right?
     Ok (a + b)
 
-main = !->
+main = ->
     match parse_and_add "20", "22"
         Ok sum => %println "sum = ", sum
         Err err => %println "parse error: ", err
@@ -42,7 +42,7 @@ double_parsed = text ->
     number = text.trim!.parse_i64!?
     Some (number * 2)
 
-main = !->
+main = ->
     match double_parsed "  21  "
         Some n => %println "doubled: ", n
         None => "could not parse".println!

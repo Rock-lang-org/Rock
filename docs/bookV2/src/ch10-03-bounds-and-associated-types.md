@@ -11,7 +11,7 @@ trait Summary
     @summarize: String
 
 notify: &T -> () where T: Summary
-notify = item !->
+notify = item ->
     %println "Breaking news! ", item.summarize!
 
 struct Alert
@@ -25,7 +25,7 @@ impl Alert
 impl Summary for Alert
     @summarize = -> self.text.clone!
 
-main = !->
+main = ->
     alert = Alert::new "Tests passed"
     notify &alert
 ```
@@ -34,11 +34,11 @@ You can require multiple bounds by separating them with commas:
 
 ```rock
 announce: &T -> () where T: Show, T: Clone
-announce = item !->
+announce = item ->
     copy = item.clone!
     %println "Item: ", copy
 
-main = !->
+main = ->
     name = String::from "Rock"
     announce &name
 ```
@@ -50,7 +50,7 @@ label: T -> String where String: From T
 label = value ->
     %format "[", (String::from value), "]"
 
-main = !->
+main = ->
     label 42 .println!
     label "ok" .println!
 ```
@@ -70,10 +70,10 @@ impl Wrapper T
 
 impl Wrapper T where T: Show
     @print_wrapped: ()
-    @print_wrapped = !->
+    @print_wrapped = ->
         %println "<", self.value, ">"
 
-main = !->
+main = ->
     Wrapper::new 99 .print_wrapped!
 ```
 
@@ -104,7 +104,7 @@ inspect_first: &C -> Option &C::Item where C: Container
 inspect_first = container ->
     container.first!
 
-main = !->
+main = ->
     b = BoxedInt::new 42
     match inspect_first &b
         Some n => %println "first = ", n

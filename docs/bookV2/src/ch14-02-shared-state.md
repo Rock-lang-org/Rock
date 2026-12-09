@@ -19,7 +19,7 @@ increment_shared = shared ->
     *value = *value + 1
     *value
 
-main = !->
+main = ->
     counter = Arc::new (Mutex::new 0)
     mut handles = Vec::new!
 
@@ -30,12 +30,12 @@ main = !->
         handles_ref = &mut handles
         spawn worker
             <&> (handle !-> handles_ref.push handle)
-            <!> (err !-> %println "spawn failed: ", err)
+            <!> (err -> %println "spawn failed: ", err)
         i = i + 1
 
     for handle in handles
         handle.join!
-            <!> (err !-> %println "join failed: ", err)
+            <!> (err -> %println "join failed: ", err)
 
     final_guard = (*counter).lock!
     %println "final count = ", *(final_guard.get!)

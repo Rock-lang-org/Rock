@@ -8,7 +8,7 @@ Two more standard higher-kinded traits make working with whole collections effor
 - **`RightFoldable`** (`foldr` and the operator `>&>`) reduces from **right to left** for structures that support reverse traversal (such as `Vec`, `Option`, and `Result`).
 
 ```rock
-main = !->
+main = ->
     nums = Vec::from [1, 2, 3, 4]
     sum = nums <&< ((pair -> pair.0 + pair.1), 0)
     %println "sum = ", sum
@@ -28,7 +28,7 @@ Suppose you have a `Vec &Str` of user inputs and you want to parse **every** str
 parse_num: &Str -> Option I64
 parse_num = text -> text.parse_i64!
 
-main = !->
+main = ->
     good = Vec::from ["10", "20", "30"]
     bad = Vec::from ["10", "nope", "30"]
 

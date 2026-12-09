@@ -7,7 +7,7 @@ A **closure** (or *lambda*) is an anonymous function you can create inline and s
 Closure syntax uses the same `params -> body` arrow you already know from functions:
 
 ```rock
-main = !->
+main = ->
     double = x -> x * 2
     add = a, b -> a + b
 
@@ -18,7 +18,7 @@ main = !->
 Closures shine when passed directly to higher-order methods like `.map`:
 
 ```rock
-main = !->
+main = ->
     nums = Vec::from [1, 2, 3, 4]
     squares = nums.map (n -> n * n)
     for sq in &squares
@@ -34,7 +34,7 @@ make_adder: I64 -> (I64 -> I64)
 make_adder = offset ->
     value -> value + offset
 
-main = !->
+main = ->
     add_five = make_adder 5
     %println add_five 10
     %println add_five 37
@@ -60,7 +60,7 @@ apply_twice = mut f, value ->
     first = f value
     f first
 
-main = !->
+main = ->
     mut step = 0
     mut bump = n ->
         step = step + 1

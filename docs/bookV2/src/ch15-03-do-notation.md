@@ -25,7 +25,7 @@ sum_positive = left, right -> do
     total = a + b
     pure total
 
-main = !->
+main = ->
     %println sum_positive 16, 26
     %println sum_positive -1, 26
 ```
@@ -50,7 +50,7 @@ sum_positive_desugared = left, right ->
             total = a + b
             pure total))
 
-main = !->
+main = ->
     %println (sum_positive_desugared 16, 26)
     %println (sum_positive_desugared -1, 26)
 ```

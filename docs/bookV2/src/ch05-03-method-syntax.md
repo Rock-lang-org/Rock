@@ -20,7 +20,7 @@ impl Rectangle
     @area: I64
     @area = -> self.width * self.height
 
-main = !->
+main = ->
     rect1 = Rectangle::new 30, 50
 
     %println "The area of the rectangle is ", rect1.area!, " square pixels."
@@ -57,13 +57,13 @@ impl Counter
     @read = -> self.value
 
     ^@add: I64 -> ()
-    ^@add = amount !->
+    ^@add = amount ->
         self.value = self.value + amount
 
     ~@into_value: I64
     ~@into_value = -> self.value
 
-main = !->
+main = ->
     mut counter = Counter::new 10
 
     %println "initial: ", counter.read!
@@ -106,7 +106,7 @@ impl Rectangle
     @can_hold = other ->
         self.width > other.width && self.height > other.height
 
-main = !->
+main = ->
     rect1 = Rectangle::new 30, 50
     rect2 = Rectangle::new 10, 40
     rect3 = Rectangle::new 60, 45
@@ -134,7 +134,7 @@ impl Rectangle
     @area: I64
     @area = -> self.width * self.height
 
-main = !->
+main = ->
     sq = Rectangle::square 12
     %println "Square area: ", sq.area!
 ```

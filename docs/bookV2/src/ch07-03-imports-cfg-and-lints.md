@@ -8,7 +8,7 @@ Writing full paths like `std::collections::hash_map::HashMap` every time gets no
 > std::io::stdin
 > std::io::stdout
 
-main = !->
+main = ->
     _in = stdin!
     _out = stdout!
 ```
@@ -32,7 +32,7 @@ hello: () -> &Str
 mod greetings
 > greetings::*
 
-main = !->
+main = ->
     hello!.println!
 ```
 
@@ -53,7 +53,7 @@ cfg(target_family = "unix")
 cfg(target_family = "windows")
     platform_name = -> "Windows"
 
-main = !->
+main = ->
     platform_name!.println!
 ```
 

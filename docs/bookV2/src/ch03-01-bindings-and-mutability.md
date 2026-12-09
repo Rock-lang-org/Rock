@@ -3,7 +3,7 @@
 A *binding* gives a value a name so you can refer to it later. Unlike some languages, Rock does not require a `let` or `var` keyword: writing `name = value` introduces a new local binding when `name` does not already exist in the current scope.
 
 ```rock
-main = !->
+main = ->
     x = 5
     %println "The value of x is: ", x
 ```
@@ -15,7 +15,7 @@ Here, Rock infers that `x` has type `I64` (a 64-bit signed integer). The name `x
 Most of the time, Rock's type inference figures out the type of a binding from its value and how you use it. When you want to be explicit — either for clarity or to tell the compiler which type you intend — put `: Type` after the name and before `=`:
 
 ```rock
-main = !->
+main = ->
     answer: I64 = 42
     ratio: F64 = 0.75
     enabled: Bool = true
@@ -29,7 +29,7 @@ An annotation checks that the value matches the type you wrote; it does not conv
 If you assign to a local name that already exists in the current scope, Rock updates that binding's value (preserving its type):
 
 ```rock
-main = !->
+main = ->
     count = 0
     count = count + 1
     count = count + 1
@@ -41,7 +41,7 @@ This prints `count = 2`.
 When an operation needs explicit mutable access to a binding's storage — such as taking a mutable reference ([Chapter 4](ch04-00-understanding-ownership.md)) or calling a mutating method ([Chapter 5](ch05-00-structs.md)) — you declare the binding with `mut`:
 
 ```rock
-main = !->
+main = ->
     mut total = 10
     total = total + 5
     %println "total = ", total
@@ -51,7 +51,7 @@ Mutability belongs to the place where a name is **first** bound. Writing `mut` o
 
 <!-- compile-fail: mut -->
 ```rock
-main = !->
+main = ->
     total = 10
     mut total = 20
     total.println!
@@ -64,7 +64,7 @@ If you need `total` to be mutable, put `mut` on the first `total = 10` line.
 You can introduce a brand-new binding with the same name as an earlier one by giving it an explicit type annotation. This is called *shadowing*: the new binding hides the previous one and is free to have a completely different type or mutability:
 
 ```rock
-main = !->
+main = ->
     spaces = "   "
     spaces: I64 = spaces.len!
     %println "Number of spaces: ", spaces
@@ -88,7 +88,7 @@ Rock's convention for constants is `SCREAMING_SNAKE_CASE`:
 const SECONDS_PER_MINUTE: I64 = 60
 const THREE_HOURS_IN_SECONDS: I64 = SECONDS_PER_MINUTE * 60 * 3
 
-main = !->
+main = ->
     %println "Three hours is ", THREE_HOURS_IN_SECONDS, " seconds."
 ```
 

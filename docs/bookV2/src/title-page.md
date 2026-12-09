@@ -14,10 +14,10 @@ message = greeting ->
         Greeting::Hello name => "Hello, " + name
         Greeting::Goodbye => "See you soon"
 
-main = !->
+main = ->
     Greeting::Hello "Rock"
         |> message
-        |> (!.println!)
+        |> (.println!)
 ```
 
 The examples in this book target **Rock v0.8.1** and the matching standard library.

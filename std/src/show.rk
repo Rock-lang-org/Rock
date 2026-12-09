@@ -7,12 +7,12 @@
 > std::string::owned::String
 > std::string::owned::format_u64
 
-show_println_string: String -> I32
+show_println_string: String -> ()
 show_println_string = out -> out.as_str!.println!
 
 < trait Show
     @show: String
-    @println: I32
+    @println: ()
     @println = ->
         out = @show!
         show_println_string out
@@ -87,7 +87,7 @@ impl Show for &[T] where T: Show
 
 impl Show for &Str
     @show = -> String::from *self
-    @println = ->
+    @println = !->
         value = *self
         ptr = value.as_ptr!
         len = value.len!

@@ -7,7 +7,7 @@ The third common collection is `HashMap K, V`, which maps keys of type `K` to va
 Create an empty map with `HashMap::new!` and add entries with `.insert`. Notice that `insert` returns `Option V`: `None` for a brand-new key, or `Some old_value` if that key was already present and replaced:
 
 ```rock
-main = !->
+main = ->
     mut scores: HashMap String, I64 = HashMap::new!
     scores.insert (String::from "Blue"), 10
     scores.insert (String::from "Yellow"), 50
@@ -23,7 +23,7 @@ main = !->
 Look up a value with `.get`, which takes a reference to the key (`&K`) and returns `Option &V`:
 
 ```rock
-main = !->
+main = ->
     mut scores: HashMap String, I64 = HashMap::new!
     scores.insert (String::from "Blue"), 10
 
@@ -36,7 +36,7 @@ main = !->
 To mutate a stored value in place, use `.get_mut` (returning `Option &mut V`), or `.get_or_insert` / `.get_or_insert_with` to insert a default when the key is missing and immediately get a `&mut V` to update it:
 
 ```rock
-main = !->
+main = ->
     mut counts: HashMap &Str, I64 = HashMap::new!
     words = ["rock", "is", "fast", "and", "rock", "is", "fun"]
 
@@ -55,7 +55,7 @@ Look how clean that word-frequency counter is! `counts.get_or_insert word, 0` lo
 Use `.remove` to delete a key and get its owned value back (`Option V`), or `.remove_entry` to get back `Option (K, V)`:
 
 ```rock
-main = !->
+main = ->
     mut scores: HashMap &Str, I64 = HashMap::new!
     scores.insert "Blue", 10
     scores.insert "Yellow", 50
@@ -81,7 +81,7 @@ main = !->
 Because tuples implement `Eq` and `Hash`, you can use composite keys like grid coordinates without writing a custom struct:
 
 ```rock
-main = !->
+main = ->
     mut grid: HashMap (I64, I64), &Str = HashMap::new!
     grid.insert (0, 0), "origin"
     grid.insert (1, 2), "treasure"
@@ -118,7 +118,7 @@ impl Eq for Team
 impl Hash for Team
     @hash = -> self.id!
 
-main = !->
+main = ->
     mut scores: HashMap Team, I64 = HashMap::new!
     scores.insert Team::Red, 15
     scores.insert Team::Blue, 42

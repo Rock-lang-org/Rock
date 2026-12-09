@@ -7,7 +7,7 @@ We introduced `String` (owned, growable text) and `&Str` (borrowed string slices
 You can build a `String` from a literal with `String::from`, start empty with `String::new!`, append with `push_str`, or concatenate with `+`:
 
 ```rock
-main = !->
+main = ->
     mut message = String::from "Hello"
     message.push_str ", "
     message.push_str "Rock!"
@@ -20,7 +20,7 @@ main = !->
 You can also assemble formatted text from mixed types using `%format`:
 
 ```rock
-main = !->
+main = ->
     user = "Ada"
     score = 98
     summary = %format user, " scored ", score, " points"
@@ -38,7 +38,7 @@ Because of that:
 - `.chars!` lets you traverse each `Char` in order.
 
 ```rock
-main = !->
+main = ->
     text = "café"
     %println "bytes: ", text.len!, ", chars: ", text.char_count!
 ```
@@ -50,7 +50,7 @@ main = !->
 Rather than working with raw bytes, reach for Rock's UTF-8-aware string methods on both `&Str` and `String` for searching, splitting, trimming, and editing text:
 
 ```rock
-main = !->
+main = ->
     raw = "  hello, rock!  "
     clean = raw.trim!
 
@@ -73,7 +73,7 @@ main = !->
 To parse a string into an `I64`, call `.parse_i64!` (which returns `Option I64`, as we saw in [Chapter 2](ch02-00-guessing-game.md)):
 
 ```rock
-main = !->
+main = ->
     match "42".parse_i64!
         Some n => %println "parsed: ", n * 2
         None => "not a number".println!

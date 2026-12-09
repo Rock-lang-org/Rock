@@ -25,7 +25,7 @@ Open `src/main.rk` and write:
 ```rock
 > std::env::args
 
-main = !->
+main = ->
     arguments = args!
     if arguments.len! < 3
         "Usage: rockgrep <query> <file_path>".println!

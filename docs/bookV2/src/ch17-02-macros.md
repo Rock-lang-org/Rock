@@ -15,7 +15,7 @@ macro make_getter
 
 %make_getter answer 6 * 7
 
-main = !->
+main = ->
     answer!.println!
 ```
 
@@ -36,7 +36,7 @@ macro define_constants
 
 %define_constants first second third
 
-main = !->
+main = ->
     %println first!, " ", second!, " ", third!
 ```
 

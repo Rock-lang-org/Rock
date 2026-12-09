@@ -3,7 +3,7 @@
 The simplest smart pointer is `Box T` (in the prelude). A `Box` stores a single value of type `T` on the heap while keeping only a small fixed-size pointer on the stack.
 
 ```rock
-main = !->
+main = ->
     boxed = Box::new 42
     %println "boxed = ", *boxed
 ```
@@ -27,7 +27,7 @@ sum_list = list ->
         List::Nil => 0
         List::Cons head, tail => head + sum_list &(*(*tail))
 
-main = !->
+main = ->
     list = List::Cons 1, (Box::new (List::Cons 2, (Box::new (List::Cons 3, (Box::new List::Nil)))))
     %println "sum = ", sum_list &list
 ```
@@ -37,7 +37,7 @@ main = !->
 The standard library provides `sizeof` (in the prelude) to inspect the stack size in bytes of any value:
 
 ```rock
-main = !->
+main = ->
     a: I64 = 0
     b = Box::new ([0; 64])
     %println "I64 bytes: ", sizeof &a

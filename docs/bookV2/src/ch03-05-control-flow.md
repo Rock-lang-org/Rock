@@ -7,7 +7,7 @@ The ability to run some code depending on whether a condition is true, and to ru
 An `if` expression lets you branch your code depending on a `Bool` condition:
 
 ```rock
-main = !->
+main = ->
     number = 3
 
     if number < 5
@@ -20,7 +20,7 @@ Notice that `else` aligns with the `if` it belongs to, and the condition must be
 You can chain multiple conditions with `else if`:
 
 ```rock
-main = !->
+main = ->
     number = 6
 
     if number % 4 == 0
@@ -37,7 +37,7 @@ main = !->
 Because `if` is an expression, you can use it on the right-hand side of a binding. For short one-line conditionals, Rock also supports `if condition then a else b`:
 
 ```rock
-main = !->
+main = ->
     condition = true
     number = if condition then 5 else 6
     %println "The value of number is: ", number
@@ -54,7 +54,7 @@ classify = score ->
     then "passing"
     else "needs practice"
 
-main = !->
+main = ->
     classify 85 .println!
 ```
 
@@ -67,7 +67,7 @@ Rock has three loop constructs: `loop`, `while`, and `for`.
 `loop` runs a block of code forever until you explicitly stop it with `break`. You can also skip to the next iteration early with `continue`:
 
 ```rock
-main = !->
+main = ->
     counter = 0
 
     loop
@@ -86,7 +86,7 @@ This prints `counter = 1`, `counter = 3`, and `counter = 4`.
 A `while` loop checks a condition before each iteration and runs the body as long as that condition is `true`:
 
 ```rock
-main = !->
+main = ->
     number = 3
 
     while number != 0
@@ -101,7 +101,7 @@ main = !->
 A `for` loop iterates cleanly over every item in a range or collection without needing a manual index variable:
 
 ```rock
-main = !->
+main = ->
     // Exclusive range: 1, 2, 3, 4
     for n in 1..5
         %println "exclusive: ", n
@@ -114,7 +114,7 @@ main = !->
 You can also iterate directly over the elements of an array:
 
 ```rock
-main = !->
+main = ->
     scores = [10, 20, 30, 40, 50]
 
     for score in scores

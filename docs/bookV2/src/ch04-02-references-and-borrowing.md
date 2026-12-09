@@ -11,7 +11,7 @@ calculate_length: &String -> I64
 calculate_length = text ->
     text.len!
 
-main = !->
+main = ->
     s1 = String::from "hello"
     len = calculate_length &s1
     %println "The length of '", s1, "' is ", len
@@ -32,10 +32,10 @@ If you want a function to modify a borrowed value, pass a **mutable reference** 
 
 ```rock
 append_world: &mut String -> ()
-append_world = text !->
+append_world = text ->
     text.push_str ", world!"
 
-main = !->
+main = ->
     mut s = String::from "hello"
     append_world &mut s
     s.println!
@@ -53,10 +53,10 @@ For scalar values like `I64`, you can read or write the underlying value through
 
 ```rock
 add_ten: &mut I64 -> ()
-add_ten = target !->
+add_ten = target ->
     *target = *target + 10
 
-main = !->
+main = ->
     mut score = 32
     add_ten &mut score
     score.println!
@@ -70,7 +70,7 @@ Mutable references come with one crucial restriction: **while a mutable referenc
 
 ```rock
 // Valid: `r1` and `r2` are both shared references
-main = !->
+main = ->
     s = String::from "hello"
     r1 = &s
     r2 = &s
@@ -81,7 +81,7 @@ Trying to use a shared reference and a mutable reference at the same time is a c
 
 <!-- compile-fail: borrow -->
 ```rock
-main = !->
+main = ->
     mut s = String::from "hello"
     r1 = &s
     r2 = &mut s
@@ -95,7 +95,7 @@ This rule prevents *data races* and *aliasing bugs* at compile time — situatio
 A reference's scope starts where it is introduced and continues only through the **last time it is used** — not necessarily until the end of the enclosing block. That means this compiles cleanly:
 
 ```rock
-main = !->
+main = ->
     mut s = String::from "hello"
     r1 = &s
     r2 = &s
@@ -115,15 +115,15 @@ When you already hold a `&mut T` and want to pass it to another function without
 
 ```rock
 bump: &mut I64 -> ()
-bump = n !->
+bump = n ->
     *n = *n + 1
 
 bump_twice: &mut I64 -> ()
-bump_twice = n !->
+bump_twice = n ->
     bump &mut *n
     bump &mut *n
 
-main = !->
+main = ->
     mut count = 0
     bump_twice &mut count
     count.println!

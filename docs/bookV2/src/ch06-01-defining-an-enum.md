@@ -8,7 +8,7 @@ enum Light
     Yellow
     Green
 
-main = !->
+main = ->
     current = Light::Green
     next = Light::Yellow
     // Both `current` and `next` have type `Light`
@@ -25,7 +25,7 @@ enum Message
     Write String
     ChangeColor U8, U8, U8
 
-main = !->
+main = ->
     m1 = Message::Quit
     m2 = Message::Move 10, 20
     m3 = Message::Write (String::from "hello")
@@ -55,7 +55,7 @@ enum Light
 
 > Light::Green
 
-main = !->
+main = ->
     signal = Green
     match signal
         Light::Red => "stop".println!
@@ -77,7 +77,7 @@ enum Option T
 `Option`, `Some`, and `None` are all in the prelude, so you can use them directly without any imports:
 
 ```rock
-main = !->
+main = ->
     some_number: Option I64 = Some 5
     some_char: Option Char = Some 'a'
     absent_number: Option I64 = None

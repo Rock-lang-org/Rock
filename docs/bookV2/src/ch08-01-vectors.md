@@ -7,7 +7,7 @@ A **vector** (`Vec T`) stores any number of values of the same type `T` next to 
 Create an empty vector with `Vec::new!`, or convert a fixed-size array with `Vec::from`:
 
 ```rock
-main = !->
+main = ->
     mut scores: Vec I64 = Vec::new!
     scores.push 10
     scores.push 20
@@ -24,15 +24,15 @@ Notice that `scores` is marked `mut` because `push` takes a mutable receiver (`^
 You can read elements by index (`stack[0]`), safely look up an index with `.get` (returning `Option &T`), pop the last element with `.pop!` (returning `Option T`), or remove any index in $O(1)$ time with `.swap_remove`:
 
 ```rock
-main = !->
+main = ->
     mut stack = Vec::from [10, 20, 30]
     %println "first = ", stack[0]
 
     stack.get 1
-        <&> (value !-> %println "second = ", *value)
+        <&> (value -> %println "second = ", *value)
 
     stack.pop!
-        <&> (last !-> %println "popped = ", last)
+        <&> (last -> %println "popped = ", last)
 
     %println "remaining = ", stack
 ```
@@ -44,7 +44,7 @@ You can also borrow a vector's elements as a slice with `.as_slice!` (returning 
 A `for` loop works with both borrowed and owned vectors, with an important ownership difference:
 
 ```rock
-main = !->
+main = ->
     mut values = Vec::from [4, 5, 6]
 
     // Borrowing loop: yields `&I64`, leaving `values` usable afterward
@@ -66,7 +66,7 @@ Vectors, fixed-size arrays, and borrowed slices all support `.map` to transform 
 double: I64 -> I64
 double = n -> n * 2
 
-main = !->
+main = ->
     nums = Vec::from [1, 2, 3]
     doubled = nums.map double
     for n in &doubled

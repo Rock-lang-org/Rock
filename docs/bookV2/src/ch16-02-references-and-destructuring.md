@@ -7,12 +7,12 @@ When you match on or destructure a **reference** (`&T` or `&mut T`), Rock binds 
 
 ```rock
 describe: &Option String -> ()
-describe = maybe !->
+describe = maybe ->
     match maybe
         Some text => %println "present: ", text
         None => "absent".println!
 
-main = !->
+main = ->
     name = Some (String::from "Rock")
     describe &name
     // `name` is still owned by `main` because `describe` only borrowed it
@@ -22,7 +22,7 @@ main = !->
 And here is destructuring a mutable reference to a tuple:
 
 ```rock
-main = !->
+main = ->
     mut pair = (10, 20)
     (left, right) = &mut pair
     *left = *left + 5
@@ -33,7 +33,7 @@ main = !->
 You can also mark an individual binding inside a pattern as `mut`:
 
 ```rock
-main = !->
+main = ->
     (mut left, right) = (1, 2)
     left = left + right
     %println left, " ", right

@@ -12,7 +12,7 @@ Define a function with `name = parameters -> body`:
 add = left, right ->
     left + right
 
-main = !->
+main = ->
     result = add 20, 22
     %println "result = ", result
 ```
@@ -28,12 +28,12 @@ Notice Rock's call syntax — this is one of the first things that looks differe
 When a function takes no parameters, omit the parameter list before `->` (or `!->`), and call it with a trailing `!`:
 
 ```rock
-greet = !->
+greet = ->
     "Hello from greet!".println!
 
 answer = -> 42
 
-main = !->
+main = ->
     greet!
     %println "The answer is ", answer!
 ```
@@ -53,7 +53,7 @@ clamp = value, low, high ->
     then high
     else value
 
-main = !->
+main = ->
     %println clamp 120, 0, 100
 ```
 
@@ -74,26 +74,25 @@ plus_one = x ->
     next = x + 1
     next
 
-main = !->
+main = ->
     %println plus_one 5
 ```
 
 Because `next` is the last expression in `plus_one`, calling `plus_one 5` evaluates to `6`.
 
-### Unit-Returning Functions (`!->`)
+### Discarding a Trailing Value (`!->`)
 
-Sometimes a function exists only for its side effects (like printing) and shouldn't return a meaningful value. Use `!->` instead of `->`:
+When a function's final expression already evaluates to unit `()` (like `.println!` or `%println`), an ordinary `->` works cleanly. Sometimes, however, the final expression in a side-effecting function produces a value you intentionally want to discard (such as a `Result` or a numeric return value). Use `!->` instead of `->` to run the body, discard its final value, and return `()`:
 
 ```rock
-announce: I64 -> ()
-announce = value !->
+log_and_discard: I64 -> ()
+log_and_discard = value !->
     %println "Value is: ", value
+    value + 1
 
-main = !->
-    announce 99
+main = ->
+    log_and_discard 99
 ```
-
-`!->` runs the body, discards the final expression's value, and returns unit `()`. That's why `main = !->` works cleanly even though `"Hello, Rock!".println!` is the last line of `main`.
 
 ### Early Return
 
@@ -106,7 +105,7 @@ abs_value = n ->
         return 0 - n
     n
 
-main = !->
+main = ->
     %println (abs_value -7), " ", (abs_value 4)
 ```
 

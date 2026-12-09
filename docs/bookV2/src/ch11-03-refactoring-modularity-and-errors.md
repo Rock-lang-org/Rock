@@ -89,7 +89,7 @@ main = !->
     arguments = args!
     Config::build arguments.as_slice!
         >>- run
-        <!> (!.println!)
+        <!> (.println!)
 ```
 
 Run `rock check` and `rock run -- frog poem.txt` to verify everything builds cleanly. Next, let's implement the actual line-by-line search functionally!

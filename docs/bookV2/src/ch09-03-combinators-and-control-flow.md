@@ -24,7 +24,7 @@ parse_port = text ->
     then Err "port out of range"
     else Ok raw
 
-main = !->
+main = ->
     fallback = "bad".parse_i64! .unwrap_or 8080
     doubled = "21".parse_i64! .map double .unwrap_or 0
     %println "fallback = ", fallback, ", doubled = ", doubled
@@ -44,7 +44,7 @@ Once you're comfortable with `match`, `?`, and combinators, idiomatic Rock lets 
 | `>>-` | Chain a fallible step (like `.and_then`) | `raw >>- parse_port` |
 | `<\|>` | Fallback if `None` / `Err` (like `.or`) | `primary <\|> fallback` |
 | `!>` | Convert `Option` to `Result` (like `.ok_or`) | `maybe !> "missing"` |
-| `\|>` | Pipe a value into the next function | `res \|> (!.println!)` |
+| `\|>` | Pipe a value into the next function | `res \|> (.println!)` |
 
 ```rock
 check_range: I64 -> Result I64, &Str
@@ -59,11 +59,11 @@ parse_port_fp = text ->
         !> "port must be an integer"
         >>- check_range
 
-main = !->
+main = ->
     chosen = (parse_port_fp "bad") <|> (parse_port_fp "8080")
     chosen
         <&> (+ 1)
-        |> (!.println!)
+        |> (.println!)
 ```
 
 Look how flat and readable `parse_port_fp` is: trim & parse → turn `None` into an `Err` with `!>` → validate range with `>>-`, and in `main`, fall back with `<|>`, increment with `<&>`, and print with `|>`.
@@ -83,7 +83,7 @@ parse_port_words = text ->
         .ok_or "port must be an integer"
         .and_then check_range
 
-main = !->
+main = ->
     (parse_port_words "bad")
         .or (parse_port_words "8080")
         .map (+ 1)
