@@ -41,8 +41,8 @@ main = !->
     %println message
 ```
 
-This prints `items: 3`. See the book's [prelude](../docs/src/std/prelude.md)
-and [file I/O](../docs/src/std/io-and-files.md) chapters for the contracts.
+This prints `items: 3`. See the book's [prelude](https://rock-lang-org.github.io/Rock/book/appendix-04-prelude.html)
+and [file I/O](https://rock-lang-org.github.io/Rock/book/ch11-00-io-project.html) chapters for the contracts.
 
 ## Integer arithmetic and comparisons
 

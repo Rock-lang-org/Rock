@@ -88,7 +88,7 @@ main = !->
 
 #[test]
 fn test_std_for_each_fizzbuzz_example() {
-    let source = include_str!("../../../docs/examples/fizzbuzz.rk");
+    let source = include_str!("../../../book/examples/fizzbuzz.rk");
     let expected = (1..=30)
         .map(|number| match (number % 3, number % 5) {
             (0, 0) => "FizzBuzz".to_string(),

@@ -3,17 +3,17 @@
 ## Compile Examples
 
 Compile every Rock fence in the root and std READMEs, language reference, and book, plus the sources under
-`docs/examples`, using the current compiler:
+`book/examples`, using the current compiler:
 
 ```sh
 cargo build --release -p rockc
-node docs/checks/compile-examples.cjs
+node book/checks/compile-examples.cjs
 ```
 
 To recheck a single file after a failure without recompiling the entire book:
 
 ```sh
-ROCK_DOC_FILTER=README.md node docs/checks/compile-examples.cjs
+ROCK_DOC_FILTER=README.md node book/checks/compile-examples.cjs
 ```
 
 The runner rebuilds the std, assembles companion files in the modules and
@@ -38,27 +38,27 @@ is also supported. No npm dependencies are needed for the book.
 
 CI pins mdBook 0.5.4 so preprocessors run from the book directory, consistently
 with local builds. mdBook 0.4 runs them from the caller's working directory and
-cannot use the configured relative command when invoked as `mdbook build docs`.
+cannot use the configured relative command when invoked as `mdbook build book`.
 
 From the repository root:
 
 ```sh
 cargo install tree-sitter-cli --version 0.26.9 --locked
-node docs/checks/fetch-grammar.cjs
-node --test docs/checks/rock-highlight.test.cjs
-mdbook build docs
-node docs/checks/verify-book.cjs
+node book/checks/fetch-grammar.cjs
+node --test book/checks/rock-highlight.test.cjs
+mdbook build book
+node book/checks/verify-book.cjs
 ```
 
 To preview the book locally after fetching the grammar:
 
 ```sh
-cd docs
+cd book
 mdbook serve --port 3001
 ```
 
 If the preprocessor reports `Missing Rock AST highlight query`, run
-`node checks/fetch-grammar.cjs` from `docs`, then retry the build or serve command.
+`node checks/fetch-grammar.cjs` from `book`, then retry the build or serve command.
 
 `rock-highlight.cjs` implements the mdBook preprocessor protocol. It batches Rock
 fences through the tree-sitter CLI using `queries/highlights.scm`
@@ -66,13 +66,13 @@ and `queries/locals.scm` from the standalone
 [tree-sitter-rock](https://github.com/rock-lang-org/tree-sitter-rock) repository, against
 the real Rock syntax tree. The generated parser C source is ignored, so generation is
 required on a fresh checkout. The fetch script checks out the exact commit in
-`grammar-revision.txt` under ignored `docs/.deps/tree-sitter-rock/` and generates
+`grammar-revision.txt` under ignored `book/.deps/tree-sitter-rock/` and generates
 the parser. Change that pin explicitly to adopt grammar updates; no submodule or
 sibling checkout is needed. Grammar and query errors fail the build.
 
 The preprocessor retains tree-sitter capture classes such as `function`,
 `operator assignment`, and `variable builtin`. Style these under
-`code.language-rock` in `docs/theme/rock.css`. Rock token classification must stay
+`code.language-rock` in `book/theme/rock.css`. Rock token classification must stay
 in the AST query, not a JavaScript tokenizer. The `nohighlight` class prevents
 mdBook's Highlight.js pass from replacing the spans; the ordinary `pre > code`
 structure retains mdBook's copy buttons. Source round-trip checks ensure copied
@@ -100,7 +100,7 @@ variant declarations and explicit imports, including forward references. Type
 annotations are not candidates, and declarations never leak between examples.
 
 The preprocessor resolves grammar and query paths relative to its script, not
-the caller's working directory. mdBook runs the configured command from `docs`.
+the caller's working directory. mdBook runs the configured command from `book`.
 The verifier checks every chapter's rendered Rock blocks against its Markdown
 source and checks individual AST captures in the Resource/Drop example.
 
@@ -109,18 +109,18 @@ source and checks individual AST captures in the Resource/Drop example.
 The published site serves the project homepage at the root and the book under
 `book/`:
 
-- `docs/site/index.html` is the homepage source: one static file with no build
+- `book/site/index.html` is the homepage source: one static file with no build
   step of its own. It links to the book with the relative path `book/`.
-- `scripts/assemble-site.sh` copies the mdBook output from `docs/book/` into
-  `docs/site-dist/book/` next to the homepage. The book workflow uploads
-  `docs/site-dist/` to GitHub Pages, and the book's `site-url` in `book.toml`
+- `scripts/assemble-site.sh` copies the mdBook output from `book/book/` into
+  `book/site-dist/book/` next to the homepage. The book workflow uploads
+  `book/site-dist/` to GitHub Pages, and the book's `site-url` in `book.toml`
   is `/Rock/book/` to match.
 
 To preview the assembled site locally after fetching the grammar and building
 the book:
 
 ```sh
-mdbook build docs
+mdbook build book
 scripts/assemble-site.sh
-python3 -m http.server --directory docs/site-dist 3002
+python3 -m http.server --directory book/site-dist 3002
 ```
