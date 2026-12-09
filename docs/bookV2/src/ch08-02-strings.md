@@ -1,6 +1,6 @@
 # Storing UTF-8 Text with `String`
 
-We introduced `String` (owned, growable text) and `&Str` (borrowed string slices) in Chapter 4. Now let's look at how to manipulate, inspect, search, and parse UTF-8 text in practice.
+We introduced `String` (owned, growable text) and `&Str` (borrowed string slices) in [Chapter 4](ch04-00-understanding-ownership.md). Now let's look at how to manipulate, inspect, search, and parse UTF-8 text in practice.
 
 ## Creating and Appending to a `String`
 
@@ -45,9 +45,9 @@ main = !->
 
 `"café"` is 5 bytes long (`é` takes 2 bytes in UTF-8), even though it has 4 characters. When you slice a string with `&text[start..end]`, Rock verifies that both byte offsets land on valid UTF-8 character boundaries.
 
-## Everyday String and Character Methods
+## Everyday UTF-8 String Methods
 
-Both `&Str` and `String` share a rich set of methods for searching, editing, and converting text:
+Rather than working with raw bytes, reach for Rock's UTF-8-aware string methods on both `&Str` and `String` for searching, splitting, trimming, and editing text:
 
 ```rock
 main = !->
@@ -59,11 +59,18 @@ main = !->
     %println "starts with 'hello': ", clean.starts_with "hello"
     %println "upper: ", clean.to_uppercase!
     %println "replaced: ", clean.replace "rock", "world"
+
+    for word in "one   two\tthree".split_whitespace!
+        %println "word: ", word
+
+    match "key=value".split_once "="
+        Some (k, v) => %println k, " -> ", v
+        None => "no separator".println!
 ```
 
 ### Parsing Text into Numbers
 
-To parse a string into an `I64`, call `.parse_i64!` (which returns `Option I64`, as we saw in Chapter 2):
+To parse a string into an `I64`, call `.parse_i64!` (which returns `Option I64`, as we saw in [Chapter 2](ch02-00-guessing-game.md)):
 
 ```rock
 main = !->
@@ -72,18 +79,8 @@ main = !->
         None => "not a number".println!
 ```
 
-If you need to know *why* parsing failed (`Empty`, `InvalidDigit`, or `Overflow`), use `std::num::parse::parse_i64` or `TryFrom` (covered in Chapter 9).
+If you need to know *why* parsing failed (`Empty`, `InvalidDigit`, or `Overflow`), use `std::num::parse::parse_i64` or `TryFrom` (covered in [Chapter 9](ch09-01-result-and-domain-errors.md)).
 
-### Validating Raw Bytes
+### Validating Incoming UTF-8
 
-When reading bytes from a file or network socket, convert `&[U8]` safely into an owned `String` with `String::from_utf8`:
-
-```rock
-main = !->
-    bytes: [U8; 4] = [82, 111, 99, 107]
-    match String::from_utf8 &bytes[..]
-        Some word => word.println!
-        None => "invalid UTF-8".println!
-```
-
-This prints `Rock`.
+At I/O boundaries (such as reading a socket or file buffer), `String::from_utf8` validates that a `&[U8]` slice is legal UTF-8 and returns `Option String` before you hand it to the rest of your program.

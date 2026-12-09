@@ -92,6 +92,43 @@ main = !->
         None => "empty".println!
 ```
 
+### Custom Key Types (`Hash` and `Eq`)
+
+Any type can be used as a `HashMap` key as long as it implements `Eq` (and `PartialEq`) plus `Hash` (`@hash: I64`). The only invariant is that two equal keys must always return the same hash. Here is how to use a custom `Team` enum as a map key:
+
+```rock
+enum Team
+    Red
+    Blue
+    Green
+
+impl Team
+    @id: I64
+    @id = ->
+        match *self
+            Team::Red => 0
+            Team::Blue => 1
+            Team::Green => 2
+
+impl PartialEq Team for Team
+    @== = other -> self.id! == other.id!
+
+impl Eq for Team
+
+impl Hash for Team
+    @hash = -> self.id!
+
+main = !->
+    mut scores: HashMap Team, I64 = HashMap::new!
+    scores.insert Team::Red, 15
+    scores.insert Team::Blue, 42
+
+    key = Team::Blue
+    match scores.get &key
+        Some score => %println "Blue score: ", score
+        None => "not found".println!
+```
+
 ## Summary
 
 Vectors, strings, and hash maps cover the vast majority of everyday data-storage needs in Rock, all with full compile-time ownership tracking.

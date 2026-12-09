@@ -16,11 +16,10 @@ double = n -> n * 2
 clamp: I64 -> I64 -> I64 -> I64
 clamp = value, low, high ->
     if value < low
-        low
+    then low
     else if value > high
-        high
-    else
-        value
+    then high
+    else value
 
 main = !->
     raw = 60
@@ -56,4 +55,4 @@ This prints `ROCK LANGUAGE`.
 
 Closures, currying, call holes, sections, enum constructors as functions, and `|>` pipelines let you express complex transformations clearly and concisely — with zero runtime overhead.
 
-In Part IV, we'll go deeper into Rock's systems and abstraction capabilities: **Smart Pointers & Resource Management** (Chapter 13), **Fearless Concurrency** (Chapter 14), and Rock's signature **Higher-Kinded Types & `do` Notation** (Chapter 15)!
+In Part IV, we'll go deeper into Rock's systems and abstraction capabilities: **Smart Pointers & Resource Management** ([Chapter 13](ch13-00-smart-pointers.md)), **Fearless Concurrency** ([Chapter 14](ch14-00-concurrency.md)), and Rock's signature **Higher-Kinded Types & `do` Notation** ([Chapter 15](ch15-00-higher-kinded-types.md))!

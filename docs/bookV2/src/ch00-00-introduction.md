@@ -22,9 +22,9 @@ You will find two kinds of chapters in this book:
 
 - **Concept chapters** teach one aspect of Rock in depth, building small, focused examples one step at a time.
 - **Project chapters** put several chapters together to build a real program:
-  - **Chapter 2** builds an interactive *Guessing Game* to give you a feel for writing and running Rock right away.
-  - **Chapter 11** builds a command-line file-search tool to practice I/O, modules, collections, and error handling.
-  - **Chapter 18** builds a multithreaded HTTP server from scratch using TCP sockets and threads.
+  - **[Chapter 2](ch02-00-guessing-game.md)** builds an interactive *Guessing Game* to give you a feel for writing and running Rock right away.
+  - **[Chapter 11](ch11-00-io-project.md)** builds a command-line file-search tool to practice I/O, modules, collections, and error handling.
+  - **[Chapter 18](ch18-00-final-project.md)** builds a multithreaded HTTP server from scratch using TCP sockets and threads.
 
 As you read, try typing the examples yourself, changing a line, and seeing what happens. When the compiler rejects a program, read its error message carefully — Rock's diagnostics are designed to be a helpful partner, not an obstacle. Sometimes this book will intentionally show you code that *doesn't* compile so you can see the compiler catch a bug before the program ever runs.
 

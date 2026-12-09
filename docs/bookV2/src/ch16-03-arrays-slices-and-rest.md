@@ -32,4 +32,4 @@ main = !->
 
 Patterns unify destructuring, borrowing, and length-checked slice matching across `match`, bindings, parameters, and `for` loops.
 
-Next, in **Chapter 17**, we'll explore Rock's **Advanced Features**: custom operators, declarative `%` macros, `unsafe` Rock, and Foreign Function Interface (FFI)!
+Next, in **[Chapter 17](ch17-00-advanced-features.md)**, we'll explore Rock's **Advanced Features**: custom operators, declarative `%` macros, `unsafe` Rock, and Foreign Function Interface (FFI)!

@@ -35,9 +35,8 @@ unsafe read_offset = base, index ->
 safe_get: &[I64] -> I64 -> Option I64
 safe_get = slice, index ->
     if index < 0 || index >= slice.len!
-        None
-    else
-        Some (unsafe read_offset slice.as_ptr!, index)
+    then None
+    else Some (unsafe read_offset slice.as_ptr!, index)
 
 main = !->
     data = [10, 20, 30]

@@ -30,4 +30,4 @@ Look at the `Deref` implementation:
 - `type Target = T` is an associated type naming the inner value's type.
 - `@* = -> &self.value` defines what happens when you write `*y`: Rock borrows the inner value (`&T`) and dereferences it.
 
-For smart pointers that also allow mutating their inner value through `*y = new_value`, implement `DerefMut` (which defines `^@*` returning `&mut Self::Target`). You'll see `Deref` and `DerefMut` again in Chapter 14 when working with `MutexGuard`.
+For smart pointers that also allow mutating their inner value through `*y = new_value`, implement `DerefMut` (which defines `^@*` returning `&mut Self::Target`). You'll see `Deref` and `DerefMut` again in [Chapter 14](ch14-00-concurrency.md) when working with `MutexGuard`.

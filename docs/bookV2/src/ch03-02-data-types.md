@@ -154,4 +154,4 @@ main = !->
     %println zeros[0], " ", grid[1][0]
 ```
 
-Arrays are ideal when you know the exact number of elements at compile time (like the 12 months of the year or a fixed-size byte buffer). When you need a list that can grow or shrink at runtime, you'll use `Vec T`, which we'll cover in Chapter 8.
+Arrays are ideal when you know the exact number of elements at compile time (like the 12 months of the year or a fixed-size byte buffer). When you need a list that can grow or shrink at runtime, you'll use `Vec T`, which we'll cover in [Chapter 8](ch08-00-collections.md).

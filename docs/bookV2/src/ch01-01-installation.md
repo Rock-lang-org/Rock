@@ -52,6 +52,6 @@ rockup install v0.8.1
 rockup default v0.8.1
 ```
 
-> **Note:** If you want to build Rock from source, pin toolchains per project, or connect an editor via `rock-lsp`, see Appendix C (Tooling and Editor Setup).
+> **Note:** If you want to build Rock from source, pin toolchains per project, or connect an editor via `rock-lsp`, see [Appendix C](appendix-03-tooling.md) (Tooling and Editor Setup).
 
 Now that Rock is installed, let's write your first program!

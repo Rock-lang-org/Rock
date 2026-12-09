@@ -54,13 +54,20 @@ Sometimes the next step depends on the *result* of the previous step and itself 
 ```rock
 half_even: I64 -> Option I64
 half_even = n ->
-    if n % 2 == 0 then Some (n / 2) else None
+    if n % 2 == 0
+    then Some (n / 2)
+    else None
 
 main = !->
-    result = Some 20 >>- half_even >>- half_even
-    %println result
+    result = Some 20
+        >>- half_even
+        >>- half_even
+        <&> (+ 1)
+        |> (!.println!)
 ```
 
-`20` → `Some 10` → `Some 5`. If any step returns `None`, the chain short-circuits immediately.
+Notice how writing functional operators on indented continuation lines forms a clean **multiline pipeline** — much easier to read than nesting parentheses around operators!
+
+Here `20` → `Some 10` → `Some 5` → `Some 6`, printed directly. If any step returns `None`, the chain short-circuits immediately.
 
 Chaining several `>>-` calls with lambdas can still get nested when later steps need earlier values — which is why Rock gives us **`do` notation**, covered next!

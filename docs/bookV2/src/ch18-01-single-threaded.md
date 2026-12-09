@@ -8,13 +8,14 @@ rock new hello_server
 cd hello_server
 ```
 
-## Listening for TCP Connections
+## Listening for TCP Connections — The Functional Way
 
 HTTP runs on top of TCP. Rock's `std::io::net` module provides `SocketAddrV4`, `TcpListener`, and `TcpStream`. Both `TcpListener` and `TcpStream` implement `Drop` (closing sockets automatically), and `TcpStream` implements `Read` and `Write`.
 
-Let's start by binding a listener on `127.0.0.1:7878`, accepting incoming connections in a `loop`, reading the HTTP request line, and sending back a valid HTTP/1.1 response:
+Let's build our HTTP/1.1 server as a series of small, composable functions connected with `|>`, `<&>`, `>>-`, and `<!>` — keeping every error path clean and flat instead of nesting `match` pyramids:
 
 ```rock
+> std::io::IoError
 > std::io::Read
 > std::io::Write
 > std::io::net::SocketAddrV4
@@ -25,54 +26,63 @@ format_response: &Str -> &Str -> String
 format_response = status, body ->
     %format "HTTP/1.1 ", status, "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ", body.len!, "\r\nConnection: close\r\n\r\n", body
 
-route_request: &Str -> String
+first_line: String -> Result String, IoError
+first_line = raw ->
+    raw.split_once "\r\n"
+        <&> (pair -> pair.0)
+        !> IoError::InvalidData
+
+route_request: String -> String
 route_request = request_line ->
     if request_line.starts_with "GET / HTTP/1.1"
-        format_response "200 OK", "Hello from Rock!\n"
+    then format_response "200 OK", "Hello from Rock!\n"
     else if request_line.starts_with "GET /health HTTP/1.1"
-        format_response "200 OK", "ok\n"
-    else
-        format_response "404 Not Found", "404: route not found\n"
+    then format_response "200 OK", "ok\n"
+    else format_response "404 Not Found", "404: route not found\n"
+
+decode_request: &[U8] -> I64 -> Result String, IoError
+decode_request = buffer, count ->
+    if count <= 0
+    then Err IoError::InvalidData
+    else String::from_utf8 (&buffer[..count]) !> IoError::InvalidData
+
+read_request: &mut TcpStream -> Result String, IoError
+read_request = stream ->
+    mut buffer: [U8; 1024] = [0; 1024]
+    stream.read (&mut buffer)
+        >>- (count -> decode_request &buffer[..], count)
+
+log_error: &Str -> (IoError -> ())
+log_error = label -> err !->
+    %println label, ": ", err
 
 handle_connection: TcpStream -> ()
 handle_connection = mut stream !->
-    mut buffer: [U8; 1024] = [0; 1024]
-    match stream.read (&mut buffer)
-        Ok count =>
-            if count <= 0
-                return
-            match String::from_utf8 (&buffer[..count])
-                Some raw =>
-                    first_line = match raw.split_once "\r\n"
-                        Some (line, _) => line
-                        None => raw.clone!
-                    response = route_request first_line.as_str!
-                    stream.write_str response.as_str!
-                None =>
-                    bad = format_response "400 Bad Request", "invalid UTF-8\n"
-                    stream.write_str bad.as_str!
-        Err err => %println "read error: ", err
+    read_request &mut stream
+        >>- first_line
+        <&> route_request
+        >>- (response -> stream.write_str response.as_str!)
+        <!> log_error "connection error"
+
+serve_forever: TcpListener -> ()
+serve_forever = listener !->
+    "Listening on http://127.0.0.1:7878".println!
+    loop
+        listener.accept!
+            <&> handle_connection
+            <!> log_error "accept error"
 
 main = !->
-    addr = SocketAddrV4::localhost 7878
-    listener = match TcpListener::bind addr
-        Ok bound => bound
-        Err err =>
-            %println "Failed to bind 127.0.0.1:7878: ", err
-            return
-
-    "Listening on http://127.0.0.1:7878".println!
-
-    loop
-        match listener.accept!
-            Ok stream => handle_connection stream
-            Err err => %println "accept error: ", err
+    TcpListener::bind (SocketAddrV4::localhost 7878)
+        <&> serve_forever
+        <!> log_error "Failed to bind 127.0.0.1:7878"
 ```
 
-Look how clean ownership is here:
+Look how readable every single stage is:
 
-- `listener.accept!` hands over an owned `TcpStream`.
-- `handle_connection` takes `stream` by value (`mut stream`), reads the request, writes the HTTP response, and when `handle_connection` returns, `stream` goes out of scope and `Drop` closes the TCP socket automatically!
+- `handle_connection` is a straight four-step pipeline: `read_request` → extract `first_line` with `<&>` → `route_request` with `<&>` → write the response with `>>-` → log any error with `<!>`.
+- `serve_forever` loops on `listener.accept! <&> handle_connection <!> ...`, moving each owned `TcpStream` into `handle_connection`, where `Drop` closes the socket automatically when the function finishes.
+- `main` binds the address and pipes straight into `serve_forever` — zero nested `match` blocks anywhere!
 
 ## Testing the Server
 

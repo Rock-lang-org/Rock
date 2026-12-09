@@ -1,6 +1,6 @@
 # Searching and Formatting Output
 
-Now let's write the search function inside `src/lib.rk`. We'll split the file's contents into lines using `.lines!`, check each line with `.contains`, and return a `Vec String` of all matching lines. Let's also support an optional `-i` flag for case-insensitive search!
+Now let's write the search functions inside `src/lib.rk` the functional Rock way: split the file into lines with `.lines!`, keep only matching lines with `.filter`, and print every match with `for_each`! Let's also support an optional `-i` flag for case-insensitive search.
 
 ## Implementing `search` and `search_case_insensitive`
 
@@ -12,9 +12,9 @@ Update `src/lib.rk`:
 > std::io::IoError
 
 < struct Config
-    < query: String
-    < file_path: String
-    < ignore_case: Bool
+    query: String
+    file_path: String
+    ignore_case: Bool
 
 < enum AppError
     NotEnoughArgs
@@ -27,52 +27,62 @@ impl Show for AppError
             AppError::Io err => %format "I/O error: ", err
 
 impl Config
+    new: String -> String -> Bool -> Config
+    new = query, file_path, ignore_case -> Config
+        query: query
+        file_path: file_path
+        ignore_case: ignore_case
+
     build: &[String] -> Result Config, AppError
     build = args ->
         if args.len! >= 4 && args[1].as_str! == "-i"
-            return Ok (Config
-                query: args[2].clone!
-                file_path: args[3].clone!
-                ignore_case: true)
-        if args.len! < 3
-            return Err AppError::NotEnoughArgs
-        Ok (Config
-            query: args[1].clone!
-            file_path: args[2].clone!
-            ignore_case: false)
+        then Ok (Config::new args[2].clone!, args[3].clone!, true)
+        else if args.len! < 3
+        then Err AppError::NotEnoughArgs
+        else Ok (Config::new args[1].clone!, args[2].clone!, false)
+
+    @query: &Str
+    @query = -> self.query.as_str!
+
+    @file_path: &Str
+    @file_path = -> self.file_path.as_str!
+
+    @ignore_case: Bool
+    @ignore_case = -> self.ignore_case
 
 search: &Str -> &Str -> Vec String
 < search = query, contents ->
-    mut results: Vec String = Vec::new!
-    for line in contents.lines!
-        if line.contains query
-            results.push line
-    results
+    contents.lines!
+        .filter (line -> line.contains query)
 
 search_case_insensitive: &Str -> &Str -> Vec String
 < search_case_insensitive = query, contents ->
     needle = query.to_lowercase!
-    mut results: Vec String = Vec::new!
-    for line in contents.lines!
-        if line.to_lowercase!.contains needle.as_str!
-            results.push line
-    results
+    contents.lines!
+        .filter (line -> line.to_lowercase!.contains needle.as_str!)
 
-run: &Config -> Result (), AppError
+find_matches: &Config -> String -> Vec String
+find_matches = config, contents ->
+    if config.ignore_case!
+    then search_case_insensitive config.query!, contents.as_str!
+    else search config.query!, contents.as_str!
+
+print_lines: Vec String -> ()
+print_lines = lines !->
+    for_each lines, (!.println!)
+
+run: Config -> Result (), AppError
 < run = config ->
-    contents = match read_to_string config.file_path.as_str!
-        Ok text => text
-        Err err => return Err (AppError::Io err)
-
-    matches = if config.ignore_case
-        search_case_insensitive config.query.as_str!, contents.as_str!
-    else
-        search config.query.as_str!, contents.as_str!
-
-    for line in &matches
-        line.println!
-    Ok ()
+    read_to_string config.file_path!
+        <!> AppError::Io
+        <&> (contents -> find_matches &config, contents)
+        <&> print_lines
 ```
+
+Look how expressive `search`, `search_case_insensitive`, and `run` are:
+
+- Zero manual mutable accumulator vectors — `.lines!.filter (...)` expresses the exact intent in two lines.
+- `run` reads as a straight data pipeline: read file → map `IoError` into `AppError` with `<!>` → find matching lines with `<&>` → print them with `<&> print_lines`.
 
 ## Running `rockgrep`
 
@@ -105,6 +115,6 @@ To an admiring bog!
 
 ## Summary
 
-You've built a clean, modular, real-world CLI tool in Rock! Notice how naturally everything we've learned fit together: `std::env`, `std::io::fs`, `rock.toml` `[lib]` + `[[bin]]`, structs, enums, `Show`, `Result`, `Vec`, and UTF-8 `String` methods.
+You've built a clean, modular, functional CLI tool in Rock! Notice how naturally everything we've learned fit together: `std::env`, `std::io::fs`, `rock.toml` `[lib]` + `[[bin]]`, private struct fields with `::new` / `::build`, custom error enums, `<!>`, `<&>`, `>>-`, `.filter`, and `for_each`.
 
-Next, in **Chapter 12**, we'll explore Rock's **functional programming** features — closures, currying, call holes, sections, and data pipelines!
+Next, in [Chapter 12](ch12-00-functional-rock.md), we'll dive deep into Rock's **functional programming** toolbox — closures, currying, call holes, sections, and data pipelines!

@@ -37,4 +37,4 @@ main = !->
 
 You now know how to write safe, concurrent Rock programs using `spawn` / `join!`, `Arc (Mutex T)`, `try_lock!`, `AtomicU64`, and thread scheduling helpers — with the compiler verifying `Owned` and `Send` contracts before your code ever runs.
 
-Next, in **Chapter 15**, we'll explore one of Rock's most distinctive superpowers beyond Rust: **Higher-Kinded Types and `do` Notation**!
+Next, in **[Chapter 15](ch15-00-higher-kinded-types.md)**, we'll explore one of Rock's most distinctive superpowers beyond Rust: **Higher-Kinded Types and `do` Notation**!

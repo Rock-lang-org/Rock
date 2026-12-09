@@ -11,32 +11,40 @@ trait Summary
     @summarize: String
 
 struct Article
-    < headline: String
-    < author: String
+    headline: String
+    author: String
+
+impl Article
+    new: &Str -> &Str -> Article
+    new = headline, author -> Article
+        headline: String::from headline
+        author: String::from author
 
 impl Summary for Article
     @summarize = -> %format self.headline, " by ", self.author
 
 struct Post
-    < username: String
-    < content: String
+    username: String
+    content: String
+
+impl Post
+    new: &Str -> &Str -> Post
+    new = username, content -> Post
+        username: String::from username
+        content: String::from content
 
 impl Summary for Post
     @summarize = -> %format self.username, ": ", self.content
 
 main = !->
-    article = Article
-        headline: String::from "Rock v0.8.1 Released"
-        author: String::from "Ada"
-    post = Post
-        username: String::from "grace"
-        content: String::from "Traits keep abstractions clean!"
+    article = Article::new "Rock v0.8.1 Released", "Ada"
+    post = Post::new "grace", "Traits keep abstractions clean!"
 
     article.summarize!.println!
     post.summarize!.println!
 ```
 
-Every method inside a trait specifies its receiver contract (`@`, `^@`, or `~@`) just like inherent methods from Chapter 5.
+Every method inside a trait specifies its receiver contract (`@`, `^@`, or `~@`) just like inherent methods from [Chapter 5](ch05-00-structs.md).
 
 ## Default Method Implementations
 
@@ -49,14 +57,18 @@ trait Summary
     @summarize = -> %format "(Read more from ", self.author!, "...)"
 
 struct Note
-    < writer: String
+    writer: String
+
+impl Note
+    new: &Str -> Note
+    new = writer -> Note
+        writer: String::from writer
 
 impl Summary for Note
     @author = -> self.writer.as_str!
 
 main = !->
-    note = Note
-        writer: String::from "Linus"
+    note = Note::new "Linus"
     note.summarize!.println!
 ```
 

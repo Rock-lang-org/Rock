@@ -14,7 +14,9 @@ Inside an indented `do` block:
 ```rock
 positive: I64 -> Result I64, &Str
 positive = n ->
-    if n < 0 then Err "negative" else Ok n
+    if n < 0
+    then Err "negative"
+    else Ok n
 
 sum_positive: I64 -> I64 -> Result I64, &Str
 sum_positive = left, right -> do
@@ -30,9 +32,34 @@ main = !->
 
 This prints `Ok(42)` and `Err("negative")`. The exact same `do` syntax works for `Option`, `Vec`, or any custom type that implements `Monad` (or any custom `bind` function in scope!).
 
+## `do` Is Syntactic Sugar for Nested `>>-`
+
+There is no hidden runtime magic behind `do`: the compiler simply desugars each `x <- expr` line into a nested `>>-` (`bind`) call whose callback receives `x`. The `sum_positive` function above is **100% equivalent** to writing:
+
+```rock
+positive: I64 -> Result I64, &Str
+positive = n ->
+    if n < 0
+    then Err "negative"
+    else Ok n
+
+sum_positive_desugared: I64 -> I64 -> Result I64, &Str
+sum_positive_desugared = left, right ->
+    positive left >>- (a ->
+        positive right >>- (b ->
+            total = a + b
+            pure total))
+
+main = !->
+    %println (sum_positive_desugared 16, 26)
+    %println (sum_positive_desugared -1, 26)
+```
+
+Seeing the two side by side makes `do` completely transparent: `a <- positive left` becomes `positive left >>- (a -> ...)`, and every subsequent line becomes the body of that continuation!
+
 ## How `do` Relates to `?`
 
-You might wonder when to use `do` versus `?` (from Chapter 9):
+You might wonder when to use `do` versus `?` (from [Chapter 9](ch09-00-error-handling.md)):
 
 - **`?`** works inside any ordinary function body returning `Result` or `Option` (or a `Try` type) and integrates naturally with `if`, `while`, `for`, `break`, and `return`.
 - **`do`** is a self-contained expression that desugars directly to calls to `bind`, so it works for **any** `Monad` (including `Vec`, parsers, or custom monadic types) — not just early-returning error carriers.

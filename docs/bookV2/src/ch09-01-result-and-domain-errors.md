@@ -1,6 +1,6 @@
 # Recoverable Errors with `Result T, E`
 
-In Chapter 6, we saw `Option T` for values that might simply be absent. When an operation can **fail with a reason**, Rock uses `Result T, E`:
+In [Chapter 6](ch06-00-enums.md), we saw `Option T` for values that might simply be absent. When an operation can **fail with a reason**, Rock uses `Result T, E`:
 
 ```text
 // Defined in the standard library (no need to write this yourself)
@@ -22,9 +22,8 @@ Here is a division function that reports division by zero instead of crashing:
 divide: I64 -> I64 -> Result I64, &Str
 divide = numerator, denominator ->
     if denominator == 0
-        Err "division by zero"
-    else
-        Ok (numerator / denominator)
+    then Err "division by zero"
+    else Ok (numerator / denominator)
 
 main = !->
     match divide 10, 2
@@ -56,11 +55,10 @@ impl Show for AgeError
 validate_age: I64 -> Result I64, AgeError
 validate_age = age ->
     if age < 0
-        Err AgeError::Negative
+    then Err AgeError::Negative
     else if age > 150
-        Err AgeError::TooLarge
-    else
-        Ok age
+    then Err AgeError::TooLarge
+    else Ok age
 
 main = !->
     match validate_age -5

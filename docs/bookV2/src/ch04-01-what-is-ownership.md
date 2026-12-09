@@ -52,9 +52,42 @@ main = !->
 
 This looks just like `x = 5` followed by `y = x`, but something very different happens under the hood.
 
-A `String` is made of three small fields on the stack (a pointer to the heap bytes, a length, and a capacity) pointing to the actual text on the heap. If Rock copied just those three fields and left *both* `s1` and `s2` valid, then when both went out of scope, Rock would try to free the same heap memory **twice** — a serious memory bug known as a *double free*.
+A `String` is made of two parts: a small **header on the stack** (a pointer `ptr` to the heap buffer, the current byte `len`, and the allocated `capacity`) and the **UTF-8 bytes on the heap**:
 
-To prevent that without silently doing an expensive heap copy, Rock **moves** ownership from `s1` to `s2`. After `s2 = s1`, `s2` is the sole owner of the string, and `s1` is no longer valid. If you try to use `s1` afterward, the compiler stops you:
+```text
+   s1 (stack)                     heap buffer
+┌──────────┬───────┐         ┌───────┬───────┐
+│ ptr      │ ──────┼────────>│ index │ value │
+│ len      │   5   │         ├───────┼───────┤
+│ capacity │   5   │         │   0   │  'h'  │
+└──────────┴───────┘         │   1   │  'e'  │
+                             │   2   │  'l'  │
+                             │   3   │  'l'  │
+                             │   4   │  'o'  │
+                             └───────┴───────┘
+```
+
+When we write `s2 = s1`, Rock copies only the three stack fields — **not** the heap buffer. If Rock left *both* `s1` and `s2` valid, then when both went out of scope, Rock would try to free the same heap memory **twice** — a serious memory bug known as a *double free*.
+
+Instead, Rock **moves** ownership from `s1` to `s2` and immediately invalidates `s1`:
+
+```text
+   s1 (invalidated)               heap buffer
+┌──────────┬───────┐         ┌───────┬───────┐
+│ ptr      │   ✗   │   ┌────>│   0   │  'h'  │
+│ len      │   ✗   │   │     │   1   │  'e'  │
+│ capacity │   ✗   │   │     │   2   │  'l'  │
+└──────────┴───────┘   │     │   3   │  'l'  │
+                       │     │   4   │  'o'  │
+   s2 (stack — owner)  │     └───────┴───────┘
+┌──────────┬───────┐   │
+│ ptr      │ ──────┼───┘
+│ len      │   5   │
+│ capacity │   5   │
+└──────────┴───────┘
+```
+
+After `s2 = s1`, `s2` is the sole owner of the string. If you try to use `s1` afterward, the compiler stops you:
 
 <!-- compile-fail: move -->
 ```rock
@@ -64,7 +97,7 @@ main = !->
     %println s1, " ", s2
 ```
 
-Because `s1` was moved into `s2`, only `s2` will free the memory when it goes out of scope. No double free is possible, and moving is as cheap as copying a few bytes.
+Because `s1` was moved into `s2`, only `s2` will free the memory when it goes out of scope. No double free is possible, and moving is as cheap as copying three words on the stack.
 
 ## Explicit Duplication with `clone!`
 
@@ -77,11 +110,28 @@ main = !->
     %println "s1 = ", s1, ", s2 = ", s2
 ```
 
-Here, `s1.clone!` allocates a second heap buffer and copies the bytes into it. Both `s1` and `s2` own their own data, so both remain valid. Writing `.clone!` makes the allocation visible right in your code.
+Here, `s1.clone!` allocates a second heap buffer and copies the bytes into it:
+
+```text
+   s1 (stack)                     heap buffer 1
+┌──────────┬───────┐         ┌───────────────────┐
+│ ptr      │ ──────┼────────>│ 'h','e','l','l','o'│
+│ len      │   5   │         └───────────────────┘
+│ capacity │   5   │
+└──────────┴───────┘
+   s2 (stack)                     heap buffer 2
+┌──────────┬───────┐         ┌───────────────────┐
+│ ptr      │ ──────┼────────>│ 'h','e','l','l','o'│
+│ len      │   5   │         └───────────────────┘
+│ capacity │   5   │
+└──────────┴───────┘
+```
+
+Both `s1` and `s2` own their own data, so both remain valid. Writing `.clone!` makes the allocation visible right in your code.
 
 ## Stack-Only Data: `Copy`
 
-Wait — why did this work in Chapter 3 without needing `.clone!`?
+Wait — why did this work in [Chapter 3](ch03-00-common-programming-concepts.md) without needing `.clone!`?
 
 ```rock
 main = !->

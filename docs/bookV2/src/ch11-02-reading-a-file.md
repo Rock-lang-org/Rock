@@ -32,11 +32,9 @@ main = !->
     file_path = &arguments[2]
     %println "Searching for '", query, "' in ", file_path
 
-    match read_to_string file_path.as_str!
-        Ok contents =>
-            %println "With text:\n", contents
-        Err error =>
-            %println "Could not read file: ", error
+    read_to_string file_path.as_str!
+        <&> (contents !-> %println "With text:\n", contents)
+        <!> (error !-> %println "Could not read file: ", error)
 ```
 
 Run it with `rock run -- frog poem.txt` and you'll see the entire poem printed out. Try passing a filename that doesn't exist, too — `IoError` implements `Show`, so you get a clear diagnostic message right away.

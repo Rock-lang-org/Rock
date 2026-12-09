@@ -11,9 +11,8 @@ main = !->
     number = 3
 
     if number < 5
-        "condition was true".println!
-    else
-        "condition was false".println!
+    then "condition was true".println!
+    else "condition was false".println!
 ```
 
 Notice that `else` aligns with the `if` it belongs to, and the condition must be a `Bool` — Rock will not automatically treat non-zero numbers as `true`.
@@ -25,13 +24,12 @@ main = !->
     number = 6
 
     if number % 4 == 0
-        "number is divisible by 4".println!
+    then "number is divisible by 4".println!
     else if number % 3 == 0
-        "number is divisible by 3".println!
+    then "number is divisible by 3".println!
     else if number % 2 == 0
-        "number is divisible by 2".println!
-    else
-        "number is not divisible by 4, 3, or 2".println!
+    then "number is divisible by 2".println!
+    else "number is not divisible by 4, 3, or 2".println!
 ```
 
 ### Using `if` as an Expression
@@ -51,11 +49,10 @@ Multi-line `if`/`else` blocks work as expressions too, with both branches return
 classify: I64 -> &Str
 classify = score ->
     if score >= 90
-        "excellent"
+    then "excellent"
     else if score >= 70
-        "passing"
-    else
-        "needs practice"
+    then "passing"
+    else "needs practice"
 
 main = !->
     (classify 85).println!

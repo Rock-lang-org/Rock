@@ -8,7 +8,12 @@ Implement `Drop` by defining its single consuming method `~@drop`:
 
 ```rock
 struct CustomResource
-    < label: &Str
+    label: &Str
+
+impl CustomResource
+    new: &Str -> CustomResource
+    new = label -> CustomResource
+        label: label
 
 impl Drop for CustomResource
     ~@drop = ->
@@ -16,10 +21,8 @@ impl Drop for CustomResource
         return
 
 main = !->
-    first = CustomResource
-        label: "first"
-    second = CustomResource
-        label: "second"
+    first = CustomResource::new "first"
+    second = CustomResource::new "second"
     "Resources created.".println!
 ```
 

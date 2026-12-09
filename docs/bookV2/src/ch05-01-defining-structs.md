@@ -56,7 +56,7 @@ In `User`, we used the owned `String` type rather than `&Str`. That was a delibe
 
 When a `User` goes out of scope, Rock automatically drops every owned field inside it (`username` and `email`).
 
-If all of a struct's fields are `Copy` (for example, `I64` or `F64`), you can opt the struct into `Copy` so it copies instead of moving (we'll see trait implementations in detail in Chapter 10):
+If all of a struct's fields are `Copy` (for example, `I64` or `F64`), you can opt the struct into `Copy` so it copies instead of moving (we'll see trait implementations in detail in [Chapter 10](ch10-00-generics-and-traits.md)):
 
 ```rock
 struct Point
@@ -90,4 +90,4 @@ main = !->
 
 ## Keeping Fields Private
 
-Whenever you want to hide internal fields so callers must go through a constructor or methods (just like `std`'s `Vec` and `HashMap` do), simply omit `<` on those fields. We'll see how `impl` blocks work in Section 5.3, and how `<` controls module-level visibility in Chapter 7.
+Whenever you want to hide internal fields so callers must go through a constructor or methods (just like `std`'s `Vec` and `HashMap` do), simply omit `<` on those fields. We'll see how `impl` blocks work in [Section 5.3](ch05-03-method-syntax.md), and how `<` controls module-level visibility in [Chapter 7](ch07-00-packages-and-modules.md).

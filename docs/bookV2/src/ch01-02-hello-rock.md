@@ -44,6 +44,6 @@ main = !->
     %println "Hello, ", "Rock!"
 ```
 
-The `%` prefix marks `println` as a *macro* — a built-in helper that can accept any number of arguments. For now, you can treat `%println` as a convenient way to print text and values; we will learn how macros work in Chapter 17.
+The `%` prefix marks `println` as a *macro* — a built-in helper that can accept any number of arguments. For now, you can treat `%println` as a convenient way to print text and values; we will learn how macros work in [Chapter 17](ch17-00-advanced-features.md).
 
 In the next section, we'll create a proper project with `rock` and run our code!

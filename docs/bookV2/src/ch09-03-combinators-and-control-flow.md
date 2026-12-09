@@ -21,9 +21,8 @@ parse_port: &Str -> Result I64, &Str
 parse_port = text ->
     raw = text.trim!.parse_i64! .ok_or "port must be an integer"?
     if raw < 1 || raw > 65535
-        Err "port out of range"
-    else
-        Ok raw
+    then Err "port out of range"
+    else Ok raw
 
 main = !->
     fallback = "bad".parse_i64! .unwrap_or 8080
@@ -34,6 +33,40 @@ main = !->
         Ok port => %println "using port ", port
         Err msg => %println "error: ", msg
 ```
+
+## Idiomatic Functional Error Pipelines
+
+Once you're comfortable with `match`, `?`, and combinators, idiomatic Rock lets you express the same transformations with concise **functional operators** from the prelude — avoiding nested `match` blocks altogether:
+
+| Operator | Meaning | Example |
+| --- | --- | --- |
+| `<&>` | Map the inner value (like `.map`) | `Some 21 <&> (* 2)` → `Some 42` |
+| `>>-` | Chain a fallible step (like `.and_then`) | `raw >>- parse_port` |
+| `<\|>` | Fallback if `None` / `Err` (like `.or`) | `primary <\|> fallback` |
+| `!>` | Convert `Option` to `Result` (like `.ok_or`) | `maybe !> "missing"` |
+| `\|>` | Pipe a value into the next function | `res \|> (!.println!)` |
+
+```rock
+check_range: I64 -> Result I64, &Str
+check_range = port ->
+    if port < 1 || port > 65535
+    then Err "port out of range"
+    else Ok port
+
+parse_port_fp: &Str -> Result I64, &Str
+parse_port_fp = text ->
+    text.trim!.parse_i64!
+        !> "port must be an integer"
+        >>- check_range
+
+main = !->
+    chosen = (parse_port_fp "bad") <|> (parse_port_fp "8080")
+    chosen
+        <&> (+ 1)
+        |> (!.println!)
+```
+
+Look how flat and readable `parse_port_fp` is: trim & parse → turn `None` into an `Err` with `!>` → validate range with `>>-`, and in `main`, fall back with `<|>`, increment with `<&>`, and print with `|>`. (We'll explore the full power behind these operators in [Chapter 12](ch12-03-pipelines.md) and [Chapter 15](ch15-02-functor-applicative-monad.md).)
 
 ## Early Exit vs. Continuing: `ControlFlow`
 
@@ -49,4 +82,4 @@ When writing custom loops or folds that need to signal "keep going with this sta
 
 You now have the full toolkit for structuring real Rock programs: structs, methods, enums, `match`, modules, packages, collections, and explicit error handling!
 
-Next, in Part III, we'll learn how to eliminate duplication with **Generics and Traits** (Chapter 10), build a complete **Command-Line I/O Project** (Chapter 11), and unlock **Functional Rock** (Chapter 12).
+Next, in Part III, we'll learn how to eliminate duplication with **Generics and Traits** ([Chapter 10](ch10-00-generics-and-traits.md)), build a complete **Command-Line I/O Project** ([Chapter 11](ch11-00-io-project.md)), and unlock **Functional Rock** ([Chapter 12](ch12-00-functional-rock.md)).

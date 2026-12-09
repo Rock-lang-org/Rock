@@ -44,4 +44,4 @@ When you already have a container of wrapped values (like `Vec (Option I64)`) an
 
 Higher-kinded types (`Functor`, `Bifunctor`, `Applicative`, `Monad`, `do` notation, `Foldable`, `RightFoldable`, and `Traversable`) let you express rich, reusable functional abstractions directly in Rock's type system — without sacrificing static type safety or native speed.
 
-In Part V, we'll wrap up with **Advanced Patterns** (Chapter 16), **Advanced Features** — custom operators, macros, `unsafe`, and FFI (Chapter 17) — and our **Final Project: Building a Multithreaded Web Server** from scratch (Chapter 18)!
+In Part V, we'll wrap up with **Advanced Patterns** ([Chapter 16](ch16-00-patterns.md)), **Advanced Features** — custom operators, macros, `unsafe`, and FFI ([Chapter 17](ch17-00-advanced-features.md)) — and our **Final Project: Building a Multithreaded Web Server** from scratch ([Chapter 18](ch18-00-final-project.md))!

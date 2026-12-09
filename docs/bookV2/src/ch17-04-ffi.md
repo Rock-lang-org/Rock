@@ -47,4 +47,4 @@ When a C library allocates memory that you must later `free` (or close with a C 
 
 Custom operators, declarative `%` macros, `unsafe` blocks, and `extern` FFI give you full systems-level reach whenever you need it, without complicating everyday safe Rock code.
 
-Now, for our **Final Project (Chapter 18)**, let's bring everything together and build a **multithreaded HTTP web server** from scratch!
+Now, for our **Final Project ([Chapter 18](ch18-00-final-project.md))**, let's bring everything together and build a **multithreaded HTTP web server** from scratch!

@@ -38,7 +38,7 @@ main = !->
 
 This prints `count = 2`.
 
-When an operation needs explicit mutable access to a binding's storage — such as taking a mutable reference (Chapter 4) or calling a mutating method (Chapter 5) — you declare the binding with `mut`:
+When an operation needs explicit mutable access to a binding's storage — such as taking a mutable reference ([Chapter 4](ch04-00-understanding-ownership.md)) or calling a mutating method ([Chapter 5](ch05-00-structs.md)) — you declare the binding with `mut`:
 
 ```rock
 main = !->
@@ -92,4 +92,4 @@ main = !->
     %println "Three hours is ", THREE_HOURS_IN_SECONDS, " seconds."
 ```
 
-Because constants are evaluated at compile time, you can also use them anywhere a compile-time value is required — such as the length of a fixed-size array (covered next) or a `match` pattern (Chapter 6).
+Because constants are evaluated at compile time, you can also use them anywhere a compile-time value is required — such as the length of a fixed-size array (covered next) or a `match` pattern ([Chapter 6](ch06-00-enums.md)).

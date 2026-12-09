@@ -1,6 +1,6 @@
 # Declarative Macros
 
-You've been using `%println` and `%format` since Chapter 1. Both are **declarative macros** — compile-time pattern-matching rules that expand into ordinary Rock declarations or expressions before type checking.
+You've been using `%println` and `%format` since [Chapter 1](ch01-00-getting-started.md). Both are **declarative macros** — compile-time pattern-matching rules that expand into ordinary Rock declarations or expressions before type checking.
 
 Reach for a macro only when a regular function, generic, or trait cannot express the repetition (such as accepting a variable number of arguments of different types or generating boilerplate `impl` blocks).
 

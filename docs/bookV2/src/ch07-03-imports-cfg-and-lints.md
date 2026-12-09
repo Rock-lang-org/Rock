@@ -36,7 +36,7 @@ main = !->
     hello!.println!
 ```
 
-If an explicit import and a glob import both provide the same name, the **explicit import wins**. (Note that exported macros are never imported by globs; they always require an explicit import, which we'll revisit in Chapter 17.)
+If an explicit import and a glob import both provide the same name, the **explicit import wins**. (Note that exported macros are never imported by globs; they always require an explicit import, which we'll revisit in [Chapter 17](ch17-00-advanced-features.md).)
 
 ### Re-Exporting with `<`
 

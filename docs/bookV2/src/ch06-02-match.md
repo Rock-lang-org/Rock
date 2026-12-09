@@ -130,8 +130,8 @@ main = !->
 
 Always cover every possible variant (or include a deliberate catch-all `_` arm when appropriate). For `Bool` matches covering `true` and `false`, the compiler recognizes the match as exhaustive; for general enums, write every variant explicitly so adding a new variant later never silently falls through.
 
-We'll return to patterns in Chapter 16 for a deep dive into matching through references, destructuring borrowed tuples, and array/slice rest patterns.
+We'll return to patterns in [Chapter 16](ch16-00-patterns.md) for a deep dive into matching through references, destructuring borrowed tuples, and array/slice rest patterns.
 
 ## Summary
 
-You now know how to model data with both **structs** and **enums**, and how to inspect enums safely with **`match`**. As your programs grow beyond a single file, you'll want to split them into modules and packages — which is exactly what we'll cover in Chapter 7!
+You now know how to model data with both **structs** and **enums**, and how to inspect enums safely with **`match`**. As your programs grow beyond a single file, you'll want to split them into modules and packages — which is exactly what we'll cover in [Chapter 7](ch07-00-packages-and-modules.md)!

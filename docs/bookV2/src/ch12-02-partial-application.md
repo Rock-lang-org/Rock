@@ -52,19 +52,22 @@ main = !->
 
 ## Methods as Values
 
-Remember from Chapter 1 why zero-argument calls require `!`? Because omitting `!` gives you the method itself as a callable value (bound to its receiver):
+Remember from [Chapter 1](ch01-00-getting-started.md) why zero-argument calls require `!`? Because omitting `!` gives you the method itself as a callable value (bound to its receiver):
 
 ```rock
 struct Counter
-    < value: I64
+    value: I64
 
 impl Counter
+    new: I64 -> Counter
+    new = value -> Counter
+        value: value
+
     @get: I64
     @get = -> self.value
 
 main = !->
-    counter = Counter
-        value: 21
+    counter = Counter::new 21
     read_it = counter.get
     %println read_it!, " ", counter.get!
 ```

@@ -8,22 +8,25 @@ Let's turn `area` from the previous section into a method on `Rectangle`:
 
 ```rock
 struct Rectangle
-    < width: I64
-    < height: I64
+    width: I64
+    height: I64
 
 impl Rectangle
+    new: I64 -> I64 -> Rectangle
+    new = width, height -> Rectangle
+        width: width
+        height: height
+
     @area: I64
     @area = -> self.width * self.height
 
 main = !->
-    rect1 = Rectangle
-        width: 30
-        height: 50
+    rect1 = Rectangle::new 30, 50
 
     %println "The area of the rectangle is ", rect1.area!, " square pixels."
 ```
 
-Look at `@area`:
+Notice that `Rectangle`'s fields no longer need `<`: keeping fields private and providing a `Rectangle::new` constructor inside `impl` is the idiomatic Rock default! Now look at `@area`:
 
 - It lives inside `impl Rectangle`, so Rock knows it belongs to `Rectangle`.
 - The `@` prefix tells Rock that `area` **borrows** its receiver (`self`) with a shared reference (`&Rectangle`).
@@ -43,9 +46,13 @@ Here is a single `Counter` struct demonstrating all three contracts side by side
 
 ```rock
 struct Counter
-    < value: I64
+    value: I64
 
 impl Counter
+    new: I64 -> Counter
+    new = value -> Counter
+        value: value
+
     @read: I64
     @read = -> self.value
 
@@ -57,8 +64,7 @@ impl Counter
     ~@into_value = -> self.value
 
 main = !->
-    mut counter = Counter
-        value: 10
+    mut counter = Counter::new 10
 
     %println "initial: ", counter.read!
     counter.add 5
@@ -84,10 +90,15 @@ Methods can take additional parameters after `=`, just like ordinary functions:
 
 ```rock
 struct Rectangle
-    < width: I64
-    < height: I64
+    width: I64
+    height: I64
 
 impl Rectangle
+    new: I64 -> I64 -> Rectangle
+    new = width, height -> Rectangle
+        width: width
+        height: height
+
     @area: I64
     @area = -> self.width * self.height
 
@@ -96,15 +107,9 @@ impl Rectangle
         self.width > other.width && self.height > other.height
 
 main = !->
-    rect1 = Rectangle
-        width: 30
-        height: 50
-    rect2 = Rectangle
-        width: 10
-        height: 40
-    rect3 = Rectangle
-        width: 60
-        height: 45
+    rect1 = Rectangle::new 30, 50
+    rect2 = Rectangle::new 10, 40
+    rect3 = Rectangle::new 60, 45
 
     %println "Can rect1 hold rect2? ", (rect1.can_hold &rect2)
     %println "Can rect1 hold rect3? ", (rect1.can_hold &rect3)

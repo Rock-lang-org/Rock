@@ -25,11 +25,11 @@ main = !->
     %println first, " | ", rest, " | ", whole
 ```
 
-> **Note on UTF-8:** String lengths and slice indices in Rock count **bytes**, and slicing checks that both boundaries fall on valid UTF-8 character boundaries. We'll explore UTF-8 text and Unicode scalars (`Char`) in detail in Chapter 8.
+> **Note on UTF-8:** String lengths and slice indices in Rock count **bytes**, and slicing checks that both boundaries fall on valid UTF-8 character boundaries. We'll explore UTF-8 text and Unicode scalars (`Char`) in detail in [Chapter 8](ch08-00-collections.md).
 
 ### String Literals Are Slices
 
-Remember string literals like `"Hello, Rock!"` from Chapter 1? Now you know their exact type:
+Remember string literals like `"Hello, Rock!"` from [Chapter 1](ch01-00-getting-started.md)? Now you know their exact type:
 
 ```rock
 main = !->
@@ -46,20 +46,16 @@ If you write a function that only needs to read text, accepting `&Str` is strict
 ```rock
 first_word: &Str -> &Str
 first_word = text ->
-    bytes = text.as_bytes!
-    i = 0
-    while i < bytes.len!
-        if (bytes[i] as I64) == 32
-            return &text[..i]
-        i = i + 1
-    text
+    match text.find " "
+        Some space_idx => &text[..space_idx]
+        None => text
 
 main = !->
     owned = String::from "hello world"
     literal = "rock language"
 
-    %println first_word &owned[..]
-    %println first_word literal
+    %println (first_word &owned[..])
+    %println (first_word literal)
 ```
 
 Because `first_word` takes `&Str`, it works seamlessly on a slice of an owned `String` *and* on a string literal — and because the returned slice borrows from `owned`, the compiler guarantees that `owned` cannot be mutated or dropped while that slice is still in use!
@@ -85,7 +81,7 @@ main = !->
 
 Notice how powerful this is: `sum_slice` doesn't care whether the original array had 3 elements, 5 elements, or 500 elements — it works on any `&[I64]` slice.
 
-You can also create a mutable slice `&mut [T]` from a `mut` array when a function needs to modify elements in place (just like `input.read (&mut buffer)` did in Chapter 2):
+You can also create a mutable slice `&mut [T]` from a `mut` array when a function needs to modify elements in place (just like `input.read (&mut buffer)` did in [Chapter 2](ch02-00-guessing-game.md)):
 
 ```rock
 zero_out: &mut [I64] -> ()
@@ -107,4 +103,4 @@ This prints `1 0 0 4`: only the sliced middle elements were modified.
 
 The concepts of ownership, borrowing, and slices give Rock compile-time memory safety with zero runtime overhead. Every value has a clear owner, references let you share or mutate data without losing track of who cleans it up, and slices let you work with parts of strings and arrays safely.
 
-Now that you understand ownership, we are ready to build our own custom data types — starting with **structs** in Chapter 5!
+Now that you understand ownership, we are ready to build our own custom data types — starting with **structs** in [Chapter 5](ch05-00-structs.md)!

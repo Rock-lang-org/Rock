@@ -8,39 +8,56 @@ Put type parameters after the type name, separated by commas:
 
 ```rock
 struct Pair A, B
-    < first: A
-    < second: B
+    first: A
+    second: B
 
 impl Pair A, B
+    new: A -> B -> Pair A, B
+    new = first, second -> Pair
+        first: first
+        second: second
+
     @first_ref: &A
     @first_ref = -> &self.first
 
+    @second_ref: &B
+    @second_ref = -> &self.second
+
 main = !->
-    p: Pair I64, &Str = Pair
-        first: 42
-        second: "answer"
-    %println p.first_ref!, " -> ", p.second
+    p = Pair::new 42, "answer"
+    %println p.first_ref!, " -> ", *p.second_ref!
 ```
 
-Notice Rock's generic application syntax: **spaces and commas**, not angle brackets — `Pair I64, &Str`, `Vec I64`, `Result String, IoError`.
+Notice that `main` doesn't need a type annotation on `p` — Rock infers `Pair I64, &Str` automatically from the arguments passed to `Pair::new`. When you *do* write a generic type explicitly (in a signature or annotation), Rock uses **spaces and commas**, not angle brackets: `Pair I64, &Str`, `Vec I64`, `Result String, IoError`.
 
 ### Default Type Arguments
 
-You can give trailing type parameters a default inside curly braces `{B = A}`. Callers can then omit the second argument when both halves share a type:
+You can give trailing type parameters a default inside curly braces `{B = A}`. Callers who write an explicit type annotation (such as in a struct field or function signature) can omit the second argument when both halves share a type:
 
 ```rock
 struct Pair A, {B = A}
-    < first: A
-    < second: B
+    first: A
+    second: B
+
+impl Pair A, B
+    new: A -> B -> Pair A, B
+    new = first, second -> Pair
+        first: first
+        second: second
+
+    @first: &A
+    @first = -> &self.first
+
+    @second: &B
+    @second = -> &self.second
+
+sum_same: Pair I64 -> I64
+sum_same = pair -> *(pair.first!) + *(pair.second!)
 
 main = !->
-    same: Pair I64 = Pair
-        first: 1
-        second: 2
-    mixed: Pair I64, Bool = Pair
-        first: 1
-        second: true
-    %println same.first, " ", mixed.second
+    same = Pair::new 1, 2
+    mixed = Pair::new 1, true
+    %println (sum_same same), " ", mixed.second!
 ```
 
 ### Type Aliases
@@ -100,17 +117,23 @@ Generics aren't limited to types — you can also parameterize over **fixed arra
 
 ```rock
 struct Buffer T, {N: usize = 4}
-    < data: [T; N]
+    data: [T; N]
+
+impl Buffer T, N
+    new: [T; N] -> Buffer T, N
+    new = data -> Buffer
+        data: data
+
+    @at: I64 -> &T
+    @at = idx -> &self.data[idx]
 
 filled: [I64; N] -> [I64; N]
 filled = _ -> [7; N]
 
 main = !->
-    buf: Buffer I64, 2 = Buffer
-        data: filled [1, 2]
-    default_buf: Buffer I64 = Buffer
-        data: [0; 4]
-    %println buf.data[1], " ", default_buf.data[0]
+    buf = Buffer::new (filled [1, 2])
+    default_buf = Buffer::new ([0; 4])
+    %println (buf.at 1), " ", (default_buf.at 0)
 ```
 
 ## Zero-Cost Performance

@@ -15,14 +15,18 @@ notify = item !->
     %println "Breaking news! ", item.summarize!
 
 struct Alert
-    < text: String
+    text: String
+
+impl Alert
+    new: &Str -> Alert
+    new = text -> Alert
+        text: String::from text
 
 impl Summary for Alert
     @summarize = -> self.text.clone!
 
 main = !->
-    alert = Alert
-        text: String::from "Tests passed"
+    alert = Alert::new "Tests passed"
     notify &alert
 ```
 
@@ -57,7 +61,12 @@ You can implement methods or traits conditionally — only for types that satisf
 
 ```rock
 struct Wrapper T
-    < value: T
+    value: T
+
+impl Wrapper T
+    new: T -> Wrapper T
+    new = value -> Wrapper
+        value: value
 
 impl Wrapper T where T: Show
     @print_wrapped: ()
@@ -65,8 +74,7 @@ impl Wrapper T where T: Show
         %println "<", self.value, ">"
 
 main = !->
-    w = Wrapper
-        value: 99
+    w = Wrapper::new 99
     w.print_wrapped!
 ```
 
@@ -82,7 +90,12 @@ trait Container
     @first: Option &Self::Item
 
 struct BoxedInt
-    < value: I64
+    value: I64
+
+impl BoxedInt
+    new: I64 -> BoxedInt
+    new = value -> BoxedInt
+        value: value
 
 impl Container for BoxedInt
     type Item = I64
@@ -93,8 +106,7 @@ inspect_first = container ->
     container.first!
 
 main = !->
-    b = BoxedInt
-        value: 42
+    b = BoxedInt::new 42
     match inspect_first &b
         Some n => %println "first = ", n
         None => "empty".println!
@@ -106,4 +118,4 @@ Notice how `C::Item` can be used directly in function signatures and `impl` head
 
 Generics, traits, `where` bounds, associated constants, and associated types let you write reusable, type-safe abstractions that compile down to fast, specialized code.
 
-Now let's put everything from Chapters 1 through 10 together in a real hands-on project: building a command-line file-search tool in **Chapter 11**!
+Now let's put everything from Chapters 1 through 10 together in a real hands-on project: building a command-line file-search tool in **[Chapter 11](ch11-00-io-project.md)**!

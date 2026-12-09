@@ -42,26 +42,32 @@ Making an operator a trait method lets different types supply their own implemen
 infix 9 <+>
 
 struct Vec2
-    < x: I64
-    < y: I64
+    x: I64
+    y: I64
+
+impl Vec2
+    new: I64 -> I64 -> Vec2
+    new = x, y -> Vec2
+        x: x
+        y: y
+
+    @x: I64
+    @x = -> self.x
+
+    @y: I64
+    @y = -> self.y
 
 trait AddVec Rhs
     @<+>: &Rhs -> Vec2
 
 impl AddVec Vec2 for Vec2
-    @<+> = other -> Vec2
-        x: self.x + other.x
-        y: self.y + other.y
+    @<+> = other -> Vec2::new (self.x + other.x), (self.y + other.y)
 
 main = !->
-    a = Vec2
-        x: 1
-        y: 2
-    b = Vec2
-        x: 3
-        y: 4
+    a = Vec2::new 1, 2
+    b = Vec2::new 3, 4
     c = a <+> &b
-    %println c.x, ", ", c.y
+    %println c.x!, ", ", c.y!
 ```
 
-> **Note:** Duplicate `infix` declarations for the same operator symbol are compile-time errors — even across dependencies — so operator precedence is always unambiguous. See Appendix B for all standard operator precedences.
+> **Note:** Duplicate `infix` declarations for the same operator symbol are compile-time errors — even across dependencies — so operator precedence is always unambiguous. See [Appendix B](appendix-02-operators.md) for all standard operator precedences.

@@ -6,7 +6,7 @@ We'll implement a classic beginner programming problem: a guessing game. Here's 
 
 ## Setting Up a New Project
 
-To set up a new project, go to your `projects` directory from Chapter 1 and create a new project using `rock`:
+To set up a new project, go to your `projects` directory from [Chapter 1](ch01-00-getting-started.md) and create a new project using `rock`:
 
 ```sh
 cd ~/projects
@@ -36,9 +36,8 @@ read_line = ->
     match input.read (&mut buffer)
         Ok count =>
             if count <= 0
-                None
-            else
-                String::from_utf8 (&buffer[..count])
+            then None
+            else String::from_utf8 (&buffer[..count])
         Err _ => None
 
 main = !->
@@ -54,7 +53,7 @@ There is a lot going on in this short program! Let's walk through it line by lin
 
 First, to read from standard input, we bring `stdin` and the `Read` capability into scope from the standard library using `> std::io::stdin` and `> std::io::Read`.
 
-In Rock, `>` imports items from another module (we'll cover modules and imports in Chapter 7). A small set of common types and helpers — like `String`, `Option`, `Result`, `Some`, `None`, `Ok`, `Err`, and `%println` — are already available everywhere automatically through the *prelude*.
+In Rock, `>` imports items from another module (we'll cover modules and imports in [Chapter 7](ch07-00-packages-and-modules.md)). A small set of common types and helpers — like `String`, `Option`, `Result`, `Some`, `None`, `Ok`, `Err`, and `%println` — are already available everywhere automatically through the *prelude*.
 
 Next, we define a small helper function `read_line = ->` that takes no arguments and returns an `Option String` (either `Some` text or `None` if reading failed or reached end-of-file):
 
@@ -63,7 +62,7 @@ Next, we define a small helper function `read_line = ->` that takes no arguments
 
 Then we call `input.read (&mut buffer)` and `match` on its result:
 
-- `&mut buffer` passes a *mutable reference* to `buffer` so `read` can fill it with the bytes you typed without taking ownership of the array (Chapter 4).
+- `&mut buffer` passes a *mutable reference* to `buffer` so `read` can fill it with the bytes you typed without taking ownership of the array ([Chapter 4](ch04-00-understanding-ownership.md)).
 - `input.read` returns a `Result` — either `Ok count` (the number of bytes read) or `Err` (an I/O error). We use `match` to handle both outcomes (Chapters 6 and 9).
 - When `count` is positive, `&buffer[..count]` slices just the bytes that were actually read, and `String::from_utf8` turns those bytes into a valid UTF-8 `String` wrapped in `Option`.
 
@@ -82,7 +81,7 @@ Great! We can read user input.
 
 ## Comparing the Guess to the Secret Number
 
-Next, let's pick a secret number, convert the user's text into a number, and compare the two. Update `main` in `src/main.rk`:
+Next, let's pick a secret number, convert the user's text into a number, and compare the two. Instead of nesting one `match` inside another, idiomatic Rock chains fallible steps cleanly with the bind operator `>>-` and pipe operator `|>`:
 
 ```rock
 > std::io::stdin
@@ -94,10 +93,20 @@ read_line = ->
     match input.read (&mut buffer)
         Ok count =>
             if count <= 0
-                None
-            else
-                String::from_utf8 (&buffer[..count])
+            then None
+            else String::from_utf8 (&buffer[..count])
         Err _ => None
+
+parse_guess: String -> Option I64
+parse_guess = line ->
+    line.trim!.parse_i64!
+
+describe_guess: I64 -> I64 -> &Str
+describe_guess = secret, guess ~>
+    match guess.cmp (&secret)
+        Ordering::Less => "Too small!"
+        Ordering::Greater => "Too big!"
+        Ordering::Equal => "You win!"
 
 main = !->
     secret = 42
@@ -105,29 +114,28 @@ main = !->
     "Guess the number (1 to 100)!".println!
     "Please input your guess:".println!
 
-    match read_line!
-        None => "Could not read input.".println!
-        Some line =>
-            match line.trim!.parse_i64!
-                None => "Please type a valid number!".println!
-                Some guess =>
-                    %println "You guessed: ", guess
-                    match guess.cmp (&secret)
-                        Ordering::Less => "Too small!".println!
-                        Ordering::Greater => "Too big!".println!
-                        Ordering::Equal => "You win!".println!
+    read_line!
+        >>- parse_guess
+        !> "Please type a valid number!"
+        <&> describe_guess secret
+        <&> (!.println!)
+        <!> (!.println!)
 ```
 
-Let's look at the two new parts here:
+Look how clean and flat that pipeline is — **not a single `match` in `main`**:
 
-1. **Parsing text into an integer**: `line.trim!.parse_i64!` trims whitespace (including the `\n` from pressing Enter) and parses the text into an `I64` (a 64-bit signed integer). Because the user might type `"hello"` instead of `"42"`, `parse_i64!` returns an `Option I64`: `Some guess` if it succeeded, or `None` if it wasn't a valid integer.
-2. **Comparing two numbers**: `guess.cmp (&secret)` compares `guess` with a reference to `secret` and returns an `Ordering` value, which is one of three variants: `Ordering::Less`, `Ordering::Greater`, or `Ordering::Equal`. The `match` expression checks each variant in turn and runs the matching arm.
+1. **`read_line! >>- parse_guess`**: reads a line (`Option String`) and chains into `parse_guess` (`Option I64`) with `>>-`. If either fails, it short-circuits to `None`.
+2. **`!> "Please type a valid number!"`**: turns `Option I64` into `Result I64, &Str`, mapping `None` to our error message.
+3. **`<&> describe_guess secret`**: transforms `Ok guess` into a feedback message (`Result &Str, &Str`) using our curried `describe_guess` (`~>`).
+4. **`<&> (!.println!)`** and **`<!> (!.println!)`**: print the message on the `Ok` path or the `Err` path respectively.
+
+(We'll explore functional operators in depth in [Chapter 9](ch09-03-combinators-and-control-flow.md), [Chapter 12](ch12-03-pipelines.md), and [Chapter 15](ch15-02-functor-applicative-monad.md).)
 
 Run the program with `rock run` and try a few different inputs — a low number, a high number, `42`, and a non-number like `abc`.
 
-## Allowing Multiple Guesses with Looping
+## Allowing Multiple Guesses (The Functional Way)
 
-Right now the player only gets one shot. Let's wrap the guessing logic in a `loop` so the player can keep guessing until they find the secret number, and let's count how many attempts it takes:
+Right now the player only gets one shot. Instead of mutating a counter inside an imperative `loop` with `break` and `continue`, idiomatic functional Rock (just like Haskell) expresses repeated rounds as a **recursive function** `play secret, attempts` — zero mutable state, zero `loop`, and zero nested `match`:
 
 ```rock
 > std::io::stdin
@@ -139,47 +147,49 @@ read_line = ->
     match input.read (&mut buffer)
         Ok count =>
             if count <= 0
-                None
-            else
-                String::from_utf8 (&buffer[..count])
+            then None
+            else String::from_utf8 (&buffer[..count])
         Err _ => None
 
+parse_guess: String -> Option I64
+parse_guess = line ->
+    line.trim!.parse_i64!
+
+check_order: Ordering -> Result (), &Str
+check_order = order ->
+    match order
+        Ordering::Equal => Ok ()
+        Ordering::Less => Err "Too small!"
+        Ordering::Greater => Err "Too big!"
+
+win = attempts -> _ !->
+    %println "You win in ", attempts, " attempts!"
+
+retry = secret, attempts -> message !->
+    message.println!
+    play secret, attempts
+
+play: I64 -> I64 -> ()
+play = secret, attempts !->
+    "Please input your guess:".println!
+    next = attempts + 1
+    read_line!
+        >>- parse_guess
+        !> "Please type a valid number!"
+        <&> (.cmp &secret)
+        >>- check_order
+        <&> win next
+        <!> retry secret, next
+
 main = !->
-    secret = 42
-    attempts = 0
-
     "Guess the number (1 to 100)!".println!
-
-    loop
-        "Please input your guess:".println!
-
-        line = match read_line!
-            Some text => text
-            None =>
-                "Input closed. Goodbye!".println!
-                break
-
-        guess = match line.trim!.parse_i64!
-            Some number => number
-            None =>
-                "Please type a valid number!".println!
-                continue
-
-        attempts = attempts + 1
-
-        match guess.cmp (&secret)
-            Ordering::Less => "Too small!".println!
-            Ordering::Greater => "Too big!".println!
-            Ordering::Equal =>
-                %println "You win in ", attempts, " attempts!"
-                break
+    play 42, 0
 ```
 
-Look how much cleaner this version is too! Notice a subtle and powerful Rock feature we just used: **`match` is an expression that produces a value**. Instead of nesting `match` inside `match`, we bind `guess` directly to the result of `match line.trim!.parse_i64!`:
+Look how purely functional the entire game loop is:
 
-- If parsing succeeds (`Some number`), the `match` evaluates to `number`, which gets bound to `guess`.
-- If parsing fails (`None`), we print a friendly message and execute `continue`, which jumps straight back to the top of the `loop` to ask for another guess without incrementing `attempts`.
-- When the player guesses right (`Ordering::Equal`), we print the attempt count and execute `break` to exit the `loop` and end the program.
+- `check_order` turns `Ordering::Equal` into `Ok ()` (win!) and `Less`/`Greater` into `Err` hints.
+- `play` is a single operator pipeline: read → parse (`>>-`) → attach the invalid-input error (`!>`) → compare (`<&> (.cmp &secret)`) → check (`>>- check_order`) → celebrate on `Ok` (`<&> win next`) or print the hint and recurse on `Err` (`<!> retry secret, next`)!
 
 Run `rock run` and play a round:
 
@@ -212,4 +222,4 @@ Along the way, you got a first look at:
 - Handling `Option`, `Result`, and `Ordering` with `match`
 - Looping with `loop`, `continue`, and `break`
 
-If some of those details felt unfamiliar, don't worry — that's completely expected! Starting in Chapter 3, we'll step back and learn each of Rock's foundational concepts carefully, one at a time.
+If some of those details felt unfamiliar, don't worry — that's completely expected! Starting in [Chapter 3](ch03-00-common-programming-concepts.md), we'll step back and learn each of Rock's foundational concepts carefully, one at a time.

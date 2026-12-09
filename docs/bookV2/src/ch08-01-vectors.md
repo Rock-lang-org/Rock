@@ -37,7 +37,7 @@ main = !->
         None => "empty".println!
 ```
 
-You can also borrow a vector's elements as a slice with `.as_slice!` (returning `&[T]`), allowing any slice function from Chapter 4 to work on a `Vec T` too.
+You can also borrow a vector's elements as a slice with `.as_slice!` (returning `&[T]`), allowing any slice function from [Chapter 4](ch04-00-understanding-ownership.md) to work on a `Vec T` too.
 
 ## Iterating Over a Vector: Borrowing vs. Consuming
 

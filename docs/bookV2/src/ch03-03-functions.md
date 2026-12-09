@@ -38,7 +38,7 @@ main = !->
     %println "The answer is ", answer!
 ```
 
-Why the `!`? Because in Rock, writing `answer` without `!` refers to the function *itself* as a value (which we'll use heavily in Chapter 12). Writing `answer!` tells Rock: "call `answer` with zero arguments right now."
+Why the `!`? Because in Rock, writing `answer` without `!` refers to the function *itself* as a value (which we'll use heavily in [Chapter 12](ch12-00-functional-rock.md)). Writing `answer!` tells Rock: "call `answer` with zero arguments right now."
 
 ## Type Signatures
 
@@ -48,11 +48,10 @@ Rock can often infer a function's parameter and return types from its body and h
 clamp: I64 -> I64 -> I64 -> I64
 clamp = value, low, high ->
     if value < low
-        low
+    then low
     else if value > high
-        high
-    else
-        value
+    then high
+    else value
 
 main = !->
     %println clamp 120, 0, 100
