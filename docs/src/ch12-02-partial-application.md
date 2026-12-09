@@ -64,7 +64,7 @@ impl Counter
         value: value
 
     @get: I64
-    @get = -> self.value
+    @get = -> @value
 
 main = ->
     counter = Counter::new 21
