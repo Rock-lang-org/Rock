@@ -2,7 +2,6 @@
 /build
 /benches/*/build/
 /docs/book/
-/docs/bookV2/book/
 /docs/site-dist/
 /docs/.deps/
 /docs/plans/

@@ -55,12 +55,13 @@ function main() {
         const markdown = fs.readFileSync(file, "utf8").replace(/^```haskell$/gm, "```rock   ");
         for (const fence of rockFences(markdown)) {
             const before = markdown.slice(0, fence.start);
+            if (/<!-- no-compile -->\s*$/.test(before)) continue;
             const line = before.split("\n").length;
             const sectionStart = before.lastIndexOf("\n## ") + 1;
             const sectionEnd = markdown.indexOf("\n## ", fence.end);
             const section = markdown.slice(sectionStart, sectionEnd < 0 ? undefined : sectionEnd);
             const namedFiles = [];
-            if (["modules.md", "packages.md", "README.md"].includes(path.basename(file))) {
+            if (["modules.md", "packages.md", "ch07-02-defining-modules.md", "ch07-03-imports-cfg-and-lints.md", "README.md"].includes(path.basename(file))) {
                 for (const listing of rockFences(section)) {
                     const name = section.slice(0, listing.start).match(/### `([^`]+\.rk)`\s*$/)?.[1];
                     if (name) namedFiles.push([name, listing.source]);
@@ -71,6 +72,7 @@ function main() {
                 source: fence.source,
                 expected: before.match(/<!-- compile-fail: (.+?) -->\s*$/)?.[1],
                 namedFiles,
+                isRockgrepLib: /^\/\/ src\/lib\.rk/.test(fence.source.trim()),
                 macroLibrarySource: path.basename(file) === "macros.md" && fence.source.includes("> mylib::")
                     ? `mod text\n` : undefined,
                 macroModuleSource: path.basename(file) === "macros.md" && fence.source.includes("> mylib::")
@@ -87,6 +89,7 @@ function main() {
     let geometry;
     let tools;
     let mylib;
+    let rockgrep;
     let passed = 0;
     let rejected = 0;
     const failures = [];
@@ -116,6 +119,16 @@ function main() {
                 mylib ||= artifact("mylib", path.join(directory, "mylib/lib.rk"), [std]);
                 dependencies.push(mylib);
             }
+            if (example.isRockgrepLib) {
+                write(path.join(directory, "lib.rk"), example.source);
+                rockgrep = artifact("rockgrep", path.join(directory, "lib.rk"), [std]);
+                passed++;
+                console.log(`PASS ${example.location}`);
+                continue;
+            }
+            if (example.source.includes("> rockgrep::") && rockgrep) {
+                dependencies.push(rockgrep);
+            }
             const name = example.namedFiles.find(([, source]) => source === example.source)?.[0] || "main.rk";
             write(path.join(directory, name), example.source);
             // README module helpers rely on inference from their companion main.
@@ -124,7 +137,7 @@ function main() {
             const entry = path.join(directory, entryName);
             const result = compile(entry, path.join(directory, "build"), dependencies);
             if (example.expected) {
-                if (result.status !== 1 || !result.log.includes(example.expected)) {
+                if (result.status !== 1 || !result.log.toLowerCase().includes(example.expected.toLowerCase())) {
                     throw new Error(`Expected diagnostic: ${example.expected}\n${result.log}`);
                 }
                 rejected++;

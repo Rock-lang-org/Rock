@@ -10,7 +10,7 @@ fizzbuzz_value = number ->
         n if n % 5 == 0 => FizzBuzzValue::Text "Buzz"
         n => FizzBuzzValue::Number n
 
-print_value: FizzBuzzValue -> I32
+print_value: FizzBuzzValue -> ()
 print_value = value ->
     match value
         FizzBuzzValue::Text text => text.println!

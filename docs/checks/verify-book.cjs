@@ -1,7 +1,6 @@
 const fs = require("fs");
 const path = require("path");
 const { rockFences, htmlSource } = require("./rock-highlight.cjs");
-const { resourceSource, verifyResourceHighlight } = require("./highlight-regression.cjs");
 
 const docsRoot = path.resolve(__dirname, "..");
 const sourceRoot = path.join(docsRoot, "src");
@@ -61,7 +60,8 @@ for (const file of markdownFiles) {
 
     const fences = rockFences(source);
     for (const fence of fences) {
-        if (/\.\.\.|\bTODO\b|\/\/\s*(?:body|implementation|omitted)\b/i.test(fence.source)) {
+        const withoutStrings = fence.source.replace(/"(?:\\.|[^"\\])*"/g, '""');
+        if (/\.\.\.|\bTODO\b|\/\/\s*(?:body|implementation|omitted)\b/i.test(withoutStrings)) {
             fail(`Rock fence contains an omission or placeholder in ${file}:\n${fence.source}`);
         }
     }
@@ -79,11 +79,15 @@ for (const file of markdownFiles) {
             }
             if (htmlSource(html) !== fences[index].source) fail(`Rock source changed in ${renderedPath}, block ${index + 1}`);
             if (!/<span class=['"]/.test(html)) fail(`Missing AST spans in ${renderedPath}, block ${index + 1}`);
-            if (fences[index].source === resourceSource) {
-                verifyResourceHighlight(html);
+            if (path.relative(sourceRoot, file) === "ch13-03-drop.md" &&
+                fences[index].source.includes("impl Drop for CustomResource")) {
+                if (!/<span class=['"]variable builtin['"]>~@<\/span>/.test(html) ||
+                    !/<span class=['"]type['"]>Drop<\/span>/.test(html)) {
+                    fail("The Drop example is missing its receiver or trait highlighting.");
+                }
                 resourceVerified = true;
             }
-            if (path.relative(sourceRoot, file) === "functional/error-handling.md" &&
+            if (path.relative(sourceRoot, file) === "ch15-03-do-notation.md" &&
                 fences[index].source.includes("sum_positive = left, right -> do")) {
                 if (!/<span class=['"]keyword['"]>do<\/span>/.test(html) ||
                     (html.match(/<span class=['"]operator arrow['"]>&lt;-<\/span>/g) || []).length !== 2) {
