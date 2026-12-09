@@ -21,20 +21,20 @@ Notice that `scores` is marked `mut` because `push` takes a mutable receiver (`^
 
 ## Reading and Removing Elements
 
-You can read elements by index (`stack[0]`), safely look up an index with `.get` (returning `Option &T`), or remove an element by index with `.swap_remove` (returning `Option T`):
+You can read elements by index (`stack[0]`), safely look up an index with `.get` (returning `Option &T`), pop the last element with `.pop!` (returning `Option T`), or remove any index in $O(1)$ time with `.swap_remove`:
 
 ```rock
 main = !->
     mut stack = Vec::from [10, 20, 30]
     %println "first = ", stack[0]
 
-    match stack.get 1
-        Some value => %println "second = ", value
-        None => "out of bounds".println!
+    stack.get 1
+        <&> (value !-> %println "second = ", *value)
 
-    match stack.swap_remove 0
-        Some removed => %println "removed: ", removed
-        None => "empty".println!
+    stack.pop!
+        <&> (last !-> %println "popped = ", last)
+
+    %println "remaining = ", stack
 ```
 
 You can also borrow a vector's elements as a slice with `.as_slice!` (returning `&[T]`), allowing any slice function from [Chapter 4](ch04-00-understanding-ownership.md) to work on a `Vec T` too.

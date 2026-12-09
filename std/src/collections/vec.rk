@@ -107,6 +107,16 @@ impl Vec T
             unsafe drop_in_place (ptr + i)
             unsafe *(ptr + i) = val
 
+    ^@pop: Option T
+    ^@pop = ->
+        if self.raw_len == 0
+            Option::None
+        else
+            new_len = self.raw_len - 1
+            self.raw_len = new_len
+            ptr = self.raw.ptr!
+            Option::Some (unsafe *(ptr + new_len))
+
     ^@swap_remove: I64 -> Option T
     ^@swap_remove = i ->
         if i < 0 || i >= self.raw_len
