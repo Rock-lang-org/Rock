@@ -12,7 +12,7 @@ cd hello_server
 
 HTTP runs on top of TCP. Rock's `std::io::net` module provides `SocketAddrV4`, `TcpListener`, and `TcpStream`. Both `TcpListener` and `TcpStream` implement `Drop` (closing sockets automatically), and `TcpStream` implements `Read` and `Write`.
 
-Let's build our HTTP/1.1 server as a series of small, composable functions connected with `|>`, `<&>`, `>>-`, and `<!>` — keeping every error path clean and flat instead of nesting `match` pyramids:
+Let's build our HTTP/1.1 server as a series of small, composable functions connected with `<&>`, `>>-`, `!>`, and `<!>` — keeping every error path clean and flat instead of nesting `match` pyramids:
 
 ```rock
 > std::io::IoError

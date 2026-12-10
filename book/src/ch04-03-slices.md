@@ -81,7 +81,7 @@ main = ->
 
 Notice how powerful this is: `sum_slice` doesn't care whether the original array had 3 elements, 5 elements, or 500 elements — it works on any `&[I64]` slice.
 
-You can also create a mutable slice `&mut [T]` from a `mut` array when a function needs to modify elements in place (just like `input.read (&mut buffer)` did in [Chapter 2](ch02-00-guessing-game.md)):
+You can also create a mutable slice `&mut [T]` from a `mut` array when a function needs to modify elements in place (just like `stream.read (&mut buffer)` does in the web server of [Chapter 18](ch18-01-single-threaded.md)):
 
 ```rock
 zero_out: &mut [I64] -> ()

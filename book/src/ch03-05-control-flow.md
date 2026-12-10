@@ -143,6 +143,6 @@ You made it through Rock's core building blocks: bindings, `mut`, `const`, scala
 To practice what you've learned before moving on, try writing small programs to:
 
 - Convert temperatures between Fahrenheit and Celsius.
-- Compute the $n$th Fibonacci number using a loop and using recursion.
+- Compute the nth Fibonacci number using a loop and using recursion.
 
 Next, we'll tackle Rock's most important — and most rewarding — concept: **ownership**.

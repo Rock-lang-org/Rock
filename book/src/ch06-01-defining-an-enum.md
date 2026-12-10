@@ -53,13 +53,15 @@ enum Light
     Yellow
     Green
 
+> Light::Red
+> Light::Yellow
 > Light::Green
 
 main = ->
     signal = Green
     match signal
-        Light::Red => "stop".println!
-        Light::Yellow => "slow down".println!
+        Red => "stop".println!
+        Yellow => "slow down".println!
         Green => "go".println!
 ```
 

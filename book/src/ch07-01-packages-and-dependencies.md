@@ -54,7 +54,7 @@ To depend on a Rock library hosted on GitHub, specify its `git` URL and pin it t
 
 ```toml
 [dependencies]
-rock_http = { git = "https://github.com/Rock-lang-org/rock_http", rev = "0123456789abcdef0123456789abcdef01234567" }
+rock_http = { git = "https://github.com/Rock-lang-org/rock_http", rev = "<40-char-commit-hash>" }
 ```
 
 Pinning to an exact `rev` guarantees reproducible builds: `rock` fetches and caches the verified checkout under `build/git/` and reuses it on subsequent builds.

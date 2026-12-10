@@ -33,7 +33,7 @@ Now look at the second line, `"Hello, Rock!".println!`.
 
 Notice three things here:
 
-1. **Indentation defines blocks.** Rock does not use curly braces `{}` to group code. Because `"Hello, Rock!".println!` is indented four spaces under `main = !->`, it belongs to the body of `main`. Consistent four-space indentation is the Rock convention.
+1. **Indentation defines blocks.** Rock does not use curly braces `{}` to group code. Because `"Hello, Rock!".println!` is indented four spaces under `main = ->`, it belongs to the body of `main`. Consistent four-space indentation is the Rock convention.
 2. **Method calls use a dot.** `"Hello, Rock!"` is a piece of text, and `.println!` calls the `println` operation on it to print the text followed by a newline.
 3. **A trailing `!` calls a zero-argument function or method.** Whenever you call a function or method that takes no arguments, you put `!` at the end so Rock knows you want to *call* it now rather than refer to the function itself.
 

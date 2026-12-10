@@ -19,8 +19,8 @@ An *integer* is a number without a fractional component. Rock provides signed (`
 | 32-bit | `I32` | `U32` |
 | 64-bit | `I64` | `U64` |
 
-- Signed types store numbers from $-2^{n-1}$ to $2^{n-1} - 1$ (for example, `I8` holds `-128` through `127`).
-- Unsigned types store numbers from $0$ to $2^n - 1$ (for example, `U8` holds `0` through `255`, and `U64` supports the full range up to `18446744073709551615`).
+- Signed types store numbers from `-(2^(n-1))` to `2^(n-1) - 1`, where `n` is the number of bits (for example, `I8` holds `-128` through `127`).
+- Unsigned types store numbers from `0` to `2^n - 1` (for example, `U8` holds `0` through `255`, and `U64` supports the full range up to `18446744073709551615`).
 
 When you write an integer literal without a type annotation, Rock defaults to `I64` — a great default for everyday arithmetic.
 

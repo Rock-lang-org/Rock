@@ -30,7 +30,7 @@ main = ->
     %println sum_positive -1, 26
 ```
 
-This prints `Ok(42)` and `Err("negative")`. The exact same `do` syntax works for `Option`, `Vec`, or any custom type that implements `Monad` (or any custom `bind` function in scope!).
+This prints `Ok(42)` and `Err(negative)`. The exact same `do` syntax works for `Option`, `Vec`, or any custom type that implements `Monad` (or any custom `bind` function in scope!).
 
 ## `do` Is Syntactic Sugar for Nested `>>-`
 
