@@ -562,3 +562,111 @@ fn test_out_of_range_literal_operand_is_rejected() {
         "integer literal 300 is out of range for `U8`",
     );
 }
+
+/// A user-defined operator and types, so these diagnostics do not depend on
+/// which operator impls std ships.
+const SCALE_OPERATOR_PRELUDE: &str = r#"
+infix 7 |*|
+trait Scale Rhs
+    @|*|: Rhs -> Point
+
+struct Point
+    < x: I64
+
+impl Copy for Point
+
+impl Scale Point for Point
+    @|*| = other -> other
+
+struct Other
+    < x: I64
+"#;
+
+fn single_operator_diagnostic(body: &str) -> rock_lib::diagnostic::Diagnostic {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let dir = test_temp_dir(id);
+    std::fs::create_dir_all(&dir).unwrap();
+    let entry = dir.join("test.rk");
+    std::fs::write(&entry, format!("{SCALE_OPERATOR_PRELUDE}\n{body}")).unwrap();
+    let result = rock_codegen_llvm::compile(&test_config(entry, dir.clone()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let diagnostics = result.expect_err("expected compilation to fail").0;
+    let messages = diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.message.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        diagnostics.len(),
+        1,
+        "expected one diagnostic, got {messages:?}"
+    );
+    diagnostics.into_iter().next().unwrap()
+}
+
+#[test]
+fn test_operator_error_shows_both_operands_and_derefs_right_reference() {
+    let diagnostic = single_operator_diagnostic(
+        "main = ->\n    p = Point\n        x: 2\n    r = &p\n    s = p |*| r\n",
+    );
+    assert_eq!(
+        diagnostic.message,
+        "No implementation found for operator '|*|' for `Point |*| &Point`"
+    );
+    assert_eq!(diagnostic.help, vec!["dereference `r` with `*r`"]);
+    let primary = diagnostic.primary.expect("primary label");
+    assert_eq!(primary.span.end - primary.span.start, 1, "label on `r`");
+}
+
+#[test]
+fn test_operator_on_left_reference_selects_through_receiver_deref() {
+    compile_should_pass(&format!(
+        "{SCALE_OPERATOR_PRELUDE}\nmain = ->\n    p = Point\n        x: 2\n    r = &p\n    s = r |*| p\n"
+    ));
+}
+
+#[test]
+fn test_operator_error_on_two_references_derefs_right_operand() {
+    let diagnostic = single_operator_diagnostic(
+        "main = ->\n    p = Point\n        x: 2\n    a = &p\n    b = &p\n    s = a |*| b\n",
+    );
+    assert_eq!(
+        diagnostic.message,
+        "No implementation found for operator '|*|' for `&Point |*| &Point`"
+    );
+    assert_eq!(diagnostic.help, vec!["dereference `b` with `*b`"]);
+}
+
+#[test]
+fn test_operator_error_derefs_nested_reference() {
+    let diagnostic = single_operator_diagnostic(
+        "main = ->\n    p = Point\n        x: 2\n    r = &p\n    rr = &r\n    s = p |*| rr\n",
+    );
+    assert_eq!(
+        diagnostic.message,
+        "No implementation found for operator '|*|' for `Point |*| &&Point`"
+    );
+    assert_eq!(diagnostic.help, vec!["dereference `rr` with `**rr`"]);
+}
+
+#[test]
+fn test_operator_error_has_no_follow_on_error_for_failed_operand() {
+    let diagnostic = single_operator_diagnostic(
+        "main = ->\n    p = Point\n        x: 2\n    r = &p\n    s = p |*| r |*| r\n",
+    );
+    assert_eq!(
+        diagnostic.message,
+        "No implementation found for operator '|*|' for `Point |*| &Point`"
+    );
+}
+
+#[test]
+fn test_operator_error_without_any_impl_has_no_deref_help() {
+    let diagnostic = single_operator_diagnostic(
+        "main = ->\n    o = Other\n        x: 1\n    q = &o\n    s = q |*| q\n",
+    );
+    assert_eq!(
+        diagnostic.message,
+        "No implementation found for operator '|*|' for `&Other |*| &Other`"
+    );
+    assert!(diagnostic.help.is_empty(), "{:?}", diagnostic.help);
+}

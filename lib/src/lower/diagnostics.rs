@@ -83,6 +83,17 @@ impl LowerDiagnosticSink {
         self.push_with_code(message, span, DiagnosticCode::Selection);
     }
 
+    pub(crate) fn push_selection_with_help(
+        &mut self,
+        message: String,
+        span: Span,
+        help: Option<String>,
+    ) {
+        let mut error = ResolveError::with_span_code(message, span, DiagnosticCode::Selection);
+        error.help = help;
+        self.diagnostics.errors.push(error);
+    }
+
     pub(crate) fn push_retractable_selection(&mut self, message: String, span: Span) -> usize {
         let id = self.next_retractable;
         self.next_retractable += 1;

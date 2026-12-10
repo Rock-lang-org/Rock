@@ -584,7 +584,7 @@ main = ->
     advance &arr .println!
     0
 "#,
-        "No implementation found for operator '+' on type *[I64]",
+        "No implementation found for operator '+' for `*[I64] + I64`",
     );
 }
 
@@ -606,7 +606,7 @@ main = ->
     unsafe boxed + 1
     0
 "#,
-        "No implementation found for operator '+' on type PtrBox [I64]",
+        "No implementation found for operator '+' for `PtrBox [I64] + I64`",
     );
 }
 

@@ -176,6 +176,93 @@ impl Lowerer {
         })
     }
 
+    /// Whether the left operand's type implements `method_name` for any right operand.
+    pub(super) fn operator_receiver_supports(&mut self, left: &HirExpr, method_name: &str) -> bool {
+        let candidates = self.receiver_adjustment_candidates(left.clone());
+        let result = self.selection_service().select_concrete_method_matching(
+            &candidates,
+            method_name,
+            |ty| self.resolve_projection_type(&self.engine.resolve(ty)),
+            |_| true,
+        );
+        matches!(
+            result,
+            Ok(_) | Err(SelectionDiagnostic::AmbiguousCandidates { .. })
+        )
+    }
+
+    /// The fewest `*` on each operand (left, right) that make a failed binary
+    /// operator selectable, found by querying the impls of the dereferenced types.
+    pub(super) fn operator_deref_fix(
+        &mut self,
+        left: &HirExpr,
+        right: &HirExpr,
+        method_name: &str,
+    ) -> Option<(usize, usize)> {
+        let lefts = self.peeled_reference_operands(left);
+        let rights = self.peeled_reference_operands(right);
+        let mut fixes = (0..lefts.len())
+            .flat_map(|l| (0..rights.len()).map(move |r| (l, r)))
+            .filter(|&(l, r)| l + r > 0)
+            .collect::<Vec<_>>();
+        fixes.sort_by_key(|&(l, r)| (l + r, l));
+        fixes.into_iter().find(|&(l, r)| {
+            let candidates = self.receiver_adjustment_candidates(lefts[l].clone());
+            matches!(
+                self.select_operator_method(
+                    &candidates,
+                    method_name,
+                    std::slice::from_ref(&rights[r])
+                ),
+                Ok(Some(_))
+            )
+        })
+    }
+
+    /// "dereference `r` with `*r`", naming each operand that needs derefs.
+    pub(super) fn operator_deref_help(
+        left: &HirExpr,
+        left_derefs: usize,
+        right: &HirExpr,
+        right_derefs: usize,
+    ) -> String {
+        let fixes = [(left, left_derefs, "left"), (right, right_derefs, "right")]
+            .into_iter()
+            .filter(|(_, derefs, _)| *derefs > 0)
+            .map(|(operand, derefs, side)| {
+                let stars = "*".repeat(derefs);
+                match &operand.kind {
+                    HirExprKind::Var(name)
+                    | HirExprKind::ResolvedVar(HirVarRef {
+                        name,
+                        target: HirVarTarget::Local(_),
+                    }) => format!("`{name}` with `{stars}{name}`"),
+                    _ => format!("the {side} operand with `{stars}`"),
+                }
+            })
+            .collect::<Vec<_>>();
+        format!("dereference {}", fixes.join(" and "))
+    }
+
+    /// `operand`, then `*operand`, `**operand`, ... while the type is a reference.
+    fn peeled_reference_operands(&self, operand: &HirExpr) -> Vec<HirExpr> {
+        let mut peeled = Vec::new();
+        let mut current = operand.clone();
+        while let Type::Reference { inner, .. } =
+            self.resolve_projection_type(&self.engine.resolve(&current.ty))
+        {
+            let span = current.span.clone();
+            let next = HirExpr {
+                ty: *inner,
+                kind: HirExprKind::Deref(Box::new(current.clone())),
+                span,
+            };
+            peeled.push(std::mem::replace(&mut current, next));
+        }
+        peeled.push(current);
+        peeled
+    }
+
     pub(crate) fn select_operator_method(
         &mut self,
         receiver_candidates: &[ReceiverCandidate],

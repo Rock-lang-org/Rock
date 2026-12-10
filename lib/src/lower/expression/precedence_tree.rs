@@ -632,14 +632,37 @@ impl Lowerer {
             return self.error_expression_at(left.span);
         }
 
-        let receiver_type = self.display_type(&resolved_ty);
-        self.diagnostics.push_selection_with_span(
-            format!(
-                "No implementation found for operator '{}' on type {}",
-                op_str, receiver_type
-            ),
-            left.span.clone(),
+        // An operand typed by an earlier error already has its diagnostic.
+        let is_error = |ty: &Type| crate::type_services::visit::type_any(ty, |t| *t == Type::Error);
+        if is_error(&resolved_ty) || is_error(&self.resolve_projection_type(&right_ty)) {
+            return self.error_expression_at(left.span.clone());
+        }
+
+        let message = format!(
+            "No implementation found for operator '{}' for `{} {} {}`",
+            op_str,
+            self.display_type(&resolved_ty),
+            op_str,
+            self.display_type(&right_ty)
         );
+        let (span, help) = match self.operator_deref_fix(&left, &right, &method_name) {
+            Some((left_derefs, right_derefs)) => {
+                // Point at the operand to dereference; the left one when both are.
+                let span = if left_derefs == 0 {
+                    right.span.clone()
+                } else {
+                    left.span.clone()
+                };
+                let help = Self::operator_deref_help(&left, left_derefs, &right, right_derefs);
+                (span, Some(help))
+            }
+            None if self.operator_receiver_supports(&left, &method_name) => {
+                (right.span.clone(), None)
+            }
+            None => (left.span.clone(), None),
+        };
+        self.diagnostics
+            .push_selection_with_help(message, span, help);
 
         self.error_expression_at(left.span.clone())
     }

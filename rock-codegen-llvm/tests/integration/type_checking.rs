@@ -52,7 +52,7 @@ main = ->
     x = 42 + "hello"
     0
 "#,
-        "No implementation found for operator '+' on type I64",
+        "No implementation found for operator '+' for `I64 + &Str`",
     );
 }
 
@@ -64,7 +64,7 @@ main = ->
     x = 3.14 + "world"
     0
 "#,
-        "No implementation found for operator '+' on type F64",
+        "No implementation found for operator '+' for `F64 + &Str`",
     );
 }
 
@@ -88,7 +88,7 @@ main = ->
     x = true + 42
     0
 "#,
-        "No implementation found for operator '+' on type Bool",
+        "No implementation found for operator '+' for `Bool + I64`",
     );
 }
 
