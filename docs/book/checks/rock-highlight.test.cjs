@@ -51,17 +51,18 @@ test("batch highlighting preserves blank lines, multiline strings, entities, tab
     assert.ok(!highlighted.some((html) => /<table|class=line|<style/.test(html)));
 });
 
-test("indent guides follow leading columns and bridge only shared indentation", () => {
+test("indent guides skip the first level and bridge only shared indentation", () => {
     const source = [
         "", "main = ->", "    if true", "\t  \t// nested comment", "", "  ",
-        "        println! \"a\"", "", "    println! \"b\"", "", "other = ->",
-        "      0", "    ",
+        "        println! \"a\"", "         // partial level", "            // deeper",
+        "                // deepest", "", "            // back one level", "",
+        "    println! \"b\"", "", "other = ->", "       0", "    ",
     ].join("\r\n");
     const [html] = highlightSources([source]);
     assert.equal(htmlSource(html), source);
     assert.deepEqual(html.split("\r\n").map((line) =>
         Number(line.match(/^<span class="rock-indent" aria-hidden="true" style="--rock-indent-depth:(\d+)"><\/span>/)?.[1] ?? 0)),
-    [0, 0, 1, 2, 2, 2, 2, 1, 1, 0, 0, 1, 0]);
+    [0, 0, 0, 1, 1, 1, 1, 1, 2, 3, 2, 2, 0, 0, 0, 0, 0, 0]);
 });
 
 test("nested chapters use nohighlight and leave other Markdown untouched", () => {

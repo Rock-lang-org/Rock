@@ -92,7 +92,10 @@ html.ayu {
     --rock-code-module: #74d4cf;
 }
 
-:root { --rock-indent-rail: #ded4c8; }
+:root {
+    --rock-indent-rail: #ded4c8;
+    --rock-indent-offset: 0.5ch;
+}
 html.rust { --rock-indent-rail: #e2d2bd; }
 html.coal { --rock-indent-rail: #49434c; }
 html.navy { --rock-indent-rail: #434653; }
@@ -127,8 +130,9 @@ code.language-rock .rock-indent::before {
     content: "";
     position: absolute;
     top: 0;
-    left: 0;
-    width: calc(var(--rock-indent-depth) * 4ch);
+    left: calc(4ch + clamp(0ch, var(--rock-indent-offset), 1ch));
+    width: calc((var(--rock-indent-depth) - 1) * 4ch + 1px);
+    /* One visual row, including when a source line wraps for print. */
     height: 1lh;
     background: repeating-linear-gradient(
         to right, var(--rock-indent-rail) 0 1px, transparent 1px 4ch

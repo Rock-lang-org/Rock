@@ -60,7 +60,8 @@ function addIndentGuides(html, source) {
         if (indent.length === line.length) return null;
         let columns = 0;
         for (const char of indent) columns += char === "\t" ? 4 - columns % 4 : 1;
-        return Math.floor(columns / 4);
+        // Skip the code's left edge and leave a full level before the text.
+        return Math.max(0, Math.floor(columns / 4) - 1);
     });
 
     // Continue only the indentation shared by both sides of a blank run.
