@@ -65,6 +65,23 @@ test("indent guides mark every level and bridge only shared indentation", () => 
     [0, 0, 1, 2, 2, 2, 2, 2, 3, 4, 3, 3, 1, 1, 0, 0, 1, 0]);
 });
 
+test("comments are one plain span and receiver fields are marked", () => {
+    const source = [
+        "impl Point",
+        "    @sum = -> @x + @y // `@x` is self.x, \"quoted\"",
+        "",
+        "main = ->",
+        "    // just a comment with @x and \"text\"",
+        "    \"http://example.com\".println!",
+    ].join("\n");
+    const [html] = highlightSources([source]);
+    assert.equal(htmlSource(html), source);
+    const comments = [...html.matchAll(/<span class='comment'>([^<]*)<\/span>/g)].map((match) => htmlSource(match[1]));
+    assert.deepEqual(comments, ["// `@x` is self.x, \"quoted\"", "// just a comment with @x and \"text\""]);
+    assert.match(html, /<span class='string'>(?:"|&quot;)http:\/\/example\.com(?:"|&quot;)<\/span>/);
+    assert.equal([...html.matchAll(/<span class='variable receiver-field'>(x|y)<\/span>/g)].length, 2);
+});
+
 test("nested chapters use nohighlight and leave other Markdown untouched", () => {
     const input = book("Before\n\n```rust\nlet x = 1;\n```\n\nAfter\n");
     input.sections[0].Chapter.sub_items = book("````rock\n" + resourceSource + "````\n").sections;

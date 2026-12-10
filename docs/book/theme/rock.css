@@ -63,7 +63,7 @@ blockquote {
     --rock-code-annotation: #795915;
     --rock-code-string: #426b18;
     --rock-code-number: #7943a8;
-    --rock-code-comment: #786c65;
+    --rock-code-comment: #737373;
     --rock-code-meta: #91388b;
     --rock-code-module: #006b66;
 }
@@ -77,7 +77,7 @@ html.ayu {
     --rock-code-keyword: #ff887a;
     --rock-code-type: #ffd070;
     --rock-code-variant: #9daeff;
-    --rock-code-function: #ff9e64;
+    --rock-code-function: #64d3ff;
     --rock-code-property: #79dda5;
     --rock-code-receiver: #ff8ac5;
     --rock-code-operator: #efbd81;
@@ -87,7 +87,7 @@ html.ayu {
     --rock-code-annotation: #d6c49a;
     --rock-code-string: #b5df79;
     --rock-code-number: #c8a0ff;
-    --rock-code-comment: #aa9b90;
+    --rock-code-comment: #8c8c8c;
     --rock-code-meta: #eea1ed;
     --rock-code-module: #74d4cf;
 }
@@ -145,6 +145,7 @@ code.language-rock .function { color: var(--rock-code-function); }
 code.language-rock .property { color: var(--rock-code-property); }
 code.language-rock .variable { color: var(--rock-code-fg); }
 code.language-rock .variable.parameter { color: var(--rock-code-property); }
+code.language-rock .variable.receiver-field,
 code.language-rock .variable.builtin { color: var(--rock-code-receiver); }
 code.language-rock .operator { color: var(--rock-code-operator); }
 code.language-rock .operator.assignment { color: var(--rock-code-assignment); }

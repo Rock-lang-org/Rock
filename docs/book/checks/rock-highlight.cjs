@@ -54,6 +54,68 @@ function htmlSource(html) {
     });
 }
 
+function escapeHtml(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Source ranges of `//` comments, skipping string and char literals.
+function commentRanges(source) {
+    const ranges = [];
+    for (let i = 0; i < source.length; i++) {
+        const char = source[i];
+        if (char === '"') {
+            for (i++; i < source.length && source[i] !== '"'; i++) if (source[i] === "\\") i++;
+        } else if (char === "'") {
+            const literal = /^'(?:\\.|[^'\\\n])'/.exec(source.slice(i, i + 12));
+            if (literal) i += literal[0].length - 1;
+        } else if (char === "/" && source[i + 1] === "/") {
+            let end = source.indexOf("\n", i);
+            if (end === -1) end = source.length;
+            if (source[end - 1] === "\r") end--;
+            ranges.push([i, end]);
+            i = end;
+        }
+    }
+    return ranges;
+}
+
+// The grammar misses some comments (and the CLI may color words inside them), so
+// every comment is rendered as one plain span, closing and reopening token spans around it.
+function isolateComments(html, source) {
+    const ranges = commentRanges(source);
+    if (!ranges.length) return html;
+    const tokens = html.match(/<[^>]*>|&[^;]+;|[^<&]/gu);
+    const open = [];
+    let out = "";
+    let offset = 0;
+    let range = 0;
+    let inside = false;
+    for (const token of tokens) {
+        if (!inside && range < ranges.length && offset === ranges[range][0] && token[0] !== "<") {
+            out += "</span>".repeat(open.length) + `<span class='comment'>${escapeHtml(source.slice(...ranges[range]))}`;
+            inside = true;
+        }
+        if (token[0] === "<") {
+            if (token.startsWith("</")) open.pop();
+            else if (!token.endsWith("/>")) open.push(token);
+            if (!inside) out += token;
+            continue;
+        }
+        offset += htmlSource(token).length;
+        if (inside) {
+            if (offset >= ranges[range][1]) {
+                out += "</span>" + open.join("");
+                inside = false;
+                range++;
+            }
+            continue;
+        }
+        out += token;
+    }
+    if (inside) out += "</span>" + open.join("");
+    return out;
+}
+
 function addIndentGuides(html, source) {
     const depths = source.split(/\r?\n/).map((line) => {
         const indent = line.match(/^[ \t]*/)[0];
@@ -142,6 +204,11 @@ function highlightSources(sources) {
                 const tail = batch[index].slice(text.length);
                 if (batch[index].startsWith(text) && /^(?:\r?\n)+$/.test(tail)) html += tail;
                 if (htmlSource(html) !== batch[index]) throw new Error(`Tree-sitter changed source whitespace in Rock snippet ${offset + index + 1}.`);
+                // `@name` in a body is a receiver field: color the name with its `@`.
+                html = html.replace(/(<span class=(['"])variable builtin\2>@<\/span>)<span class=(['"])variable\3>/g,
+                    "$1<span class='variable receiver-field'>");
+                html = isolateComments(html, batch[index]);
+                if (htmlSource(html) !== batch[index]) throw new Error(`Comment rendering changed the source of Rock snippet ${offset + index + 1}.`);
                 highlighted.push(addIndentGuides(html, batch[index]));
             }
         }
