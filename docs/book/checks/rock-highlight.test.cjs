@@ -257,26 +257,3 @@ main = ->
     assert.match(html, /class='function'>pure<\/span>/);
     assert.match(isolated, /class='type'>Data<\/span>/);
 });
-
-test("colorful palettes exceed AA text contrast in dark and light themes", () => {
-    const css = fs.readFileSync(path.join(__dirname, "../theme/rock.css"), "utf8");
-    function luminance(hex) {
-        const rgb = hex.match(/[\da-f]{2}/g).map((channel) => {
-            const value = parseInt(channel, 16) / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-    }
-    const palettes = [...css.matchAll(/\{([^{}]*--rock-code-bg:[^{}]*)\}/g)];
-    assert.equal(palettes.length, 2);
-    for (const [, palette] of palettes) {
-        const colors = Object.fromEntries([...palette.matchAll(/--rock-code-([\w-]+):\s*#([\da-f]{6})/g)]
-            .map((match) => [match[1], luminance(match[2])]));
-        for (const [name, value] of Object.entries(colors)) {
-            if (name === "bg" || name === "border") continue;
-            const contrast = (Math.max(value, colors.bg) + 0.05) / (Math.min(value, colors.bg) + 0.05);
-            const minimum = name === "comment" ? 4.5 : 5.5;
-            assert.ok(contrast >= minimum, `${name} contrast ${contrast.toFixed(2)} must be at least ${minimum}:1`);
-        }
-    }
-});

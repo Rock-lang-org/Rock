@@ -44,8 +44,7 @@ blockquote {
     padding: 0.7em 1em;
 }
 
-/* Warm declarations and calls, cool fields: a colorful palette on quiet surfaces.
-   Syntax text exceeds 5.5:1 contrast; softer comments still meet WCAG AA. */
+/* Rock syntax palette: light themes use :root, dark themes override below. */
 :root {
     --rock-code-bg: #fffaf2;
     --rock-code-fg: #302d36;
