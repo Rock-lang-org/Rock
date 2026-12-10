@@ -58,9 +58,9 @@ blockquote {
     --rock-code-receiver: #ad246e;
     --rock-code-operator: #8c4b19;
     --rock-code-assignment: #6843ad;
-    --rock-code-arrow: #006775;
-    --rock-code-punctuation: #64616e;
-    --rock-code-annotation: #795915;
+    --rock-code-arrow: #ff0000;
+    --rock-code-punctuation: #ff0000;
+    --rock-code-annotation: #ff0000;
     --rock-code-string: #426b18;
     --rock-code-number: #7943a8;
     --rock-code-comment: #737373;
@@ -82,9 +82,9 @@ html.ayu {
     --rock-code-receiver: #ff8ac5;
     --rock-code-operator: #efbd81;
     --rock-code-assignment: #bba7ff;
-    --rock-code-arrow: #67d9e8;
-    --rock-code-punctuation: #b3bcca;
-    --rock-code-annotation: #d6c49a;
+    --rock-code-arrow: #ff0000;
+    --rock-code-punctuation: #ff0000;
+    --rock-code-annotation: #ff0000;
     --rock-code-string: #b5df79;
     --rock-code-number: #c8a0ff;
     --rock-code-comment: #8c8c8c;
