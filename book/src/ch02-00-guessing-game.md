@@ -165,7 +165,7 @@ play = secret, attempts !->
         .map_err (retry secret, next)
 ```
 
-Both versions do the exact same thing and compile to the exact same code — use the plain method names whenever you're still learning the symbols, and the operators once they feel natural!
+Both versions do the exact same thing, and in release builds the compiler optimizes them to essentially the same machine code — use the plain method names whenever you're still learning the symbols, and the operators once they feel natural!
 
 Run `rock run` and play a round:
 
