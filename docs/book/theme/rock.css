@@ -50,7 +50,7 @@ blockquote {
     --rock-code-bg: #fffaf2;
     --rock-code-fg: #302d36;
     --rock-code-border: #e5d2bb;
-    --rock-code-keyword: #ac292d;
+    --rock-code-keyword: #ff5858;
     --rock-code-type: #805000;
     --rock-code-variant: #4059a8;
     --rock-code-function: #a84200;
@@ -58,9 +58,9 @@ blockquote {
     --rock-code-receiver: #ad246e;
     --rock-code-operator: #8c4b19;
     --rock-code-assignment: #6843ad;
-    --rock-code-arrow: #ff0000;
-    --rock-code-punctuation: #ff0000;
-    --rock-code-annotation: #ff0000;
+    --rock-code-arrow: #ff5858;
+    --rock-code-punctuation: #ff5858;
+    --rock-code-annotation: #ff5858;
     --rock-code-string: #426b18;
     --rock-code-number: #7943a8;
     --rock-code-comment: #737373;
@@ -74,7 +74,7 @@ html.ayu {
     --rock-code-bg: #211e24;
     --rock-code-fg: #f1e7db;
     --rock-code-border: #48404e;
-    --rock-code-keyword: #ff887a;
+    --rock-code-keyword: #ff5858;
     --rock-code-type: #ffd070;
     --rock-code-variant: #9daeff;
     --rock-code-function: #64d3ff;
@@ -82,9 +82,9 @@ html.ayu {
     --rock-code-receiver: #ff8ac5;
     --rock-code-operator: #efbd81;
     --rock-code-assignment: #bba7ff;
-    --rock-code-arrow: #ff0000;
-    --rock-code-punctuation: #ff0000;
-    --rock-code-annotation: #ff0000;
+    --rock-code-arrow: #ff5858;
+    --rock-code-punctuation: #ff5858;
+    --rock-code-annotation: #ff5858;
     --rock-code-string: #b5df79;
     --rock-code-number: #c8a0ff;
     --rock-code-comment: #8c8c8c;
