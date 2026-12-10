@@ -130,7 +130,7 @@ code.language-rock .rock-indent::before {
     content: "";
     position: absolute;
     top: 0;
-    left: calc(4ch + clamp(0ch, var(--rock-indent-offset), 1ch));
+    left: clamp(0ch, var(--rock-indent-offset), 1ch);
     width: calc((var(--rock-indent-depth) - 1) * 4ch + 1px);
     /* One visual row, including when a source line wraps for print. */
     height: 1lh;
