@@ -670,3 +670,132 @@ fn test_operator_error_without_any_impl_has_no_deref_help() {
     );
     assert!(diagnostic.help.is_empty(), "{:?}", diagnostic.help);
 }
+
+#[test]
+fn test_arithmetic_on_match_bindings_borrowed_from_receiver() {
+    let output = compile_and_run(
+        r#"
+enum Shape
+    Circle I64
+    Rect I64, I64
+
+impl Shape
+    @area = ->
+        match @
+            Shape::Circle r => 3 * r * r
+            Shape::Rect w, h => w * h
+
+main = ->
+    Shape::Rect 3, 4
+        |> (.area!)
+        |> (.println!)
+    Shape::Circle 2
+        |> (.area!)
+        |> (.println!)
+"#,
+    );
+    assert_eq!(output, "12\n12\n");
+}
+
+#[test]
+fn test_arithmetic_with_reference_operands() {
+    let output = compile_and_run(
+        r#"
+main = ->
+    a = 3
+    b = 4
+    r = &a
+    h = &b
+    (2 * r).println!
+    (r * 2).println!
+    (r * h).println!
+    (r - h).println!
+    (h + r).println!
+    (h / r).println!
+    (h % r).println!
+    f = 2.5
+    g = &f
+    (2.0 * g).println!
+    (g * g).println!
+    (g - 0.5).println!
+"#,
+    );
+    assert_eq!(output, "6\n6\n12\n-1\n7\n1\n1\n5\n6.25\n2\n");
+}
+
+#[test]
+fn test_value_arithmetic_still_infers_unannotated_literals() {
+    let output = compile_and_run(
+        r#"
+add = a, b -> a + b
+
+main = ->
+    x = 3
+    y = x * 2
+    y.println!
+    (6 * 7).println!
+    a = 5
+    b = 7
+    (a + b).println!
+    (add 1, 2).println!
+    i = 0
+    total = 0
+    while i < 5
+        total = total + i
+        i = i + 1
+    total.println!
+    small = (3 as I32) * 4
+    small.println!
+    byte = (200 as U8) + 50
+    byte.println!
+    (0.5 * 4.0).println!
+"#,
+    );
+    assert_eq!(output, "6\n42\n12\n3\n10\n12\n250\n2\n");
+}
+
+#[test]
+fn test_generic_arithmetic_bounds_still_select_value_impls() {
+    let output = compile_and_run(
+        r#"
+square: T -> T::Output where T: Mul T, T: Copy
+square = x -> x * x
+
+sum: T -> T -> T::Output where T: Add T
+sum = a, b -> a + b
+
+main = ->
+    (square 7).println!
+    (square 1.5).println!
+    (sum 2, 3).println!
+"#,
+    );
+    assert_eq!(output, "49\n2.25\n5\n");
+}
+
+#[test]
+fn test_compound_assignment_with_reference_right_operand() {
+    let output = compile_and_run(
+        r#"
+main = ->
+    a = 3
+    r = &a
+    mut m = 10
+    m += r
+    m.println!
+    m -= r
+    m.println!
+    m *= r
+    m.println!
+    m /= r
+    m.println!
+    m %= r
+    m.println!
+    mut f = 1.5
+    g = 2.0
+    f *= &g
+    f.println!
+"#,
+    );
+    assert_eq!(output, "13\n10\n30\n10\n1\n3\n");
+}

@@ -32,6 +32,56 @@ impl Sub I64 for *T where T: Sized
 
     unsafe @- = offset -> *self + offset.wrapping_neg!
 
+// Reference operands (`T op &T`, `&T op T`, `&T op &T`) dereference and reuse
+// the value impls, so overflow checks and intrinsics stay in one place.
+macro impl_ref_arithmetic
+    $t:ty =>
+        impl Add &$t for $t
+            type Output = $t
+            @+ = other -> *self + *other
+        impl Add $t for &$t
+            type Output = $t
+            @+ = other -> **self + other
+        impl Add &$t for &$t
+            type Output = $t
+            @+ = other -> **self + *other
+        impl Sub &$t for $t
+            type Output = $t
+            @- = other -> *self - *other
+        impl Sub $t for &$t
+            type Output = $t
+            @- = other -> **self - other
+        impl Sub &$t for &$t
+            type Output = $t
+            @- = other -> **self - *other
+        impl Mul &$t for $t
+            type Output = $t
+            @* = other -> *self * *other
+        impl Mul $t for &$t
+            type Output = $t
+            @* = other -> **self * other
+        impl Mul &$t for &$t
+            type Output = $t
+            @* = other -> **self * *other
+        impl Div &$t for $t
+            type Output = $t
+            @/ = other -> *self / *other
+        impl Div $t for &$t
+            type Output = $t
+            @/ = other -> **self / other
+        impl Div &$t for &$t
+            type Output = $t
+            @/ = other -> **self / *other
+        impl Mod &$t for $t
+            type Output = $t
+            @% = other -> *self % *other
+        impl Mod $t for &$t
+            type Output = $t
+            @% = other -> **self % other
+        impl Mod &$t for &$t
+            type Output = $t
+            @% = other -> **self % *other
+
 macro impl_int_arithmetic
     $t:ty =>
         impl Add $t for $t
@@ -79,3 +129,14 @@ macro impl_float_arithmetic
 
 %impl_float_arithmetic F64, ~F64Add, ~F64Sub, ~F64Mul, ~F64Div, ~F64Mod
 %impl_float_arithmetic F32, ~F32Add, ~F32Sub, ~F32Mul, ~F32Div, ~F32Mod
+
+%impl_ref_arithmetic I64
+%impl_ref_arithmetic I32
+%impl_ref_arithmetic I16
+%impl_ref_arithmetic I8
+%impl_ref_arithmetic U64
+%impl_ref_arithmetic U32
+%impl_ref_arithmetic U16
+%impl_ref_arithmetic U8
+%impl_ref_arithmetic F64
+%impl_ref_arithmetic F32

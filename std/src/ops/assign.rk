@@ -50,6 +50,16 @@ macro impl_arith_assign
             ^@/= = rhs -> *self = *self / rhs
         impl ModAssign $t for $t
             ^@%= = rhs -> *self = *self % rhs
+        impl AddAssign &$t for $t
+            ^@+= = rhs -> *self = *self + *rhs
+        impl SubAssign &$t for $t
+            ^@-= = rhs -> *self = *self - *rhs
+        impl MulAssign &$t for $t
+            ^@*= = rhs -> *self = *self * *rhs
+        impl DivAssign &$t for $t
+            ^@/= = rhs -> *self = *self / *rhs
+        impl ModAssign &$t for $t
+            ^@%= = rhs -> *self = *self % *rhs
 
 macro impl_bit_assign
     $t:ty =>
