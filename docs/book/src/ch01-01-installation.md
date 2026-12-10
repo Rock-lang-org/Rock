@@ -17,17 +17,17 @@ You will need an internet connection for the download, and a platform C linker s
 Open a terminal and run:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Rock-lang-org/Rock/releases/download/v0.8.2/install.sh | sh -s -- v0.8.2
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Rock-lang-org/Rock/releases/download/v0.8.3/install.sh | sh -s -- v0.8.3
 ```
 
-The script downloads `rockup`, installs the `v0.8.2` toolchain, and adds `~/.rockup/bin` to your shell `PATH`. Restart your terminal (or source your shell profile) if `rock` is not immediately found.
+The script downloads `rockup`, installs the `v0.8.3` toolchain, and adds `~/.rockup/bin` to your shell `PATH`. Restart your terminal (or source your shell profile) if `rock` is not immediately found.
 
 ## Installing `rockup` on Windows
 
 Open a **Developer PowerShell** (or *x64 Native Tools Command Prompt* so the MSVC linker is available) and run:
 
 ```powershell
-& ([scriptblock]::Create((irm https://github.com/Rock-lang-org/Rock/releases/download/v0.8.2/install.ps1))) v0.8.2
+& ([scriptblock]::Create((irm https://github.com/Rock-lang-org/Rock/releases/download/v0.8.3/install.ps1))) v0.8.3
 ```
 
 `rockup` installs the toolchain and configures your user `PATH` automatically.
@@ -48,8 +48,8 @@ Once `rockup` is installed, updating to a newer release is two commands:
 
 ```sh
 rockup self update
-rockup install v0.8.2
-rockup default v0.8.2
+rockup install v0.8.3
+rockup default v0.8.3
 ```
 
 > **Note:** If you want to build Rock from source, pin toolchains per project, or connect an editor via `rock-lsp`, see [Appendix C](appendix-03-tooling.md) (Tooling and Editor Setup).

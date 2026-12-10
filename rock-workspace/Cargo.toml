@@ -1,6 +1,6 @@
 [package]
 name = "rock-workspace"
-version = "0.8.2"
+version = "0.8.3"
 edition = "2021"
 repository.workspace = true
 homepage.workspace = true

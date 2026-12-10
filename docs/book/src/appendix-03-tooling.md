@@ -25,8 +25,8 @@ Pass `-A` (allow), `-W` (warn), or `-D` (deny as error) to `rock check`, `rock b
 
 ```sh
 rockup self update          # Update rockup itself
-rockup install v0.8.2       # Install a specific release
-rockup default v0.8.2       # Set the global default toolchain
+rockup install v0.8.3       # Install a specific release
+rockup default v0.8.3       # Set the global default toolchain
 rockup show                 # Show active toolchain
 ```
 

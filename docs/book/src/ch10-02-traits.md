@@ -37,7 +37,7 @@ impl Summary for Post
     @summarize = -> %format @username, ": ", @content
 
 main = ->
-    article = Article::new "Rock v0.8.2 Released", "Ada"
+    article = Article::new "Rock v0.8.3 Released", "Ada"
     post = Post::new "grace", "Traits keep abstractions clean!"
 
     article.summarize!.println!

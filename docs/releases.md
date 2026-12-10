@@ -113,11 +113,11 @@ The tag workflow for `v*` builds, tests and packages each target natively, insta
 
 No local packaging command or tag workflow should silently publish publicly. Do not claim musl, ARM Linux or Windows, nightly, automatic cross-target support, or Rustup feature parity. If the public smoke test fails, communicate the problem and correct the release deliberately rather than telling users to skip checksum checks.
 
-## v0.8.2 Preparation
+## v0.8.3 Preparation
 
-The next release is v0.8.2. See the
-[release notes](release-notes/v0.8.2.md) and [changelog](../CHANGELOG.md). All
-eight Cargo packages must use 0.8.2 with a matching lockfile. Leave published
+The next release is v0.8.3. See the
+[release notes](release-notes/v0.8.3.md) and [changelog](../CHANGELOG.md). All
+eight Cargo packages must use 0.8.3 with a matching lockfile. Leave published
 release notes unchanged.
 
 Before merging `develop` into `master`:
@@ -133,7 +133,7 @@ Before merging `develop` into `master`:
 - Confirm packaging smoke projects use `[[bin]]`, not `[lib]`, for executables.
 - Review the release notes and commit the version, lockfile, and release changes.
 
-After the reviewed merge, create the v0.8.2 tag on the intended `master` commit
+After the reviewed merge, create the v0.8.3 tag on the intended `master` commit
 through the maintainer's normal process. Tagging triggers the release workflow:
 native packaging for all four targets, fresh-runner install tests, then draft
 creation. Review every job's logs and confirm the draft has all four targets'

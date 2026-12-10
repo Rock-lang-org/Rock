@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.8.3
+
+[Release notes](docs/release-notes/v0.8.3.md) ·
+[Compare v0.8.2…v0.8.3](https://github.com/Rock-lang-org/Rock/compare/v0.8.2...v0.8.3)
+
+- Refreshed the homepage and book: indentation rails in code, a new color
+  scheme, gray comments, and chapter corrections.
+- Arithmetic and compound-assignment operators accept borrowed operands on
+  every integer and float type.
+- Operator errors name both operand types, suggest a dereference when one
+  works, and no longer report follow-on errors.
+- A same-line lambda argument no longer swallows the method-chain links that
+  follow it.
+
 ## v0.8.2
 
 [Release notes](docs/release-notes/v0.8.2.md) ·
