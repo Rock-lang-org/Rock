@@ -318,26 +318,79 @@ p code,
 
 .hero-output.show { opacity: 1; }
 
-/* The same token palette the book uses on its dark themes. */
-.keyword { color: #ff887a; }
-.type { color: #ffd070; }
-.function { color: #ff9e64; }
-.property { color: #79dda5; }
+/* The book's dark-theme Rock palette (docs/book/theme/rock.css). */
+:root {
+    --rock-code-keyword: #ff5858;
+    --rock-code-type: #ffd070;
+    --rock-code-variant: #9daeff;
+    --rock-code-function: #64d3ff;
+    --rock-code-property: #79dda5;
+    --rock-code-receiver: #ff8ac5;
+    --rock-code-operator: #efbd81;
+    --rock-code-assignment: #bba7ff;
+    --rock-code-arrow: #ff5858;
+    --rock-code-punctuation: #ff5858;
+    --rock-code-annotation: #ff5858;
+    --rock-code-string: #b5df79;
+    --rock-code-number: #c8a0ff;
+    --rock-code-comment: #8c8c8c;
+    --rock-code-meta: #eea1ed;
+    --rock-code-module: #74d4cf;
+    --rock-indent-rail: #48414a;
+    --rock-indent-offset: 0.5ch;
+}
+.keyword { color: var(--rock-code-keyword); }
+.type { color: var(--rock-code-type); }
+.function { color: var(--rock-code-function); }
+.property { color: var(--rock-code-property); }
 .variable { color: var(--code-fg); }
-.variable.parameter { color: #79dda5; }
-.operator { color: #efbd81; }
-.operator.assignment { color: #bba7ff; }
-.operator.arrow { color: #67d9e8; }
-.punctuation { color: #b3bcca; }
-.punctuation.special { color: #ff8ac5; }
-.string { color: #b5df79; }
-.constant.variant { color: #9daeff; }
-.variable.builtin { color: #ff8ac5; }
-.punctuation.annotation { color: #d6c49a; }
+.variable.parameter { color: var(--rock-code-property); }
+.variable.receiver-field,
+.variable.builtin { color: var(--rock-code-receiver); }
+.operator { color: var(--rock-code-operator); }
+.operator.assignment { color: var(--rock-code-assignment); }
+.operator.arrow { color: var(--rock-code-arrow); }
+.punctuation { color: var(--rock-code-punctuation); }
+.punctuation.annotation { color: var(--rock-code-annotation); }
+.punctuation.special { color: var(--rock-code-receiver); }
+.string { color: var(--rock-code-string); }
+.number,
+.constant { color: var(--rock-code-number); }
+.constant.variant { color: var(--rock-code-variant); }
+.comment { color: var(--rock-code-comment); font-style: italic; }
 .function.builtin,
 .function.macro,
-.attribute { color: #eea1ed; }
-.module { color: #74d4cf; }
+.attribute { color: var(--rock-code-meta); }
+.module { color: var(--rock-code-module); }
+
+/* Indentation rails, as in the book: one per level, inset, stopping before text. */
+pre code .rock-indent {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 0;
+    vertical-align: top;
+    pointer-events: none;
+}
+pre code .rock-indent::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: clamp(0ch, var(--rock-indent-offset), 1ch);
+    width: calc((var(--rock-indent-depth) - 1) * 4ch + 1px);
+    height: 1lh;
+    background: repeating-linear-gradient(
+        to right, var(--rock-indent-rail) 0 1px, transparent 1px 4ch
+    );
+}
+.rock-indent.d1 { --rock-indent-depth: 1; }
+.rock-indent.d2 { --rock-indent-depth: 2; }
+.rock-indent.d3 { --rock-indent-depth: 3; }
+.rock-indent.d4 { --rock-indent-depth: 4; }
+.rock-indent.d5 { --rock-indent-depth: 5; }
+.rock-indent.d6 { --rock-indent-depth: 6; }
+/* The hero's rails appear once its program has finished typing. */
+#hero-code:not(.typed) .rock-indent { visibility: hidden; }
 
 /* Sections */
 
@@ -702,10 +755,10 @@ h2.section-title.in-view::after { width: 100%; }
                 </div>
                 <div class="shot">
                     <pre><code><span class="function">square</span> <span class="operator assignment">=</span> <span class="variable parameter">number</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable parameter">number</span> <span class="operator">*</span> <span class="variable parameter">number</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable parameter">number</span> <span class="operator">*</span> <span class="variable parameter">number</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="function">square</span> <span class="number">6</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="function">square</span> <span class="number">6</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
                     <div class="out">36</div>
                 </div>
             </article>
@@ -722,9 +775,9 @@ h2.section-title.in-view::after { width: 100%; }
                 </div>
                 <div class="shot">
                     <pre><code><span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="string">"Rock"</span>
-        <span class="operator">|&gt;</span> <span class="variable">message</span>
-        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span></code></pre>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="string">"Rock"</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="operator">|&gt;</span> <span class="variable">message</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span></code></pre>
                     <div class="out">Hello, Rock</div>
                 </div>
             </article>
@@ -745,9 +798,9 @@ h2.section-title.in-view::after { width: 100%; }
 <span class="function">length</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span> <span class="operator arrow">-&gt;</span> <span class="variable parameter">text</span><span class="punctuation access">.</span><span class="function">len</span><span class="punctuation special">!</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">name</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
-    <span class="variable">first</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
-    <span class="variable">second</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span></code></pre>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">name</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">first</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">second</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span></code></pre>
                     <div class="out">4, 4 — name still owned, no copy</div>
                 </div>
             </article>
@@ -771,7 +824,7 @@ h2.section-title.in-view::after { width: 100%; }
 <span class="function">%%</span> <span class="operator assignment">=</span> <span class="variable parameter">left</span><span class="punctuation delimiter">,</span> <span class="variable parameter">right</span> <span class="operator arrow">-&gt;</span> <span class="variable parameter">left</span> <span class="operator">-</span> <span class="variable parameter">right</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="number">40</span> <span class="operator">%%</span> <span class="number">2</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="number">40</span> <span class="operator">%%</span> <span class="number">2</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
                     <div class="out">38</div>
                 </div>
             </article>
@@ -792,10 +845,10 @@ h2.section-title.in-view::after { width: 100%; }
                     <pre><code><span class="keyword import">&gt;</span> <span class="module">std</span><span class="punctuation access">::</span><span class="module">concurrency</span><span class="punctuation access">::</span><span class="module">thread</span><span class="punctuation access">::</span><span class="module">spawn</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">!-&gt;</span>
-    <span class="function">spawn</span> <span class="punctuation bracket">(</span><span class="operator arrow">-&gt;</span> <span class="number">42</span><span class="punctuation bracket">)</span>
-        <span class="operator">&gt;&gt;-</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">join</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>
-        &lt;<span class="operator">&amp;&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>
-        &lt;<span class="operator">!&gt;</span> <span class="variable">_</span> <span class="operator arrow">!-&gt;</span> <span class="string">"thread failed"</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="function">spawn</span> <span class="punctuation bracket">(</span><span class="operator arrow">-&gt;</span> <span class="number">42</span><span class="punctuation bracket">)</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="operator">&gt;&gt;-</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">join</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="operator">&lt;&amp;&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="operator">&lt;!&gt;</span> <span class="variable">_</span> <span class="operator arrow">!-&gt;</span> <span class="string">"thread failed"</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre>
                     <div class="out">42</div>
                 </div>
             </article>
@@ -939,11 +992,11 @@ h2.section-title.in-view::after { width: 100%; }
                     </p>
                     <div class="code-panel"><pre><code><span class="function">double</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span>
 <span class="function">double</span> <span class="operator assignment">=</span> <span class="variable parameter">value</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable parameter">value</span> <span class="operator">*</span> <span class="number">2</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable parameter">value</span> <span class="operator">*</span> <span class="number">2</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">answer</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator assignment">=</span> <span class="function">double</span> <span class="number">21</span>
-    <span class="variable">answer</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">answer</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator assignment">=</span> <span class="function">double</span> <span class="number">21</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">answer</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-2">
                     <p>
@@ -953,10 +1006,10 @@ h2.section-title.in-view::after { width: 100%; }
                         all produce results.
                     </p>
                     <div class="code-panel"><pre><code><span class="function">square</span> <span class="operator assignment">=</span> <span class="variable parameter">number</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable parameter">number</span> <span class="operator">*</span> <span class="variable parameter">number</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable parameter">number</span> <span class="operator">*</span> <span class="variable parameter">number</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="function">square</span> <span class="number">6</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="function">square</span> <span class="number">6</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-3">
                     <p>
@@ -966,15 +1019,15 @@ h2.section-title.in-view::after { width: 100%; }
                     </p>
                     <div class="code-panel"><pre><code><span class="function">category</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator arrow">-&gt;</span> <span class="operator">&amp;</span><span class="type">Str</span>
 <span class="function">category</span> <span class="operator assignment">=</span> <span class="variable parameter">temperature</span> <span class="operator arrow">-&gt;</span>
-    <span class="keyword">if</span> <span class="variable parameter">temperature</span> <span class="operator">&lt;</span> <span class="number">0</span>
-        <span class="string">"freezing"</span>
-    <span class="keyword">else</span> <span class="keyword">if</span> <span class="variable parameter">temperature</span> <span class="operator">&lt;</span> <span class="number">20</span>
-        <span class="string">"cool"</span>
-    <span class="keyword">else</span>
-        <span class="string">"warm"</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="keyword">if</span> <span class="variable parameter">temperature</span> <span class="operator">&lt;</span> <span class="number">0</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="string">"freezing"</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="keyword">else</span> <span class="keyword">if</span> <span class="variable parameter">temperature</span> <span class="operator">&lt;</span> <span class="number">20</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="string">"cool"</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="keyword">else</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="string">"warm"</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="function">category</span> <span class="number">12</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="function">category</span> <span class="number">12</span> <span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-4">
                     <p>
@@ -984,15 +1037,15 @@ h2.section-title.in-view::after { width: 100%; }
                         <code>Ok</code>/<code>Err</code>.
                     </p>
                     <div class="code-panel"><pre><code><span class="keyword">enum</span> <span class="type">Choice</span> <span class="type">Left</span><span class="punctuation delimiter">,</span> <span class="type">Right</span>
-    <span class="constant variant">First</span> <span class="type">Left</span>
-    <span class="constant variant">Second</span> <span class="type">Right</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="constant variant">First</span> <span class="type">Left</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="constant variant">Second</span> <span class="type">Right</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">choice</span><span class="punctuation annotation">:</span> <span class="type">Choice</span> <span class="operator">&amp;</span><span class="type">Str</span><span class="punctuation delimiter">,</span> <span class="operator">&amp;</span><span class="type">Str</span> <span class="operator assignment">=</span> <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">First</span> <span class="string">"left"</span>
-    <span class="variable">label</span> <span class="operator assignment">=</span> <span class="keyword">match</span> <span class="variable">choice</span>
-        <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">First</span> <span class="variable">value</span> <span class="operator arrow">=&gt;</span> <span class="variable">value</span>
-        <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">Second</span> <span class="variable">value</span> <span class="operator arrow">=&gt;</span> <span class="string">"right"</span>
-    <span class="variable">label</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">choice</span><span class="punctuation annotation">:</span> <span class="type">Choice</span> <span class="operator">&amp;</span><span class="type">Str</span><span class="punctuation delimiter">,</span> <span class="operator">&amp;</span><span class="type">Str</span> <span class="operator assignment">=</span> <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">First</span> <span class="string">"left"</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">label</span> <span class="operator assignment">=</span> <span class="keyword">match</span> <span class="variable">choice</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">First</span> <span class="variable">value</span> <span class="operator arrow">=&gt;</span> <span class="variable">value</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="type">Choice</span><span class="punctuation access">::</span><span class="constant variant">Second</span> <span class="variable">value</span> <span class="operator arrow">=&gt;</span> <span class="string">"right"</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">label</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-5">
                     <p>
@@ -1001,11 +1054,11 @@ h2.section-title.in-view::after { width: 100%; }
                         is a compile-time problem, not a runtime surprise.
                     </p>
                     <div class="code-panel"><pre><code><span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">message</span> <span class="operator assignment">=</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="punctuation bracket">(</span><span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"hello"</span><span class="punctuation bracket">)</span>
-    <span class="keyword">match</span> <span class="operator">&amp;</span><span class="variable">message</span>
-        <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="variable">text</span> <span class="operator arrow">=&gt;</span> <span class="variable">text</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span>
-        <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">None</span> <span class="operator arrow">=&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation bracket">)</span>
-    <span class="variable">message</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">message</span> <span class="operator assignment">=</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="punctuation bracket">(</span><span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"hello"</span><span class="punctuation bracket">)</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="keyword">match</span> <span class="operator">&amp;</span><span class="variable">message</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="variable">text</span> <span class="operator arrow">=&gt;</span> <span class="variable">text</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">None</span> <span class="operator arrow">=&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation bracket">)</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">message</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-6">
                     <p>
@@ -1015,10 +1068,10 @@ h2.section-title.in-view::after { width: 100%; }
                         same mechanism.
                     </p>
                     <div class="code-panel"><pre><code><span class="keyword">trait</span> <span class="type">Measure</span>
-    <span class="variable builtin"><span class="variable builtin">@</span></span><span class="function">measure</span><span class="punctuation annotation">:</span> <span class="type">I64</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable builtin"><span class="variable builtin">@</span></span><span class="function">measure</span><span class="punctuation annotation">:</span> <span class="type">I64</span>
 
 <span class="keyword">impl</span> <span class="type">Measure</span> <span class="keyword">for</span> <span class="type">I64</span>
-    <span class="variable builtin"><span class="variable builtin">@</span></span><span class="function">measure</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span> <span class="number">1</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable builtin"><span class="variable builtin">@</span></span><span class="function">measure</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span> <span class="number">1</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-7">
                     <p>
@@ -1032,10 +1085,10 @@ h2.section-title.in-view::after { width: 100%; }
 <span class="function">length</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span> <span class="operator arrow">-&gt;</span> <span class="variable parameter">text</span><span class="punctuation access">.</span><span class="function">len</span><span class="punctuation special">!</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">name</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
-    <span class="variable">first</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
-    <span class="variable">second</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
-    <span class="function macro">%</span><span class="function macro">println</span> <span class="variable">first</span><span class="punctuation delimiter">,</span> <span class="string">"\n"</span><span class="punctuation delimiter">,</span> <span class="variable">second</span><span class="punctuation delimiter">,</span> <span class="string">"\n"</span><span class="punctuation delimiter">,</span> <span class="variable">name</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">name</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">first</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">second</span> <span class="operator assignment">=</span> <span class="function">length</span> <span class="operator">&amp;</span><span class="variable">name</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="function macro">%</span><span class="function macro">println</span> <span class="variable">first</span><span class="punctuation delimiter">,</span> <span class="string">"\n"</span><span class="punctuation delimiter">,</span> <span class="variable">second</span><span class="punctuation delimiter">,</span> <span class="string">"\n"</span><span class="punctuation delimiter">,</span> <span class="variable">name</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-8">
                     <p>
@@ -1061,8 +1114,8 @@ Result _, I64     : Type -&gt; Type</code></pre></div>
 <span class="function">%%</span> <span class="operator assignment">=</span> <span class="variable parameter">left</span><span class="punctuation delimiter">,</span> <span class="variable parameter">right</span> <span class="operator arrow">-&gt;</span> <span class="variable parameter">left</span> <span class="operator">-</span> <span class="variable parameter">right</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">result</span> <span class="operator assignment">=</span> <span class="number">40</span> <span class="operator">%%</span> <span class="number">2</span>
-    <span class="variable">result</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">result</span> <span class="operator assignment">=</span> <span class="number">40</span> <span class="operator">%%</span> <span class="number">2</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">result</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-10">
                     <p>
@@ -1072,12 +1125,12 @@ Result _, I64     : Type -&gt; Type</code></pre></div>
                         <code>Option</code> and custom carriers.
                     </p>
                     <div class="code-panel"><pre><code><span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">answer</span> <span class="operator assignment">=</span> <span class="keyword">do</span>
-        <span class="variable">first</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">20</span>
-        <span class="variable">_</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">0</span>
-        <span class="variable">second</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">22</span>
-        <span class="function">pure</span> <span class="punctuation bracket">(</span><span class="variable">first</span> <span class="operator">+</span> <span class="variable">second</span><span class="punctuation bracket">)</span>
-    <span class="variable">answer</span><span class="punctuation access">.</span><span class="function">unwrap_or</span> <span class="operator">-</span><span class="number">1</span> <span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">answer</span> <span class="operator assignment">=</span> <span class="keyword">do</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="variable">first</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">20</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="variable">_</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">0</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="variable">second</span> <span class="operator arrow">&lt;-</span> <span class="type">Option</span><span class="punctuation access">::</span><span class="constant variant">Some</span> <span class="number">22</span>
+<span class="rock-indent d2" aria-hidden="true"></span>        <span class="function">pure</span> <span class="punctuation bracket">(</span><span class="variable">first</span> <span class="operator">+</span> <span class="variable">second</span><span class="punctuation bracket">)</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">answer</span><span class="punctuation access">.</span><span class="function">unwrap_or</span> <span class="operator">-</span><span class="number">1</span> <span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span></code></pre></div>
                 </div>
                 <div class="feature-panel" id="panel-11">
                     <p>
@@ -1102,13 +1155,13 @@ $ rock run --release -- 7</code></pre></div>
 
 <span class="keyword">unsafe</span> <span class="function">c_string_length</span><span class="punctuation annotation">:</span> <span class="type">String</span> <span class="operator arrow">-&gt;</span> <span class="type">I64</span>
 <span class="function">c_string_length</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">pointer</span><span class="punctuation annotation">:</span> <span class="operator">*</span><span class="type">U8</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span><span class="punctuation access">.</span><span class="function">as_ptr</span><span class="punctuation special">!</span>
-    <span class="function">strlen</span> <span class="variable">pointer</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">pointer</span><span class="punctuation annotation">:</span> <span class="operator">*</span><span class="type">U8</span> <span class="operator assignment">=</span> <span class="variable parameter">text</span><span class="punctuation access">.</span><span class="function">as_ptr</span><span class="punctuation special">!</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="function">strlen</span> <span class="variable">pointer</span>
 
 <span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>
-    <span class="variable">text</span><span class="punctuation annotation">:</span> <span class="type">String</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
-    <span class="variable">length</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator assignment">=</span> <span class="keyword">unsafe</span> <span class="function">c_string_length</span> <span class="variable">text</span>
-    <span class="variable">length</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">text</span><span class="punctuation annotation">:</span> <span class="type">String</span> <span class="operator assignment">=</span> <span class="type">String</span><span class="punctuation access">::</span><span class="function">from</span> <span class="string">"Rock"</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">length</span><span class="punctuation annotation">:</span> <span class="type">I64</span> <span class="operator assignment">=</span> <span class="keyword">unsafe</span> <span class="function">c_string_length</span> <span class="variable">text</span>
+<span class="rock-indent d1" aria-hidden="true"></span>    <span class="variable">length</span><span class="punctuation access">.</span><span class="function">println</span><span class="punctuation special">!</span></code></pre></div>
                 </div>
             </div>
         </div>
@@ -1221,18 +1274,18 @@ $ rock run --release -- 7</code></pre></div>
     // The full program as plain text; token spans are rebuilt from this.
     var program = [
         { html: '<span class="keyword">enum</span> <span class="type">Greeting</span>' },
-        { html: '    <span class="constant variant">Hello</span> <span class="operator">&amp;</span><span class="type">Str</span>' },
-        { html: '    <span class="constant variant">Goodbye</span>' },
+        { html: '<span class="rock-indent d1" aria-hidden="true"></span>    <span class="constant variant">Hello</span> <span class="operator">&amp;</span><span class="type">Str</span>' },
+        { html: '<span class="rock-indent d1" aria-hidden="true"></span>    <span class="constant variant">Goodbye</span>' },
         { html: '' },
         { html: '<span class="function">message</span> <span class="operator assignment">=</span> <span class="variable parameter">greeting</span> <span class="operator arrow">-&gt;</span>' },
-        { html: '    <span class="keyword">match</span> <span class="variable parameter">greeting</span>' },
-        { html: '        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="variable">name</span> <span class="operator arrow">=&gt;</span> <span class="string">"Hello, "</span> <span class="operator">+</span> <span class="variable">name</span>' },
-        { html: '        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Goodbye</span> <span class="operator arrow">=&gt;</span> <span class="string">"See you soon"</span>' },
+        { html: '<span class="rock-indent d1" aria-hidden="true"></span>    <span class="keyword">match</span> <span class="variable parameter">greeting</span>' },
+        { html: '<span class="rock-indent d2" aria-hidden="true"></span>        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="variable">name</span> <span class="operator arrow">=&gt;</span> <span class="string">"Hello, "</span> <span class="operator">+</span> <span class="variable">name</span>' },
+        { html: '<span class="rock-indent d2" aria-hidden="true"></span>        <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Goodbye</span> <span class="operator arrow">=&gt;</span> <span class="string">"See you soon"</span>' },
         { html: '' },
         { html: '<span class="function">main</span> <span class="operator assignment">=</span> <span class="operator arrow">-&gt;</span>' },
-        { html: '    <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="string">"Rock"</span>' },
-        { html: '        <span class="operator">|&gt;</span> <span class="variable">message</span>' },
-        { html: '        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>' }
+        { html: '<span class="rock-indent d1" aria-hidden="true"></span>    <span class="type">Greeting</span><span class="punctuation access">::</span><span class="constant variant">Hello</span> <span class="string">"Rock"</span>' },
+        { html: '<span class="rock-indent d2" aria-hidden="true"></span>        <span class="operator">|&gt;</span> <span class="variable">message</span>' },
+        { html: '<span class="rock-indent d2" aria-hidden="true"></span>        <span class="operator">|&gt;</span> <span class="punctuation bracket">(</span><span class="punctuation access">.</span><span class="property">println</span><span class="punctuation special">!</span><span class="punctuation bracket">)</span>' }
     ];
 
     // Build the full program once, with every character wrapped in a span so
@@ -1283,6 +1336,7 @@ $ rock run --release -- 7</code></pre></div>
         if (reduceMotion) {
             // Render the program fully, no animation.
             heroCode.innerHTML = program.map(function (l) { return l.html; }).join("\n");
+            heroCode.classList.add("typed");
             if (heroCaret) heroCaret.style.display = "none";
             if (heroOutput) heroOutput.classList.add("show");
             return;
@@ -1297,6 +1351,7 @@ $ rock run --release -- 7</code></pre></div>
             if (index >= chars.length) {
                 if (heroCaret) heroCaret.style.display = "none";
                 if (heroOutput) heroOutput.classList.add("show");
+                heroCode.classList.add("typed");
                 return;
             }
             var ch = chars[index];
