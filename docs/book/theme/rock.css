@@ -92,6 +92,12 @@ html.ayu {
     --rock-code-module: #74d4cf;
 }
 
+:root { --rock-indent-rail: #ded4c8; }
+html.rust { --rock-indent-rail: #e2d2bd; }
+html.coal { --rock-indent-rail: #49434c; }
+html.navy { --rock-indent-rail: #434653; }
+html.ayu { --rock-indent-rail: #48414a; }
+
 pre:has(> code.language-rock) {
     background: var(--rock-code-bg);
     border: 1px solid var(--rock-code-border);
@@ -106,6 +112,27 @@ pre > code.language-rock {
     line-height: 1.65;
     tab-size: 4;
     font-variant-ligatures: none;
+}
+
+code.language-rock .rock-indent {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 0;
+    vertical-align: top;
+    pointer-events: none;
+}
+
+code.language-rock .rock-indent::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(var(--rock-indent-depth) * 4ch);
+    height: 1lh;
+    background: repeating-linear-gradient(
+        to right, var(--rock-indent-rail) 0 1px, transparent 1px 4ch
+    );
 }
 
 code.language-rock .keyword { color: var(--rock-code-keyword); }

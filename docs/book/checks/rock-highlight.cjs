@@ -54,6 +54,34 @@ function htmlSource(html) {
     });
 }
 
+function addIndentGuides(html, source) {
+    const depths = source.split(/\r?\n/).map((line) => {
+        const indent = line.match(/^[ \t]*/)[0];
+        if (indent.length === line.length) return null;
+        let columns = 0;
+        for (const char of indent) columns += char === "\t" ? 4 - columns % 4 : 1;
+        return Math.floor(columns / 4);
+    });
+
+    // Continue only the indentation shared by both sides of a blank run.
+    for (let start = 0; start < depths.length;) {
+        if (depths[start] !== null) {
+            start++;
+            continue;
+        }
+        let end = start + 1;
+        while (depths[end] === null) end++;
+        depths.fill(Math.min(depths[start - 1] ?? 0, depths[end] ?? 0), start, end);
+        start = end;
+    }
+
+    // Empty markers leave the highlighted spans and all source whitespace intact.
+    return html.split("\n").map((line, index) => {
+        const depth = depths[index];
+        return depth ? `<span class="rock-indent" aria-hidden="true" style="--rock-indent-depth:${depth}"></span>${line}` : line;
+    }).join("\n");
+}
+
 function highlightSources(sources) {
     if (!sources.length) return [];
     for (const file of [queryPath, localsPath]) {
@@ -114,7 +142,7 @@ function highlightSources(sources) {
                 const tail = batch[index].slice(text.length);
                 if (batch[index].startsWith(text) && /^(?:\r?\n)+$/.test(tail)) html += tail;
                 if (htmlSource(html) !== batch[index]) throw new Error(`Tree-sitter changed source whitespace in Rock snippet ${offset + index + 1}.`);
-                highlighted.push(html);
+                highlighted.push(addIndentGuides(html, batch[index]));
             }
         }
         return highlighted;
