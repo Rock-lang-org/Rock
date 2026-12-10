@@ -56,17 +56,17 @@ Common commands: `rock build`, `rock run --release`, `rock build -D unused`, `ro
 enum Shape
     Circle I64
     Rect I64, I64
-
-area = shape ->
-    match shape
-        Shape::Circle r => 3 * r * r
-        Shape::Rect w, h => w * h
+impl Shape
+    @area = ->
+        match @
+            Shape::Circle r => 3 * r * r
+            Shape::Rect w, h => w * h
 
 scale = factor, value ~> factor * value
 
 main = !->
     Shape::Rect 3, 4
-        |> area
+        |> (.area!)
         |> scale 2
         |> (+ 1)
         |> (.println!)
@@ -77,9 +77,8 @@ main = !->
 ```haskell
 divide = a, b ->
     if b == 0
-        Err "division by zero"
-    else
-        Ok a / b
+    then Err "division by zero"
+    else Ok a / b
 
 ratio_sum = x, y, denom -> do
     a <- divide x, denom
