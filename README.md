@@ -121,7 +121,7 @@ cargo test -p rock-lib
 cargo test -p rockup
 ```
 
-See [book/checks/README.md](book/checks/README.md) for book and documentation checks, and [docs/releases.md](docs/releases.md) for release packaging.
+See [docs/book/checks/README.md](docs/book/checks/README.md) for book and documentation checks, and [docs/releases.md](docs/releases.md) for release packaging.
 
 ## License
 

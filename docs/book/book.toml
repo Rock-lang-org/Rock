@@ -18,7 +18,7 @@ renderers = ["html"]
 default-theme = "ayu"
 preferred-dark-theme = "ayu"
 git-repository-url = "https://github.com/Rock-lang-org/Rock"
-edit-url-template = "https://github.com/Rock-lang-org/Rock/edit/develop/book/{path}"
+edit-url-template = "https://github.com/Rock-lang-org/Rock/edit/develop/docs/book/{path}"
 site-url = "/Rock/book/"
 additional-css = ["theme/rock.css"]
 

@@ -1,9 +1,9 @@
 /target
 /build
 /std/benches/*/build/
-/book/book/
-/book/site-dist/
-/book/.deps/
+/docs/book/book/
+/docs/book/site-dist/
+/docs/book/.deps/
 /docs/plans/
 /docs/superpowers/
 /std/build/

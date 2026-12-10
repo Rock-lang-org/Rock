@@ -3,8 +3,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const repoRoot = path.resolve(__dirname, "../..");
-const grammarRoot = path.join(repoRoot, "book/.deps/tree-sitter-rock");
+const repoRoot = path.resolve(__dirname, "../../..");
+const grammarRoot = path.join(repoRoot, "docs/book/.deps/tree-sitter-rock");
 const queryPath = path.join(grammarRoot, "queries/highlights.scm");
 const localsPath = path.join(grammarRoot, "queries/locals.scm");
 
