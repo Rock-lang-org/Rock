@@ -103,6 +103,9 @@ impl Lowerer {
             "*",
             |ty| self.resolve_projection_type(&self.engine.resolve(ty)),
         );
+        // Dereference is a unary method; a binary method spelled the same way
+        // (`a * b`) is not a dereference candidate.
+        candidates.retain(|candidate| candidate.substituted_params.is_empty());
         if can_autoref_mut {
             let has_mutable = candidates.iter().any(|candidate| {
                 candidate.function.as_ref().is_some_and(|function| {

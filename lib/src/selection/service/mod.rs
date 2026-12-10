@@ -10,7 +10,7 @@ use crate::hir::{
 use crate::ids::{AssocTypeId, DefId};
 use crate::selection::matching::{
     constructor_target_from_applied_type, constructor_target_substitution,
-    impl_receiver_pattern_substitution, type_pattern_matches,
+    impl_receiver_pattern_substitution, impl_self_type_substitution, type_pattern_matches,
 };
 use crate::selection::types::{
     ReceiverAdjustment, ReceiverCandidate, SelectedConstructorMember, SelectedMethod,

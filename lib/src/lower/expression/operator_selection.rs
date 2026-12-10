@@ -3,7 +3,9 @@
 use crate::hir::*;
 use crate::lexer::Span;
 use crate::lower::Lowerer;
-use crate::selection::{ReceiverCandidate, SelectedMethod, SelectedOrigin, SelectionDiagnostic};
+use crate::selection::{
+    OperandMatch, ReceiverCandidate, SelectedMethod, SelectedOrigin, SelectionDiagnostic,
+};
 use crate::types::Type;
 use std::collections::HashMap;
 
@@ -42,8 +44,20 @@ impl Lowerer {
         selected: &crate::selection::SelectedMethod,
         args: &[HirExpr],
     ) -> bool {
+        self.operator_args_match(selected, args).is_some()
+    }
+
+    /// How the operator method's parameters accept `args`, or `None` when they
+    /// do not. Impls of one Self type may differ only in the right-hand side
+    /// (`Add I64` and `Add &I64`); an exact parameter match must win over one
+    /// that needs the argument auto-referenced.
+    pub(super) fn operator_args_match(
+        &self,
+        selected: &crate::selection::SelectedMethod,
+        args: &[HirExpr],
+    ) -> Option<OperandMatch> {
         if selected.substituted_params.len() != args.len() {
-            return false;
+            return None;
         }
 
         // Bound arguments belong to the caller: U and V are distinct rigid
@@ -55,7 +69,7 @@ impl Lowerer {
                 .iter()
                 .any(|param| Self::type_has_unresolved_parameter(&param.ty))
         {
-            return true;
+            return Some(OperandMatch::Inferred);
         }
 
         let mut subst = HashMap::new();
@@ -63,27 +77,38 @@ impl Lowerer {
             .substituted_params
             .iter()
             .zip(args)
-            .all(|(param, arg)| {
+            .map(|(param, arg)| {
                 let expected = self.resolve_projection_type(&param.ty);
                 let actual = self.resolve_projection_type(&self.engine.resolve(&arg.ty));
                 if !rigid_generics
                     && crate::selection::type_pattern_matches(&expected, &actual, &mut subst)
                 {
-                    return true;
+                    return Some(OperandMatch::Exact);
                 }
+                let expects_reference = matches!(expected, Type::Reference { .. });
                 if Self::type_accepts_inference_vars(&expected, &actual) {
-                    return true;
+                    // An undetermined argument settles on a by-value parameter
+                    // before a reference one, as it did with a single impl.
+                    return Some(if expects_reference {
+                        OperandMatch::AutoRef
+                    } else {
+                        OperandMatch::Inferred
+                    });
                 }
                 if let Type::Reference {
                     inner,
                     mutable: false,
                 } = expected
                 {
-                    return (!rigid_generics
+                    return ((!rigid_generics
                         && crate::selection::type_pattern_matches(&inner, &actual, &mut subst))
-                        || Self::type_accepts_inference_vars(&inner, &actual);
+                        || Self::type_accepts_inference_vars(&inner, &actual))
+                    .then_some(OperandMatch::AutoRef);
                 }
-                false
+                None
+            })
+            .try_fold(OperandMatch::Exact, |worst, rank| {
+                rank.map(|rank| worst.max(rank))
             })
     }
 
@@ -183,7 +208,7 @@ impl Lowerer {
             &candidates,
             method_name,
             |ty| self.resolve_projection_type(&self.engine.resolve(ty)),
-            |_| true,
+            |_| Some(()),
         );
         matches!(
             result,
@@ -273,7 +298,7 @@ impl Lowerer {
             receiver_candidates,
             method_name,
             |ty| self.resolve_projection_type(&self.engine.resolve(ty)),
-            |selected| self.operator_method_accepts_args(selected, args),
+            |selected| self.operator_args_match(selected, args),
         );
         match result {
             Ok(selected) => Ok(Some(selected)),

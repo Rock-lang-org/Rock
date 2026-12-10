@@ -50,6 +50,21 @@ impl MirProjectionResolutionProvider<'_> {
                 }
             })
             .collect::<Vec<_>>();
+        // Receiver matching lets `impl … for &T` serve `T` and the reverse;
+        // when an impl is written for the base type itself, it owns the
+        // projection (`<I64 as Mul I64>` beside `impl Mul I64 for &I64`).
+        let impls = self
+            .program
+            .impls_in_order()
+            .map(|(_, imp)| imp)
+            .collect::<Vec<_>>();
+        let written_for_base = |imp: &HirImpl| {
+            crate::selection::impl_self_type_substitution(imp, base_ty, impls.iter().copied())
+                .is_some()
+        };
+        if matches.iter().any(|(imp, _)| written_for_base(imp)) {
+            matches.retain(|(imp, _)| written_for_base(imp));
+        }
         matches.sort_by_key(|(imp, _)| imp.id);
         matches.dedup_by_key(|(imp, _)| imp.id);
         matches

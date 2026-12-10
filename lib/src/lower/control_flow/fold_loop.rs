@@ -210,9 +210,10 @@ impl Lowerer {
                 &member_name,
                 |ty| self.resolve_projection_type(&self.engine.resolve(ty)),
                 |candidate| {
-                    candidate.authority().trait_id() == Some(fold.trait_id)
+                    (candidate.authority().trait_id() == Some(fold.trait_id)
                         && candidate.receiver_adjustment
-                            == crate::selection::ReceiverAdjustment::None
+                            == crate::selection::ReceiverAdjustment::None)
+                        .then_some(())
                 },
             )
         } else {

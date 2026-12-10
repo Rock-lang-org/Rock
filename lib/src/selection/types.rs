@@ -21,6 +21,20 @@ pub enum ReceiverAdjustment {
     ArrayValueToSliceValue,
 }
 
+/// How a method's parameters accept a call's arguments; earlier variants are
+/// better matches. Impls of one Self type may differ only in a parameter
+/// (`Add I64` and `Add &I64`), so an exact match must beat auto-ref.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OperandMatch {
+    /// The parameter type is the argument type.
+    Exact,
+    /// A by-value parameter accepts an argument whose type is still inferred.
+    Inferred,
+    /// A reference parameter accepts the argument once it is auto-referenced,
+    /// or while the argument type is still inferred.
+    AutoRef,
+}
+
 #[derive(Debug, Clone)]
 pub struct ReceiverCandidate {
     pub expr: HirExpr,

@@ -176,6 +176,106 @@ fn generated_operator_deref_persists_exact_selected_authority() {
     assert_eq!(target.method_id(), Some(method_id));
 }
 
+fn star_method_impl(impl_id: DefId, method_id: DefId, params: Vec<Type>) -> HirImpl {
+    let receiver_ty = params[0].clone();
+    let return_ty = Type::Reference {
+        mutable: false,
+        inner: Box::new(Type::I64),
+    };
+    HirImpl {
+        id: impl_id,
+        owner: HirImplOwner::Named("Cell".to_string()),
+        type_name: "Cell".to_string(),
+        type_generics: Vec::new(),
+        receiver_pattern: crate::hir::HirImplReceiverPattern::Exact(receiver_ty),
+        trait_name: None,
+        trait_id: None,
+        trait_generics: Vec::new(),
+        trait_arg_types: Vec::new(),
+        associated_types: Vec::new(),
+        bounds: HashMap::new().into(),
+        methods: HashMap::from([(
+            "*".to_string(),
+            HirFunction {
+                id: method_id,
+                name: "*".to_string(),
+                generic_params: Vec::new(),
+                generic_bounds: HashMap::new().into(),
+                params: params
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, ty)| HirParam {
+                        name: format!("p{index}"),
+                        local_id: crate::ids::HirLocalId(0),
+                        ty,
+                        mutable: false,
+                        is_ref: false,
+                    })
+                    .collect(),
+                ret_type: return_ty.clone(),
+                body: HirBlock {
+                    stmts: Vec::new(),
+                    ty: return_ty,
+                },
+                is_curried: false,
+                is_method: true,
+                self_receiver: Some(crate::types::ReceiverMode::Move),
+                is_unsafe: false,
+            },
+        )]),
+    }
+}
+
+#[test]
+fn trait_deref_ignores_binary_method_with_the_same_name() {
+    let owner_id = def_id(100);
+    let unary_impl = def_id(101);
+    let receiver_ty = Type::Struct {
+        id: owner_id,
+        args: Vec::new(),
+    };
+    let mut lowerer = Lowerer::new_for_test();
+    lowerer
+        .resolver
+        .item_names_by_id
+        .insert(owner_id, "Cell".to_string());
+    lowerer
+        .items
+        .insert_impl(star_method_impl(
+            unary_impl,
+            def_id(102),
+            vec![receiver_ty.clone()],
+        ))
+        .unwrap();
+    // A binary `*` (as in `cell * 2`) whose result happens to be a reference.
+    lowerer
+        .items
+        .insert_impl(star_method_impl(
+            def_id(103),
+            def_id(104),
+            vec![receiver_ty.clone(), Type::I64],
+        ))
+        .unwrap();
+    let expr = HirExpr {
+        ty: receiver_ty,
+        kind: HirExprKind::Var("cell".to_string()),
+        span: crate::lexer::Span::test(),
+    };
+
+    let deref = lowerer
+        .apply_trait_deref(expr)
+        .expect("the zero-argument `*` is the dereference");
+
+    let HirExprKind::Deref(method_call) = deref.kind else {
+        panic!("expected generated dereference");
+    };
+    let HirExprKind::MethodCall(_, _, _, _, Some(target)) = method_call.kind else {
+        panic!("expected a selected method call");
+    };
+    assert_eq!(target.impl_id(), Some(unary_impl));
+    assert!(lowerer.diagnostics.errors().is_empty());
+}
+
 #[test]
 fn generic_nominal_pattern_matching_requires_same_def_id() {
     let pattern = Type::Struct {

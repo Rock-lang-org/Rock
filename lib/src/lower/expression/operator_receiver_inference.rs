@@ -137,6 +137,15 @@ impl Lowerer {
                 candidate_shapes.push(shape);
             }
         }
+        // An undetermined receiver settles on a by-value Self type before a
+        // reference one, as an undetermined argument does: `x + 1` keeps
+        // inferring `I64` beside `impl Add I64 for &I64`.
+        let is_by_value = |(receiver_ty, _): &(Type, Type)| {
+            !matches!(receiver_ty, Type::Reference { .. })
+        };
+        if candidate_shapes.len() > 1 && candidate_shapes.iter().any(is_by_value) {
+            candidate_shapes.retain(is_by_value);
+        }
         let candidate = if let [candidate] = candidate_shapes.as_slice() {
             candidate
         } else {

@@ -2,7 +2,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::hir::{HirExpr, HirExprKind};
 use crate::lower::{ResolveError, UnfixedReceiver};
-use crate::selection::{type_pattern_matches, ReceiverAdjustment, SelectedMethod, SelectedOrigin};
+use crate::selection::{
+    type_pattern_matches, OperandMatch, ReceiverAdjustment, SelectedMethod, SelectedOrigin,
+};
 use crate::types::{GenericParamId, TraitBound, Type};
 
 use super::type_predicates::contains_recovery_type;
@@ -144,8 +146,18 @@ impl MethodAuthorityContext<'_> {
     }
 
     fn deferred_method_accepts_args(&self, candidate: &SelectedMethod, args: &[HirExpr]) -> bool {
+        self.deferred_method_args_match(candidate, args).is_some()
+    }
+
+    /// How the candidate's parameters accept `args`, or `None` when they do
+    /// not; an exact parameter match ranks above one needing auto-ref.
+    fn deferred_method_args_match(
+        &self,
+        candidate: &SelectedMethod,
+        args: &[HirExpr],
+    ) -> Option<OperandMatch> {
         if candidate.substituted_params.len() != args.len() {
-            return false;
+            return None;
         }
         let mut substitution = candidate.owner_substitution.clone();
         if matches!(candidate.origin, SelectedOrigin::TraitBound { .. }) {
@@ -165,23 +177,33 @@ impl MethodAuthorityContext<'_> {
             .substituted_params
             .iter()
             .zip(args)
-            .all(|(param, arg)| {
+            .map(|(param, arg)| {
                 let expected = self.resolved_type(&param.ty);
                 let actual = self.resolved_type(&arg.ty);
-                if contains_recovery_type(&actual)
-                    || contains_recovery_type(&expected)
-                    || type_pattern_matches(&expected, &actual, &mut substitution)
-                {
-                    return true;
+                if contains_recovery_type(&actual) || contains_recovery_type(&expected) {
+                    // An undetermined argument settles on a by-value parameter
+                    // before a reference one.
+                    return Some(if matches!(expected, Type::Reference { .. }) {
+                        OperandMatch::AutoRef
+                    } else {
+                        OperandMatch::Inferred
+                    });
+                }
+                if type_pattern_matches(&expected, &actual, &mut substitution) {
+                    return Some(OperandMatch::Exact);
                 }
                 if let Type::Reference {
                     mutable: false,
                     inner,
                 } = &expected
                 {
-                    return type_pattern_matches(inner, &actual, &mut substitution);
+                    return type_pattern_matches(inner, &actual, &mut substitution)
+                        .then_some(OperandMatch::AutoRef);
                 }
-                false
+                None
+            })
+            .try_fold(OperandMatch::Exact, |worst, rank| {
+                rank.map(|rank| worst.max(rank))
             })
     }
 
@@ -244,6 +266,21 @@ impl MethodAuthorityContext<'_> {
                 .any(|candidate| candidate.pending_impl_bounds.is_empty());
             if has_proven {
                 selected.retain(|candidate| candidate.pending_impl_bounds.is_empty());
+            }
+            if selected.len() > 1 {
+                let ranked = selected
+                    .into_iter()
+                    .filter_map(|selected| {
+                        self.deferred_method_args_match(&selected, args)
+                            .map(|rank| (rank, selected))
+                    })
+                    .collect();
+                let receiver_ty = self.resolved_type(&candidate.expr.ty);
+                selected = self.service().prefer_closest_candidates(
+                    ranked,
+                    candidate.adjustment,
+                    &receiver_ty,
+                );
             }
             match selected.len() {
                 0 => {}

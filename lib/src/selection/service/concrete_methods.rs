@@ -18,6 +18,10 @@ impl<'a> SelectionService<'a> {
                 &mut normalize,
             );
             Self::prefer_exact_receiver(&mut candidates, receiver_candidate.adjustment);
+            let receiver_ty = normalize(&receiver_candidate.expr.ty);
+            retain_preferred(&mut candidates, |candidate| {
+                self.impl_self_is_receiver_type(candidate, &receiver_ty)
+            });
             match candidates.len() {
                 0 => continue,
                 1 => return Ok(candidates.pop().expect("one candidate")),
@@ -44,35 +48,40 @@ impl<'a> SelectionService<'a> {
         })
     }
 
-    pub fn select_concrete_method_matching<N, M>(
+    /// Select a method at the first receiver step with a best candidate.
+    ///
+    /// `rank` rejects a candidate with `None` or ranks how well it accepts the
+    /// call's arguments; lower is better. Within a step, candidates are
+    /// narrowed by [`Self::prefer_closest_candidates`]; each preference only
+    /// narrows candidates that would otherwise be ambiguous.
+    pub fn select_concrete_method_matching<N, M, R>(
         &self,
         receiver_candidates: &[ReceiverCandidate],
         method_name: &str,
         mut normalize: N,
-        mut matches: M,
+        mut rank: M,
     ) -> Result<SelectedMethod, SelectionDiagnostic>
     where
         N: FnMut(&Type) -> Type,
-        M: FnMut(&SelectedMethod) -> bool,
+        M: FnMut(&SelectedMethod) -> Option<R>,
+        R: Ord + Copy,
     {
         for receiver_candidate in receiver_candidates {
-            let mut candidates = self.select_concrete_method_candidates(
-                std::slice::from_ref(receiver_candidate),
-                method_name,
-                &mut normalize,
+            let receiver_ty = normalize(&receiver_candidate.expr.ty);
+            let candidates = self
+                .select_concrete_method_candidates(
+                    std::slice::from_ref(receiver_candidate),
+                    method_name,
+                    &mut normalize,
+                )
+                .into_iter()
+                .filter_map(|candidate| rank(&candidate).map(|rank| (rank, candidate)))
+                .collect::<Vec<_>>();
+            let mut candidates = self.prefer_closest_candidates(
+                candidates,
+                receiver_candidate.adjustment,
+                &receiver_ty,
             );
-            candidates.retain(|candidate| matches(candidate));
-            Self::prefer_exact_receiver(&mut candidates, receiver_candidate.adjustment);
-            let mut seen_targets = Vec::new();
-            candidates.retain(|candidate| {
-                let target = (candidate.target.impl_id(), candidate.target.method_id());
-                if seen_targets.contains(&target) {
-                    false
-                } else {
-                    seen_targets.push(target);
-                    true
-                }
-            });
             match candidates.len() {
                 0 => continue,
                 1 => return Ok(candidates.pop().expect("one candidate")),
@@ -107,12 +116,61 @@ impl<'a> SelectionService<'a> {
         candidates: &mut Vec<SelectedMethod>,
         adjustment: ReceiverAdjustment,
     ) {
-        if candidates
-            .iter()
-            .any(|candidate| candidate.receiver_adjustment == adjustment)
-        {
-            candidates.retain(|candidate| candidate.receiver_adjustment == adjustment);
+        retain_preferred(candidates, |candidate| {
+            candidate.receiver_adjustment == adjustment
+        });
+    }
+
+    /// Narrow one receiver step's ranked candidates to the closest matches:
+    /// the step's own receiver adjustment beats another one, duplicate targets
+    /// collapse, an impl written for the receiver type beats one reached by
+    /// adding or peeling a reference, and then the lowest argument rank wins.
+    /// Each preference only drops candidates when a preferred one exists, so a
+    /// unique candidate is kept.
+    pub fn prefer_closest_candidates<R: Ord + Copy>(
+        &self,
+        mut candidates: Vec<(R, SelectedMethod)>,
+        adjustment: ReceiverAdjustment,
+        receiver_ty: &Type,
+    ) -> Vec<SelectedMethod> {
+        retain_preferred(&mut candidates, |(_, candidate)| {
+            candidate.receiver_adjustment == adjustment
+        });
+        let mut seen_targets = Vec::new();
+        candidates.retain(|(_, candidate)| {
+            let target = (candidate.target.impl_id(), candidate.target.method_id());
+            if seen_targets.contains(&target) {
+                false
+            } else {
+                seen_targets.push(target);
+                true
+            }
+        });
+        retain_preferred(&mut candidates, |(_, candidate)| {
+            self.impl_self_is_receiver_type(candidate, receiver_ty)
+        });
+        if let Some(best) = candidates.iter().map(|(rank, _)| *rank).min() {
+            candidates.retain(|(rank, _)| *rank == best);
         }
+        candidates
+            .into_iter()
+            .map(|(_, candidate)| candidate)
+            .collect()
+    }
+
+    /// Whether the candidate's impl is written for `receiver_ty` itself, not
+    /// only for a type that receiver matching reaches by adding or peeling a
+    /// reference (`impl … for &T` serving `T`, `impl … for T` serving `&T`).
+    /// Candidates that are not impl members are never demoted.
+    fn impl_self_is_receiver_type(&self, candidate: &SelectedMethod, receiver_ty: &Type) -> bool {
+        let Some(imp) = candidate
+            .target
+            .impl_id()
+            .and_then(|impl_id| self.impls.get(&impl_id))
+        else {
+            return true;
+        };
+        impl_self_type_substitution(imp, receiver_ty, self.impls.values()).is_some()
     }
 
     pub fn select_concrete_method_candidates<F>(
@@ -260,5 +318,12 @@ impl<'a> SelectionService<'a> {
                         && !candidate.can_autoref_mut
                 })
         })
+    }
+}
+
+/// Keep only the preferred items when at least one exists.
+fn retain_preferred<T>(items: &mut Vec<T>, mut preferred: impl FnMut(&T) -> bool) {
+    if items.iter().any(&mut preferred) {
+        items.retain(preferred);
     }
 }

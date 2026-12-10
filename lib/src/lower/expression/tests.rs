@@ -795,3 +795,140 @@ fn concrete_operator_does_not_select_first_compatible_impl() {
             && !error.message.contains("DefId")
     }));
 }
+
+fn shared_ref(ty: Type) -> Type {
+    Type::Reference {
+        mutable: false,
+        inner: Box::new(ty),
+    }
+}
+
+fn borrowed_operator_impl(
+    impl_id: DefId,
+    method_id: DefId,
+    receiver_ty: Type,
+    param_types: Vec<Type>,
+) -> HirImpl {
+    let mut imp = operator_impl(impl_id, method_id, receiver_ty, "%%", param_types);
+    for method in imp.methods.values_mut() {
+        method.self_receiver = Some(crate::types::ReceiverMode::Shared);
+    }
+    imp
+}
+
+fn selected_operator_impl(lowerer: &mut Lowerer, left: HirExpr, right: HirExpr) -> Option<DefId> {
+    lowerer.env.infix_precedence.insert("%%".to_string(), 5);
+    let hir = lowerer.build_precedence_tree(&[left, right], &["%%".to_string()], 0, 1);
+    match hir.kind {
+        HirExprKind::MethodCall(_, _, _, _, Some(target)) => target.impl_id(),
+        _ => None,
+    }
+}
+
+fn typed_var(name: &str, ty: Type) -> HirExpr {
+    HirExpr {
+        ty,
+        kind: HirExprKind::Var(name.to_string()),
+        span: Span::test(),
+    }
+}
+
+#[test]
+fn operator_prefers_exact_right_operand_over_auto_ref() {
+    let by_value = def_id(60);
+    let by_ref = def_id(61);
+    let mut lowerer = Lowerer::new_for_test();
+    for (impl_id, method_id, rhs) in [
+        (by_value, def_id(62), Type::I64),
+        (by_ref, def_id(63), shared_ref(Type::I64)),
+    ] {
+        lowerer
+            .items
+            .insert_impl(borrowed_operator_impl(
+                impl_id,
+                method_id,
+                Type::Bool,
+                vec![Type::Bool, rhs],
+            ))
+            .unwrap();
+    }
+
+    let value_rhs = selected_operator_impl(
+        &mut lowerer,
+        typed_var("flag", Type::Bool),
+        typed_var("count", Type::I64),
+    );
+    let ref_rhs = selected_operator_impl(
+        &mut lowerer,
+        typed_var("flag", Type::Bool),
+        typed_var("count_ref", shared_ref(Type::I64)),
+    );
+
+    assert_eq!(value_rhs, Some(by_value));
+    assert_eq!(ref_rhs, Some(by_ref));
+    assert!(lowerer.diagnostics.errors().is_empty());
+}
+
+#[test]
+fn unresolved_binary_operator_receiver_settles_on_by_value_self() {
+    let mut lowerer = Lowerer::new_for_test();
+    for (impl_id, method_id, receiver_ty) in [
+        (def_id(80), def_id(81), Type::Bool),
+        (def_id(82), def_id(83), shared_ref(Type::Bool)),
+    ] {
+        lowerer
+            .items
+            .insert_impl(borrowed_operator_impl(
+                impl_id,
+                method_id,
+                receiver_ty.clone(),
+                vec![receiver_ty, Type::I64],
+            ))
+            .unwrap();
+    }
+    let left_ty = lowerer.engine.fresh_type_var();
+    let left = typed_var("left", left_ty.clone());
+    let right = typed_var("count", Type::I64);
+
+    assert_eq!(
+        lowerer.infer_unresolved_binary_operator_receiver(&left, &right, "%%"),
+        Ok(true)
+    );
+    assert_eq!(lowerer.engine.resolve(&left_ty), Type::Bool);
+}
+
+#[test]
+fn operator_prefers_impl_written_for_the_receiver_type() {
+    let for_value = def_id(70);
+    let for_ref = def_id(71);
+    let mut lowerer = Lowerer::new_for_test();
+    for (impl_id, method_id, receiver_ty) in [
+        (for_value, def_id(72), Type::Bool),
+        (for_ref, def_id(73), shared_ref(Type::Bool)),
+    ] {
+        lowerer
+            .items
+            .insert_impl(borrowed_operator_impl(
+                impl_id,
+                method_id,
+                receiver_ty.clone(),
+                vec![receiver_ty, Type::I64],
+            ))
+            .unwrap();
+    }
+
+    let value_lhs = selected_operator_impl(
+        &mut lowerer,
+        typed_var("flag", Type::Bool),
+        typed_var("count", Type::I64),
+    );
+    let ref_lhs = selected_operator_impl(
+        &mut lowerer,
+        typed_var("flag_ref", shared_ref(Type::Bool)),
+        typed_var("count", Type::I64),
+    );
+
+    assert_eq!(value_lhs, Some(for_value));
+    assert_eq!(ref_lhs, Some(for_ref));
+    assert!(lowerer.diagnostics.errors().is_empty());
+}

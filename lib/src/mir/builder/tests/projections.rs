@@ -187,6 +187,74 @@ fn projection_provider_refuses_multiple_matching_impl_ids() {
 }
 
 #[test]
+fn projection_provider_prefers_impl_written_for_the_base_type() {
+    let trait_id = DefId::new(CrateId(0), LocalDefId(34));
+    let value_impl_id = DefId::new(CrateId(0), LocalDefId(35));
+    let ref_impl_id = DefId::new(CrateId(0), LocalDefId(36));
+    let owner_ty = Type::Struct {
+        id: DefId::new(CrateId(0), LocalDefId(37)),
+        args: Vec::new(),
+    };
+    let ref_owner_ty = Type::Reference {
+        mutable: false,
+        inner: Box::new(owner_ty.clone()),
+    };
+    let imp = |impl_id: DefId, self_ty: Type, output: Type| HirImpl {
+        id: impl_id,
+        owner: HirImplOwner::Named("Owner".to_string()),
+        type_name: "Owner".to_string(),
+        type_generics: Vec::new(),
+        receiver_pattern: HirImplReceiverPattern::Exact(self_ty),
+        trait_name: Some("Project".to_string()),
+        trait_id: Some(trait_id),
+        trait_generics: Vec::new(),
+        trait_arg_types: vec![Type::I64],
+        associated_types: vec![HirAssociatedTypeDef {
+            id: AssocTypeId(0),
+            name: "Output".to_string(),
+            kind: crate::type_services::kind::Kind::Type,
+            ty: output,
+        }],
+        bounds: std::collections::HashMap::new().into(),
+        methods: std::collections::HashMap::new(),
+    };
+    // Like `impl Mul I64 for I64` beside `impl Mul I64 for &I64`: receiver
+    // matching lets each impl serve the other's Self type.
+    let program = HirProgram::from_accepted_id_parts_with_names_and_canonical_names(
+        std::collections::HashMap::new(),
+        std::collections::HashMap::new(),
+        std::collections::HashMap::new(),
+        std::collections::HashMap::new(),
+        std::collections::HashMap::from([
+            (
+                value_impl_id,
+                imp(value_impl_id, owner_ty.clone(), Type::Bool),
+            ),
+            (
+                ref_impl_id,
+                imp(ref_impl_id, ref_owner_ty.clone(), Type::U8),
+            ),
+        ]),
+        std::collections::HashMap::new(),
+        HirNameTables::default(),
+        &std::collections::HashMap::new(),
+    );
+    let provider = MirProjectionResolutionProvider { program: &program };
+    let output = |base_ty: &Type| {
+        ProjectionProvider::resolve_projection_output(
+            &provider,
+            base_ty,
+            trait_id,
+            AssocTypeId(0),
+            &[Type::I64],
+        )
+    };
+
+    assert_eq!(output(&owner_ty), Some(Type::Bool));
+    assert_eq!(output(&ref_owner_ty), Some(Type::U8));
+}
+
+#[test]
 fn build_monomorphized_lowers_projection_output_for_concrete_projection_type() {
     let impl_id = DefId::new(CrateId(0), LocalDefId(30));
     let trait_id = DefId::new(CrateId(0), LocalDefId(31));
